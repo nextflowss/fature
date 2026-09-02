@@ -1004,14 +1004,35 @@ export default function Dashboard() {
 
   const renderFinance = () => (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+      <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
         <div>
           <h2 className="flex items-center gap-2 font-semibold text-white"><WalletCards className="h-5 w-5 text-cyan-300" />Caixa financeiro</h2>
-          <p className="mt-1 text-sm text-slate-500">Entradas, cancelamentos, formas de pagamento e saldo operacional recebidos do InstaDelivery.</p>
+          <p className="mt-1 text-sm text-slate-500">Filtre o caixa por período, forma de pagamento e origem da venda. Os totais abaixo respondem aos filtros.</p>
         </div>
-        <select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-          {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); setFinancialOrigin("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <select aria-label="Forma de pagamento do financeiro" value={financialMethod} onChange={(event) => setFinancialMethod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <option value="all">Todas as formas de pagamento</option>
+            {financialMethodOptions.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
+          </select>
+          <select aria-label="Origem das vendas no financeiro" value={financialOrigin} onChange={(event) => setFinancialOrigin(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40 sm:col-span-2 xl:col-span-1">
+            <option value="all">Todas as origens</option>
+            {financialOriginOptions.map((row) => <option key={row.key} value={row.key}>{row.label}</option>)}
+          </select>
+        </div>
+
+        <div className="mt-4">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-600">Atalhos por forma de pagamento</p>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <button onClick={() => setFinancialMethod("all")} className={`min-w-0 rounded-xl border px-3 py-2 text-left text-xs transition ${financialMethod === "all" ? "border-cyan-400/35 bg-cyan-400/10 text-cyan-200" : "border-white/8 bg-black/15 text-slate-400 hover:bg-white/[0.04]"}`}><span className="block font-semibold">Todas</span><span className="mt-0.5 block text-[10px] opacity-70">{financialPaymentRows.length} movimento(s)</span></button>
+            {financialMethodOptions.map((row) => <button key={row.code} onClick={() => setFinancialMethod(row.code)} className={`min-w-0 rounded-xl border px-3 py-2 text-left text-xs transition ${financialMethod === row.code ? "border-fuchsia-400/35 bg-fuchsia-400/10 text-fuchsia-200" : "border-white/8 bg-black/15 text-slate-400 hover:bg-white/[0.04]"}`}><span className="block truncate font-semibold">{row.label}</span><span className="mt-0.5 block text-[10px] opacity-70">{money.format(row.net)} · {row.movements} mov.</span></button>)}
+          </div>
+        </div>
+
+        {(financialMethod !== "all" || financialOrigin !== "all" || financialMovement !== "all" || financialSearch) && <button onClick={() => { setFinancialMethod("all"); setFinancialOrigin("all"); setFinancialMovement("all"); setFinancialSearch(""); }} className="mt-4 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros do caixa</button>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
@@ -1020,7 +1041,7 @@ export default function Dashboard() {
         <MetricCard icon={CircleDollarSign} label="Saldo operacional" value={money.format(financialSummary.net)} helper="Entradas menos cancelamentos" color="green" />
         <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(financialSummary.deliveryFees)} helper="Somente pedidos válidos" color="violet" />
         <MetricCard icon={ShoppingBag} label="Pedidos com entrada" value={financialSummary.entryOrders} helper="Pedidos que movimentaram entrada no período" color="pink" />
-        <MetricCard icon={CreditCard} label="Formas de pagamento" value={financialPaymentStats.length} helper={`${financialPaymentRows.length} lançamento(s) capturado(s)`} color="cyan" />
+        <MetricCard icon={CreditCard} label="Formas de pagamento" value={financialMethod === "all" ? financialMethodOptions.length : 1} helper={`${financialScopeRows.length} lançamento(s) no filtro atual`} color="cyan" />
       </div>
 
       <div className="rounded-2xl border border-cyan-400/15 bg-cyan-400/[0.05] p-4 text-sm leading-6 text-slate-400">
@@ -1073,10 +1094,9 @@ export default function Dashboard() {
             <div><h2 className="flex items-center gap-2 font-semibold text-white"><ReceiptText className="h-5 w-5 text-fuchsia-300" />Movimentações do caixa</h2><p className="mt-1 text-sm text-slate-500">Cada forma de pagamento vira um lançamento; cancelados aparecem como saída.</p></div>
             <span className="text-xs text-slate-500">{filteredFinancialMovements.length} lançamento(s)</span>
           </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_repeat(2,minmax(0,1fr))]">
-            <label className="relative sm:col-span-2 xl:col-span-1"><Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" /><input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, forma ou marketplace" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" /></label>
-            <select aria-label="Forma de pagamento" value={financialMethod} onChange={(event) => setFinancialMethod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40"><option value="all">Todas as formas</option>{financialPaymentStats.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}</select>
-            <select aria-label="Tipo de movimentação" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40"><option value="all">Entradas e saídas</option><option value="entry">Somente entradas</option><option value="cancelled">Somente cancelamentos</option></select>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr]">
+            <label className="relative"><Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" /><input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, pagamento ou origem" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" /></label>
+            <select aria-label="Tipo de movimentação" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40"><option value="all">Entradas e cancelamentos</option><option value="entry">Somente entradas</option><option value="cancelled">Somente saídas por cancelamento</option></select>
           </div>
         </div>
 
