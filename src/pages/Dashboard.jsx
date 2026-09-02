@@ -321,17 +321,63 @@ export default function Dashboard() {
     };
   }, [filteredProductStats]);
 
-  const filteredOrders = data.orders.filter((order) => {
+  const orderScope = useMemo(() => {
     const term = search.toLowerCase().trim();
-    const matchesSearch = !term || [order.order_id, order.customer_name, order.customer_phone]
-      .some((value) => String(value || "").toLowerCase().includes(term));
-    const matchesStatus = statusFilter === "all" || String(order.status) === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
-  const statuses = [...new Set(data.orders.map((order) => String(order.status)))].sort();
+    return data.orders.filter((order) => {
+      const matchesSearch = !term || [order.order_id, order.customer_name, order.customer_phone, order.marketplace_id]
+        .some((value) => String(value || "").toLowerCase().includes(term));
+      const matchesPeriod = matchesProductPeriod(order.sold_at, orderPeriod);
+      const matchesService = serviceFilter === "all" || orderServiceType(order) === serviceFilter;
+      const matchesOrigin = originFilter === "all" || String(order.origin ?? "unknown") === originFilter;
+      return matchesSearch && matchesPeriod && matchesService && matchesOrigin;
+    });
+  }, [data.orders, search, orderPeriod, serviceFilter, originFilter]);
 
-  const orderItems = selectedOrder ? data.items.filter((item) => item.order_id === selectedOrder.order_id) : [];
-  const orderPayments = selectedOrder ? data.payments.filter((item) => item.order_id === selectedOrder.order_id) : [];
+  const filteredOrders = useMemo(() => {
+    const rows = orderScope.filter((order) => statusFilter === "all" || String(order.status) === statusFilter);
+    const sorters = {
+      recent: (a, b) => String(b.sold_at || "").localeCompare(String(a.sold_at || "")),
+      oldest: (a, b) => String(a.sold_at || "").localeCompare(String(b.sold_at || "")),
+      highest_value: (a, b) => Number(b.sale_value || 0) - Number(a.sale_value || 0),
+      lowest_value: (a, b) => Number(a.sale_value || 0) - Number(b.sale_value || 0),
+    };
+    return [...rows].sort(sorters[orderSort] || sorters.recent);
+  }, [orderScope, statusFilter, orderSort]);
+
+  const orderSummary = useMemo(() => {
+    const valid = orderScope.filter((order) => !isCancelled(order));
+    const cancelled = orderScope.filter(isCancelled);
+    const serviceCounts = orderScope.reduce((acc, order) => {
+      acc[orderServiceType(order)] += 1;
+      return acc;
+    }, { delivery: 0, pickup: 0, unknown: 0 });
+    return {
+      total: orderScope.length,
+      valid: valid.length,
+      revenue: valid.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
+      received: orderScope.filter((order) => Number(order.status) === 1).length,
+      production: orderScope.filter((order) => Number(order.status) === 2).length,
+      completed: orderScope.filter((order) => Number(order.status) === 3).length,
+      cancelled: cancelled.length,
+      ...serviceCounts,
+    };
+  }, [orderScope]);
+
+  const origins = [...new Set(data.orders.map((order) => String(order.origin ?? "unknown")))].sort();
+  const orderStatusCards = [
+    { value: "all", label: "Todos", helper: "No período", count: orderSummary.total, tone: "slate" },
+    { value: "1", label: "Recebidos", helper: "Novos pedidos", count: orderSummary.received, tone: "amber" },
+    { value: "2", label: "Em produção", helper: "Em andamento", count: orderSummary.production, tone: "cyan" },
+    { value: "3", label: "Concluídos", helper: "Entregues ou retirados", count: orderSummary.completed, tone: "emerald" },
+    { value: "4", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
+  ];
+
+  const orderItems = selectedOrder ? data.items.filter((item) => String(item.order_id) === String(selectedOrder.order_id)) : [];
+  const orderPayments = selectedOrder ? data.payments.filter((item) => String(item.order_id) === String(selectedOrder.order_id)) : [];
+  const orderHistory = selectedOrder
+    ? data.history.filter((item) => String(item.order_id) === String(selectedOrder.order_id))
+      .sort((a, b) => String(b.event_at || b.created_date || "").localeCompare(String(a.event_at || a.created_date || "")))
+    : [];
   const selectedProductHistory = useMemo(() => {
     if (!selectedProduct) return [];
     const orderIds = new Set(selectedProduct.order_ids || []);
@@ -427,23 +473,80 @@ export default function Dashboard() {
     </div>
   );
 
-  const renderOrders = () => (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 lg:flex-row">
-        <label className="relative flex-1">
-          <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por pedido, cliente ou telefone" className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
-        </label>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2.5 text-sm text-slate-200 outline-none">
-          <option value="all">Todos os status</option>
-          {statuses.map((status) => <option key={status} value={status}>{orderStatusLabel(status)}</option>)}
-        </select>
+  const renderOrders = () => {
+    const toneClasses = {
+      slate: "border-white/10 bg-white/[0.035] text-slate-300",
+      amber: "border-amber-400/20 bg-amber-400/[0.07] text-amber-200",
+      cyan: "border-cyan-400/20 bg-cyan-400/[0.07] text-cyan-200",
+      emerald: "border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-200",
+      rose: "border-rose-400/20 bg-rose-400/[0.07] text-rose-200",
+    };
+    const filtersActive = search || statusFilter !== "all" || orderPeriod !== "today" || serviceFilter !== "all" || originFilter !== "all" || orderSort !== "recent";
+    return (
+      <div className="space-y-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(orderSummary.revenue)} helper="Cancelados excluídos" color="green" />
+          <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={orderSummary.valid} helper={`${orderSummary.total} recebido(s) no período`} color="cyan" />
+          <MetricCard icon={Truck} label="Delivery" value={orderSummary.delivery} helper="Com endereço ou taxa de entrega" color="violet" />
+          <MetricCard icon={Store} label="Retirada" value={orderSummary.pickup} helper={orderSummary.unknown ? `${orderSummary.unknown} sem tipo informado` : "Pedidos de balcão"} color="pink" />
+        </div>
+
+        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-semibold text-white">Controle operacional</h2>
+              <p className="mt-1 text-sm text-slate-500">Filtre o fluxo por status, atendimento, origem e período.</p>
+            </div>
+            <p className="text-xs text-slate-500">{filteredOrders.length} pedido(s) exibido(s)</p>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-5">
+            {orderStatusCards.map((card) => (
+              <button key={card.value} onClick={() => setStatusFilter(card.value)} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${toneClasses[card.tone]} ${statusFilter === card.value ? "ring-2 ring-white/20" : "opacity-80"}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="truncate text-xs font-semibold">{card.label}</p>
+                  <strong className="text-lg leading-none text-white">{card.count}</strong>
+                </div>
+                <p className="mt-1 truncate text-[10px] text-slate-500">{card.helper}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
+            <label className="relative sm:col-span-2 xl:col-span-1">
+              <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pedido, cliente, telefone ou marketplace" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
+            </label>
+            <select aria-label="Período dos pedidos" value={orderPeriod} onChange={(event) => setOrderPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+              {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+            <select aria-label="Tipo de atendimento" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+              <option value="all">Delivery e retirada</option>
+              <option value="delivery">Somente delivery</option>
+              <option value="pickup">Somente retirada</option>
+              <option value="unknown">Tipo não informado</option>
+            </select>
+            <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+              <option value="all">Todas as origens</option>
+              {origins.map((origin) => <option key={origin} value={origin}>{origin === "unknown" ? "Origem não informada" : `Origem ${origin}`}</option>)}
+            </select>
+            <select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+              <option value="recent">Mais recentes</option>
+              <option value="oldest">Mais antigos</option>
+              <option value="highest_value">Maior valor</option>
+              <option value="lowest_value">Menor valor</option>
+            </select>
+          </div>
+
+          {filtersActive && <button onClick={() => { setSearch(""); setStatusFilter("all"); setOrderPeriod("today"); setServiceFilter("all"); setOriginFilter("all"); setOrderSort("recent"); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+          {filteredOrders.length ? <OrderTable orders={filteredOrders} onSelect={setSelectedOrder} /> : <div className="p-5"><Empty title="Nenhum pedido encontrado" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
+        </div>
       </div>
-      <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-        {filteredOrders.length ? <OrderTable orders={filteredOrders} onSelect={setSelectedOrder} /> : <div className="p-5"><Empty title="Nenhum pedido encontrado" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
-      </div>
-    </div>
-  );
+    );
+  };
 
   const renderCustomers = () => customerStats.length ? (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
