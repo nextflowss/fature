@@ -840,7 +840,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080d19] text-slate-200">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#080d19] text-slate-200">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(34,211,238,.09),transparent_34%),radial-gradient(circle_at_95%_12%,rgba(217,70,239,.08),transparent_28%)]" />
       <aside className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-white/8 bg-[#0a101e]/95 p-5 backdrop-blur-xl transition-transform lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex items-center justify-between">
@@ -860,7 +860,7 @@ export default function Dashboard() {
       </aside>
 
       {menuOpen && <button aria-label="Fechar menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setMenuOpen(false)} />}
-      <main className="relative lg:ml-72">
+      <main className="relative min-w-0 max-w-full lg:ml-72">
         <header className="sticky top-0 z-20 border-b border-white/8 bg-[#080d19]/85 px-4 py-4 backdrop-blur-xl sm:px-7">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between">
             <div className="flex items-center gap-3">
@@ -878,12 +878,12 @@ export default function Dashboard() {
       </main>
 
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedOrder(null)}>
-          <div className="h-full w-full max-w-xl overflow-y-auto border-l border-white/10 bg-[#0d1424] p-5 sm:p-7" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-[.2em] text-cyan-300">Pedido</p><h2 className="mt-1 text-2xl font-bold text-white">#{selectedOrder.order_id}</h2></div><button onClick={() => setSelectedOrder(null)} className="rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button></div>
-            <div className="mt-5 flex flex-wrap items-center gap-2"><StatusPill status={selectedOrder.status} label={selectedOrder.status_label} order={selectedOrder} /><ServicePill order={selectedOrder} /><span className="text-sm text-slate-500">{safeDate(selectedOrder.sold_at)}</span></div>
+        <div className="next-delivery-overlay fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedOrder(null)}>
+          <div className="next-delivery-drawer h-full border-l border-white/10 bg-[#0d1424]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs uppercase tracking-[.2em] text-cyan-300">Pedido</p><h2 className="next-delivery-drawer__text mt-1 text-2xl font-bold text-white">#{selectedOrder.order_id}</h2></div><button aria-label="Fechar detalhes do pedido" onClick={() => setSelectedOrder(null)} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button></div>
+            <div className="mt-5 flex min-w-0 max-w-full flex-wrap items-center gap-2"><StatusPill status={selectedOrder.status} label={selectedOrder.status_label} order={selectedOrder} /><ServicePill order={selectedOrder} /><span className="next-delivery-drawer__text text-sm text-slate-500">{safeDate(selectedOrder.sold_at)}</span></div>
             {isCancelled(selectedOrder) && <div className="mt-5 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100"><strong>Pedido cancelado.</strong> O valor abaixo é apenas histórico e não entra no faturamento.</div>}
-            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="mt-6 grid min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
               <Detail label={isCancelled(selectedOrder) ? "Valor cancelado" : "Valor"} value={money.format(Number(selectedOrder.sale_value || 0))} />
               <Detail label="Taxa de entrega" value={money.format(Number(selectedOrder.delivery_fee || 0))} />
               <Detail label="Cliente" value={selectedOrder.customer_name || "—"} />
@@ -903,25 +903,25 @@ export default function Dashboard() {
                 {orderHistory.length ? orderHistory.map((entry, index) => {
                   const historicalOrder = { ...selectedOrder, status: entry.status, status_label: entry.status_label };
                   return (
-                    <div key={entry.id || `${entry.status}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3">
+                    <div key={entry.id || `${entry.status}-${index}`} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3">
                       <StatusPill status={entry.status} label={entry.status_label} order={historicalOrder} />
-                      <span className="text-right text-xs text-slate-500">{safeDate(entry.event_at || entry.created_date)}</span>
+                      <span className="next-delivery-drawer__text text-right text-xs text-slate-500">{safeDate(entry.event_at || entry.created_date)}</span>
                     </div>
                   );
                 }) : <p className="text-sm text-slate-500">Ainda não há mudanças de status registradas para este pedido.</p>}
               </div>
             </div>
 
-            <div className="mt-7"><h3 className="font-semibold text-white">Itens</h3><div className="mt-3 space-y-2">{orderItems.length ? orderItems.map((item) => <div key={item.id} className="flex items-center justify-between rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><div><p className="font-medium text-slate-200">{item.quantity}× {item.description}</p><p className="text-xs text-slate-600">{item.group_name}</p></div><span className="font-semibold text-white">{money.format(Number(item.total_value || 0))}</span></div>) : <p className="text-sm text-slate-500">Nenhum item informado.</p>}</div></div>
-            <div className="mt-7"><h3 className="font-semibold text-white">Pagamento</h3><div className="mt-3 space-y-2">{orderPayments.length ? orderPayments.map((payment) => <div key={payment.id} className="flex justify-between rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><span className="text-slate-400">Código {payment.method_code}</span><strong className="text-emerald-300">{money.format(Number(payment.amount || 0))}</strong></div>) : <p className="text-sm text-slate-500">Nenhum pagamento informado.</p>}</div></div>
+            <div className="mt-7"><h3 className="font-semibold text-white">Itens</h3><div className="mt-3 space-y-2">{orderItems.length ? orderItems.map((item) => <div key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><div className="min-w-0"><p className="next-delivery-drawer__text font-medium text-slate-200">{item.quantity}× {item.description}</p><p className="next-delivery-drawer__text text-xs text-slate-600">{item.group_name}</p></div><span className="shrink-0 font-semibold text-white">{money.format(Number(item.total_value || 0))}</span></div>) : <p className="text-sm text-slate-500">Nenhum item informado.</p>}</div></div>
+            <div className="mt-7"><h3 className="font-semibold text-white">Pagamento</h3><div className="mt-3 space-y-2">{orderPayments.length ? orderPayments.map((payment) => <div key={payment.id} className="flex min-w-0 flex-wrap justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><span className="next-delivery-drawer__text text-slate-400">Código {payment.method_code}</span><strong className="shrink-0 text-emerald-300">{money.format(Number(payment.amount || 0))}</strong></div>) : <p className="text-sm text-slate-500">Nenhum pagamento informado.</p>}</div></div>
             <div className="mt-7 rounded-xl border border-white/8 bg-white/[0.025] p-4 text-sm"><p className="text-xs uppercase tracking-wider text-slate-600">Documento protegido</p><p className="mt-1 text-slate-400">{maskDocument(selectedOrder.customer_national_id)}</p></div>
           </div>
         </div>
       )}
 
       {selectedProduct && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedProduct(null)}>
-          <div className="h-full w-full max-w-xl overflow-y-auto border-l border-white/10 bg-[#0d1424] p-5 sm:p-7" onClick={(event) => event.stopPropagation()}>
+        <div className="next-delivery-overlay fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedProduct(null)}>
+          <div className="next-delivery-drawer h-full border-l border-white/10 bg-[#0d1424]" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-xs uppercase tracking-[.2em] text-cyan-300">Histórico do produto</p>
@@ -1037,5 +1037,5 @@ function CodeRow({ label, value, onCopy = null }) {
   return <div className="flex items-center gap-2 rounded-lg border border-white/8 bg-black/20 px-3 py-2"><span className="text-cyan-300">{label}</span><span className="text-slate-600">=</span><span className="min-w-0 flex-1 truncate">{value}</span>{onCopy && <button onClick={() => onCopy(value)} className="text-slate-500 hover:text-white"><Copy className="h-3.5 w-3.5" /></button>}</div>;
 }
 function Detail({ label, value }) {
-  return <div className="min-w-0 rounded-xl border border-white/8 bg-white/[0.03] p-3"><p className="text-xs text-slate-600">{label}</p><p className="mt-1 break-words text-sm font-semibold text-slate-200">{value}</p></div>;
+  return <div className="min-w-0 max-w-full rounded-xl border border-white/8 bg-white/[0.03] p-3"><p className="text-xs text-slate-600">{label}</p><p className="next-delivery-drawer__text mt-1 text-sm font-semibold text-slate-200">{value}</p></div>;
 }
