@@ -219,6 +219,7 @@ export default function Dashboard() {
   const todayValidOrders = todayOrders.filter((order) => !isCancelled(order));
   const todayRevenue = todayValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const todayCancelledValue = todayCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
+  const todayDeliveryFees = todayValidOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
   const averageTicket = todayValidOrders.length ? todayRevenue / todayValidOrders.length : 0;
   const lastEvent = data.events[0];
   const connected = data.stores.some((store) => store.connection_status === "connected");
@@ -401,12 +402,13 @@ export default function Dashboard() {
 
   const renderOverview = () => (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
         <MetricCard icon={CircleDollarSign} label="Receita líquida hoje" value={money.format(todayRevenue)} helper="Cancelados já excluídos" color="green" />
         <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={todayValidOrders.length} helper={`${todayOrders.length} recebidos hoje`} color="cyan" />
         <MetricCard icon={XCircle} label="Cancelados" value={todayCancelledOrders.length} helper={`${money.format(todayCancelledValue)} retirados do total`} color="rose" />
         <MetricCard icon={BarChart3} label="Ticket médio" value={money.format(averageTicket)} helper="Somente pedidos válidos" color="violet" />
         <MetricCard icon={Users} label="Clientes" value={data.customers.length} helper="Identificados pelos webhooks" color="pink" />
+        <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(todayDeliveryFees)} helper="Somente pedidos válidos de hoje" color="cyan" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.55fr_.85fr]">
