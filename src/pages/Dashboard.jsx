@@ -45,6 +45,25 @@ const isCancelled = (order) => Number(order?.status) === 4 || /cancel/i.test(Str
 const orderStatusLabel = (status, label) => Number(status) === 4 || /cancel/i.test(String(label || ""))
   ? "Cancelado"
   : label || `Status ${status ?? "—"}`;
+const productPeriodOptions = [
+  { value: "today", label: "Hoje" },
+  { value: "7d", label: "Últimos 7 dias" },
+  { value: "30d", label: "Últimos 30 dias" },
+  { value: "month", label: "Mês atual" },
+  { value: "all", label: "Todo o histórico" },
+];
+const matchesProductPeriod = (value, period) => {
+  if (period === "all") return true;
+  const key = dayKey(value);
+  const current = dayKey(new Date());
+  if (!key) return false;
+  if (period === "today") return key === current;
+  if (period === "month") return key.slice(0, 7) === current.slice(0, 7);
+  const days = period === "7d" ? 7 : 30;
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - (days - 1));
+  return key >= dayKey(cutoff) && key <= current;
+};
 
 const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
@@ -109,6 +128,10 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [productPeriod, setProductPeriod] = useState("30d");
+  const [productGroup, setProductGroup] = useState("all");
+  const [productSort, setProductSort] = useState("quantity");
+  const [productSearch, setProductSearch] = useState("");
 
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data"],
@@ -177,20 +200,70 @@ export default function Dashboard() {
 
   const productStats = useMemo(() => {
     const map = new Map();
-    const validOrderIds = new Set(data.orders.filter((order) => !isCancelled(order)).map((order) => order.order_id));
-    data.items.filter((item) => validOrderIds.has(item.order_id)).forEach((item) => {
+    const validOrders = data.orders.filter((order) => !isCancelled(order) && matchesProductPeriod(order.sold_at, productPeriod));
+    const orderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
+    data.items.filter((item) => orderById.has(String(item.order_id))).forEach((item) => {
       const key = item.item_id || item.external_item_code || item.description || `item-${item.id}`;
+      const order = orderById.get(String(item.order_id));
       const current = map.get(key) || {
-        key, description: item.description || "Item sem descrição", group_name: item.group_name || "Sem grupo",
-        quantity: 0, revenue: 0, orders: new Set(),
+        key,
+        description: item.description || "Item sem descrição",
+        group_name: item.group_name || "Sem grupo",
+        quantity: 0,
+        revenue: 0,
+        orders: new Set(),
+        last_sold_at: null,
       };
       current.quantity += Number(item.quantity || 0);
       current.revenue += Number(item.total_value || 0);
-      current.orders.add(item.order_id);
+      current.orders.add(String(item.order_id));
+      if (order?.sold_at && (!current.last_sold_at || String(order.sold_at) > String(current.last_sold_at))) current.last_sold_at = order.sold_at;
       map.set(key, current);
     });
-    return [...map.values()].map((item) => ({ ...item, orders: item.orders.size })).sort((a, b) => b.quantity - a.quantity);
-  }, [data.items, data.orders]);
+    const rows = [...map.values()];
+    const periodRevenue = rows.reduce((sum, item) => sum + item.revenue, 0);
+    return rows.map((item) => ({
+      ...item,
+      orders: item.orders.size,
+      average_price: item.quantity ? item.revenue / item.quantity : 0,
+      average_ticket: item.orders.size ? item.revenue / item.orders.size : 0,
+      revenue_share: periodRevenue ? (item.revenue / periodRevenue) * 100 : 0,
+    }));
+  }, [data.items, data.orders, productPeriod]);
+
+  const productGroups = useMemo(() => [...new Set(productStats.map((item) => item.group_name))].sort((a, b) => a.localeCompare(b, "pt-BR")), [productStats]);
+
+  const filteredProductStats = useMemo(() => {
+    const term = productSearch.toLowerCase().trim();
+    const rows = productStats.filter((item) => {
+      const matchesSearch = !term || [item.description, item.group_name, item.key].some((value) => String(value || "").toLowerCase().includes(term));
+      const matchesGroup = productGroup === "all" || item.group_name === productGroup;
+      return matchesSearch && matchesGroup;
+    });
+    const sorters = {
+      quantity: (a, b) => b.quantity - a.quantity,
+      revenue: (a, b) => b.revenue - a.revenue,
+      ticket: (a, b) => b.average_ticket - a.average_ticket,
+      orders: (a, b) => b.orders - a.orders,
+      recent: (a, b) => String(b.last_sold_at || "").localeCompare(String(a.last_sold_at || "")),
+      low_sales: (a, b) => a.quantity - b.quantity,
+    };
+    return [...rows].sort(sorters[productSort] || sorters.quantity);
+  }, [productStats, productSearch, productGroup, productSort]);
+
+  const productSummary = useMemo(() => {
+    const revenue = filteredProductStats.reduce((sum, item) => sum + item.revenue, 0);
+    const quantity = filteredProductStats.reduce((sum, item) => sum + item.quantity, 0);
+    const productOrderOccurrences = filteredProductStats.reduce((sum, item) => sum + item.orders, 0);
+    const champion = [...filteredProductStats].sort((a, b) => b.quantity - a.quantity)[0] || null;
+    return {
+      revenue,
+      quantity,
+      products: filteredProductStats.length,
+      averageTicket: productOrderOccurrences ? revenue / productOrderOccurrences : 0,
+      champion,
+    };
+  }, [filteredProductStats]);
 
   const filteredOrders = data.orders.filter((order) => {
     const term = search.toLowerCase().trim();
@@ -320,43 +393,93 @@ export default function Dashboard() {
     </div>
   ) : <Empty title="Nenhum cliente registrado" detail="Os clientes serão criados automaticamente a partir dos pedidos." />;
 
-  const renderProducts = () => productStats.length ? (
-    <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-      <div className="divide-y divide-white/5 md:hidden">
-        {productStats.map((item, index) => (
-          <article key={item.key} className="p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-slate-600">#{index + 1} · {item.group_name}</p>
-                <h3 className="mt-1 break-words font-semibold text-white">{item.description}</h3>
-              </div>
-              <strong className="shrink-0 text-emerald-300">{money.format(item.revenue)}</strong>
-            </div>
-            <div className="mt-3 flex gap-4 text-xs text-slate-400">
-              <span><strong className="text-cyan-300">{item.quantity}</strong> unidades</span>
-              <span><strong className="text-slate-200">{item.orders}</strong> pedidos</span>
-            </div>
-          </article>
-        ))}
+  const renderProducts = () => (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <MetricCard icon={CircleDollarSign} label="Faturamento dos produtos" value={money.format(productSummary.revenue)} helper="Soma dos itens filtrados" color="green" />
+        <MetricCard icon={Package} label="Unidades vendidas" value={productSummary.quantity} helper={`${productSummary.products} produto(s) no resultado`} color="cyan" />
+        <MetricCard icon={BarChart3} label="Ticket médio do produto" value={money.format(productSummary.averageTicket)} helper="Média por produto em cada pedido" color="violet" />
+        <MetricCard icon={ShoppingBag} label="Produto campeão" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? `${productSummary.champion.quantity} unidade(s) vendida(s)` : "Sem vendas no período"} color="pink" />
       </div>
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500">
-            <tr><th className="px-5 py-4">Produto</th><th className="px-5 py-4">Grupo</th><th className="px-5 py-4">Quantidade</th><th className="px-5 py-4">Pedidos</th><th className="px-5 py-4 text-right">Faturamento</th></tr>
-          </thead>
-          <tbody>{productStats.map((item, index) => (
-            <tr key={item.key} className="border-b border-white/5 last:border-0">
-              <td className="px-5 py-4"><span className="mr-3 text-slate-600">#{index + 1}</span><span className="font-medium text-white">{item.description}</span></td>
-              <td className="px-5 py-4 text-slate-400">{item.group_name}</td>
-              <td className="px-5 py-4 font-semibold text-cyan-300">{item.quantity}</td>
-              <td className="px-5 py-4 text-slate-400">{item.orders}</td>
-              <td className="px-5 py-4 text-right font-semibold text-emerald-300">{money.format(item.revenue)}</td>
-            </tr>
-          ))}</tbody>
-        </table>
+
+      <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <div className="mb-4">
+          <h2 className="font-semibold text-white">Análise de produtos</h2>
+          <p className="mt-1 text-sm text-slate-500">Compare desempenho e consulte o histórico. Pedidos cancelados não entram nos cálculos.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.35fr_repeat(3,minmax(0,1fr))]">
+          <label className="relative sm:col-span-2 xl:col-span-1">
+            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
+            <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Buscar produto ou grupo" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
+          </label>
+          <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <option value="all">Todos os grupos</option>
+            {productGroups.map((group) => <option key={group} value={group}>{group}</option>)}
+          </select>
+          <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <option value="quantity">Mais vendidos</option>
+            <option value="revenue">Maior faturamento</option>
+            <option value="ticket">Maior ticket médio</option>
+            <option value="orders">Mais pedidos</option>
+            <option value="recent">Venda mais recente</option>
+            <option value="low_sales">Menos vendidos</option>
+          </select>
+        </div>
       </div>
+
+      {filteredProductStats.length ? (
+        <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+          <div className="divide-y divide-white/5 md:hidden">
+            {filteredProductStats.map((item, index) => (
+              <article key={item.key} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-600">#{index + 1} · {item.group_name}</p>
+                    <h3 className="mt-1 break-words font-semibold text-white">{item.description}</h3>
+                  </div>
+                  <strong className="shrink-0 text-emerald-300">{money.format(item.revenue)}</strong>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <ProductFact label="Unidades" value={item.quantity} tone="cyan" />
+                  <ProductFact label="Pedidos" value={item.orders} />
+                  <ProductFact label="Preço médio" value={money.format(item.average_price)} />
+                  <ProductFact label="Ticket médio" value={money.format(item.average_ticket)} tone="violet" />
+                </div>
+                <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-slate-500">
+                  <span>{item.revenue_share.toFixed(1).replace(".", ",")}% do faturamento</span>
+                  <span>Última venda: {safeDate(item.last_sold_at)}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[1050px] text-left text-sm">
+              <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500">
+                <tr><th className="px-5 py-4">Produto</th><th className="px-5 py-4">Grupo</th><th className="px-5 py-4">Unidades</th><th className="px-5 py-4">Pedidos</th><th className="px-5 py-4">Preço médio</th><th className="px-5 py-4">Ticket médio</th><th className="px-5 py-4 text-right">Faturamento</th><th className="px-5 py-4 text-right">Última venda</th></tr>
+              </thead>
+              <tbody>{filteredProductStats.map((item, index) => (
+                <tr key={item.key} className="border-b border-white/5 last:border-0 hover:bg-white/[0.025]">
+                  <td className="px-5 py-4"><span className="mr-3 text-slate-600">#{index + 1}</span><span className="font-medium text-white">{item.description}</span><p className="mt-1 pl-7 text-xs text-slate-600">{item.revenue_share.toFixed(1).replace(".", ",")}% do faturamento</p></td>
+                  <td className="px-5 py-4 text-slate-400">{item.group_name}</td>
+                  <td className="px-5 py-4 font-semibold text-cyan-300">{item.quantity}</td>
+                  <td className="px-5 py-4 text-slate-300">{item.orders}</td>
+                  <td className="px-5 py-4 text-slate-300">{money.format(item.average_price)}</td>
+                  <td className="px-5 py-4 font-semibold text-violet-300">{money.format(item.average_ticket)}</td>
+                  <td className="px-5 py-4 text-right font-semibold text-emerald-300">{money.format(item.revenue)}</td>
+                  <td className="px-5 py-4 text-right text-xs text-slate-400">{safeDate(item.last_sold_at)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <Empty title="Nenhum produto encontrado" detail="Altere o período, o grupo ou a busca para visualizar outros resultados." />
+      )}
     </div>
-  ) : <Empty title="Nenhum produto registrado" detail="O ranking considera somente pedidos válidos." />;
+  );
 
   const renderEvents = () => data.events.length ? (
     <div className="space-y-3">
@@ -542,6 +665,11 @@ function OrderTable({ orders, onSelect }) {
       </div>
     </>
   );
+}
+
+function ProductFact({ label, value, tone = "default" }) {
+  const valueClass = tone === "cyan" ? "text-cyan-300" : tone === "violet" ? "text-violet-300" : "text-slate-200";
+  return <div className="rounded-xl border border-white/8 bg-black/15 p-3"><p className="text-[11px] text-slate-600">{label}</p><p className={`mt-1 break-words text-sm font-bold ${valueClass}`}>{value}</p></div>;
 }
 
 function Step({ number, title, children }) {
