@@ -373,7 +373,9 @@ export default function Dashboard() {
         const key = keys[index];
         if (result.status === "fulfilled") {
           fulfilled += 1;
-          const freshRows = Array.isArray(result.value) ? result.value : [];
+          const freshRows = Array.isArray(result.value)
+            ? (key === "events" ? result.value.filter((row) => !String(row?.idempotency_key || "").startsWith("debug-access-guard-")) : result.value)
+            : [];
           const previousRows = Array.isArray(previous[key]) ? previous[key] : [];
           // Webhook processing is sequential and the backend can briefly answer with
           // an empty collection. Never blank a populated screen because of that gap.
