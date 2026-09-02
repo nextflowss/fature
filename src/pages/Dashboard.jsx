@@ -250,7 +250,9 @@ export default function Dashboard() {
   const [financialMethod, setFinancialMethod] = useState("all");
   const [financialMovement, setFinancialMovement] = useState("all");
   const [financialOrigin, setFinancialOrigin] = useState("all");
+  const [financialService, setFinancialService] = useState("all");
   const [financialSearch, setFinancialSearch] = useState("");
+  const [financialDetailsOpen, setFinancialDetailsOpen] = useState(false);
 
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data"],
@@ -453,18 +455,6 @@ export default function Dashboard() {
     return movements.filter((row) => matchesProductPeriod(row.movementAt, financialPeriod));
   }, [data.orders, data.payments, data.history, financialPeriod]);
 
-  const financialMethodOptions = useMemo(() => {
-    const map = new Map();
-    financialPaymentRows.forEach((row) => {
-      const code = row.methodCode || "unknown";
-      const current = map.get(code) || { code, label: paymentMethodLabel(code), movements: 0, net: 0 };
-      current.movements += 1;
-      current.net += row.type === "cancelled" ? -row.amount : row.amount;
-      map.set(code, current);
-    });
-    return [...map.values()].sort((a, b) => b.net - a.net || a.label.localeCompare(b.label, "pt-BR"));
-  }, [financialPaymentRows]);
-
   const financialOriginOptions = useMemo(() => {
     const map = new Map();
     financialPaymentRows.forEach((row) => {
@@ -474,12 +464,47 @@ export default function Dashboard() {
     return [...map.entries()].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   }, [financialPaymentRows]);
 
-  const financialScopeRows = useMemo(() => financialPaymentRows.filter((row) => {
-    const code = row.methodCode || "unknown";
-    const matchesMethod = financialMethod === "all" || code === financialMethod;
+  const financialOperationalRows = useMemo(() => financialPaymentRows.filter((row) => {
     const matchesOrigin = financialOrigin === "all" || orderOriginKey(row.order) === financialOrigin;
-    return matchesMethod && matchesOrigin;
-  }), [financialPaymentRows, financialMethod, financialOrigin]);
+    const matchesService = financialService === "all" || orderServiceType(row.order) === financialService;
+    return matchesOrigin && matchesService;
+  }), [financialPaymentRows, financialOrigin, financialService]);
+
+  const financialMethodOptions = useMemo(() => {
+    const map = new Map();
+    financialOperationalRows.forEach((row) => {
+      const code = row.methodCode || "unknown";
+      const current = map.get(code) || {
+        code,
+        label: paymentMethodLabel(code),
+        movements: 0,
+        entryOrders: new Set(),
+        cancelledOrders: new Set(),
+        gross: 0,
+        cancelled: 0,
+        net: 0,
+      };
+      current.movements += 1;
+      if (row.type === "cancelled") {
+        current.cancelled += row.amount;
+        current.net -= row.amount;
+        current.cancelledOrders.add(String(row.order.order_id));
+      } else {
+        current.gross += row.amount;
+        current.net += row.amount;
+        current.entryOrders.add(String(row.order.order_id));
+      }
+      map.set(code, current);
+    });
+    return [...map.values()]
+      .map((row) => ({ ...row, entries: row.entryOrders.size, cancellations: row.cancelledOrders.size }))
+      .sort((a, b) => b.net - a.net || a.label.localeCompare(b.label, "pt-BR"));
+  }, [financialOperationalRows]);
+
+  const financialScopeRows = useMemo(() => financialOperationalRows.filter((row) => {
+    const code = row.methodCode || "unknown";
+    return financialMethod === "all" || code === financialMethod;
+  }), [financialOperationalRows, financialMethod]);
 
   const financialSummary = useMemo(() => {
     const entryRows = financialScopeRows.filter((row) => row.type === "entry");
