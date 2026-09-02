@@ -385,6 +385,14 @@ export default function Dashboard() {
 
   const financialPaymentRows = useMemo(() => {
     const paymentsByOrder = new Map();
+    const cancellationByOrder = new Map();
+    data.history.forEach((entry) => {
+      if (Number(entry.status) !== 4 && !/cancel/i.test(String(entry.status_label || ""))) return;
+      const key = String(entry.order_id);
+      const eventAt = entry.event_at || entry.created_date;
+      const current = cancellationByOrder.get(key);
+      if (!current || String(eventAt || "") > String(current || "")) cancellationByOrder.set(key, eventAt);
+    });
     data.payments.forEach((payment) => {
       const key = String(payment.order_id);
       const current = paymentsByOrder.get(key) || [];
@@ -402,6 +410,7 @@ export default function Dashboard() {
           methodCode: String(payment.method_code || ""),
           amount: Number(payment.amount || 0),
           change: Number(payment.change_value || 0),
+          movementAt: isCancelled(order) ? cancellationByOrder.get(String(order.order_id)) || order.last_event_at || order.sold_at : order.sold_at,
         }));
       }
       return [{
@@ -411,9 +420,10 @@ export default function Dashboard() {
         methodCode: "",
         amount: Number(order.sale_value || 0),
         change: Number(order.change_value || 0),
+        movementAt: isCancelled(order) ? cancellationByOrder.get(String(order.order_id)) || order.last_event_at || order.sold_at : order.sold_at,
       }];
     });
-  }, [financialOrders, data.payments]);
+  }, [financialOrders, data.payments, data.history]);
 
   const financialSummary = useMemo(() => {
     const cancelledRows = financialPaymentRows.filter((row) => isCancelled(row.order));
@@ -483,7 +493,7 @@ export default function Dashboard() {
         orderChannelLabel(row.order),
       ].some((value) => String(value ?? "").toLowerCase().includes(term));
       return matchesMethod && matchesMovement && matchesSearch;
-    }).sort((a, b) => String(b.order.sold_at || "").localeCompare(String(a.order.sold_at || "")));
+    }).sort((a, b) => String(b.movementAt || "").localeCompare(String(a.movementAt || "")));
   }, [financialPaymentRows, financialMethod, financialMovement, financialSearch]);
 
   const customerStats = useMemo(() => data.customers.map((customer) => {
@@ -1009,7 +1019,7 @@ export default function Dashboard() {
               return <button key={row.key} onClick={() => setSelectedOrder(row.order)} className="block w-full p-4 text-left transition active:bg-white/[0.05]">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3"><div className={`mt-0.5 rounded-xl p-2 ${cancelled ? "bg-rose-400/10 text-rose-300" : "bg-emerald-400/10 text-emerald-300"}`}>{cancelled ? <ArrowDownRight className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}</div><div className="min-w-0"><p className="font-mono text-sm font-bold text-white">#{row.order.order_id}</p><p className="mt-1 break-words text-sm text-slate-300">{row.order.customer_name || "Cliente sem nome"}</p><p className="mt-1 text-xs text-slate-600">{paymentMethodLabel(row.methodCode)} · {orderChannelLabel(row.order)}</p></div></div>
-                  <div className="shrink-0 text-right"><strong className={cancelled ? "text-rose-300" : "text-emerald-300"}>{cancelled ? "−" : "+"}{money.format(row.amount)}</strong><p className="mt-1 text-[11px] text-slate-600">{safeDate(row.order.sold_at)}</p></div>
+                  <div className="shrink-0 text-right"><strong className={cancelled ? "text-rose-300" : "text-emerald-300"}>{cancelled ? "−" : "+"}{money.format(row.amount)}</strong><p className="mt-1 text-[11px] text-slate-600">{safeDate(row.movementAt)}</p></div>
                 </div>
                 {row.change > 0 && <p className="mt-2 pl-11 text-xs text-slate-500">Troco informado: {money.format(row.change)}</p>}
               </button>;
@@ -1018,7 +1028,7 @@ export default function Dashboard() {
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[1080px] text-left text-sm">
               <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Data</th><th className="px-5 py-4">Pedido</th><th className="px-5 py-4">Cliente</th><th className="px-5 py-4">Forma</th><th className="px-5 py-4">Canal</th><th className="px-5 py-4">Movimento</th><th className="px-5 py-4 text-right">Troco</th><th className="px-5 py-4 text-right">Valor</th></tr></thead>
-              <tbody>{filteredFinancialMovements.map((row) => { const cancelled = isCancelled(row.order); return <tr key={row.key} onClick={() => setSelectedOrder(row.order)} className="cursor-pointer border-b border-white/5 last:border-0 hover:bg-white/[0.025]"><td className="px-5 py-4 text-xs text-slate-400">{safeDate(row.order.sold_at)}</td><td className="px-5 py-4 font-mono font-semibold text-white">#{row.order.order_id}</td><td className="px-5 py-4 text-slate-300">{row.order.customer_name || "Cliente sem nome"}</td><td className="px-5 py-4"><p className="text-slate-200">{paymentMethodLabel(row.methodCode)}</p><p className="mt-0.5 text-xs text-slate-600">{row.methodCode ? `Código ${row.methodCode}` : "Código não informado"}</p></td><td className="px-5 py-4 text-slate-400">{orderChannelLabel(row.order)}</td><td className="px-5 py-4"><span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${cancelled ? "border-rose-400/20 bg-rose-400/10 text-rose-200" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"}`}>{cancelled ? <ArrowDownRight className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}{cancelled ? "Cancelamento" : "Entrada"}</span></td><td className="px-5 py-4 text-right text-slate-400">{row.change > 0 ? money.format(row.change) : "—"}</td><td className={`px-5 py-4 text-right font-bold ${cancelled ? "text-rose-300" : "text-emerald-300"}`}>{cancelled ? "−" : "+"}{money.format(row.amount)}</td></tr>; })}</tbody>
+              <tbody>{filteredFinancialMovements.map((row) => { const cancelled = isCancelled(row.order); return <tr key={row.key} onClick={() => setSelectedOrder(row.order)} className="cursor-pointer border-b border-white/5 last:border-0 hover:bg-white/[0.025]"><td className="px-5 py-4 text-xs text-slate-400">{safeDate(row.movementAt)}</td><td className="px-5 py-4 font-mono font-semibold text-white">#{row.order.order_id}</td><td className="px-5 py-4 text-slate-300">{row.order.customer_name || "Cliente sem nome"}</td><td className="px-5 py-4"><p className="text-slate-200">{paymentMethodLabel(row.methodCode)}</p><p className="mt-0.5 text-xs text-slate-600">{row.methodCode ? `Código ${row.methodCode}` : "Código não informado"}</p></td><td className="px-5 py-4 text-slate-400">{orderChannelLabel(row.order)}</td><td className="px-5 py-4"><span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${cancelled ? "border-rose-400/20 bg-rose-400/10 text-rose-200" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"}`}>{cancelled ? <ArrowDownRight className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}{cancelled ? "Cancelamento" : "Entrada"}</span></td><td className="px-5 py-4 text-right text-slate-400">{row.change > 0 ? money.format(row.change) : "—"}</td><td className={`px-5 py-4 text-right font-bold ${cancelled ? "text-rose-300" : "text-emerald-300"}`}>{cancelled ? "−" : "+"}{money.format(row.amount)}</td></tr>; })}</tbody>
             </table>
           </div>
         </> : <div className="p-5"><Empty title="Nenhuma movimentação encontrada" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
