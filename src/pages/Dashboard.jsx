@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Activity, BarChart3, CheckCircle2, ChevronRight, CircleDollarSign, Clock3,
-  Copy, Database, FileJson, LayoutDashboard, Menu, Package,
-  PlugZap, RefreshCw, Search, ShieldCheck, ShoppingBag, Store, Truck, Users, X, XCircle
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
+  CircleDollarSign, Clock3, Copy, CreditCard, Database, FileJson, LayoutDashboard, Menu, Package,
+  PlugZap, ReceiptText, RefreshCw, Search, ShieldCheck, ShoppingBag, Store, Truck, Users,
+  WalletCards, X, XCircle
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -81,6 +82,37 @@ const orderAddress = (order) => {
     raw.cidade,
   ].filter(Boolean).join(", ") || "—";
 };
+const paymentMethodLabels = {
+  "01": "Dinheiro",
+  "02": "Cheque",
+  "03": "Cartão de crédito",
+  "04": "Cartão de débito",
+  "05": "Crédito da loja",
+  "10": "Vale alimentação",
+  "11": "Vale refeição",
+  "12": "Vale presente",
+  "13": "Vale combustível",
+  "14": "Duplicata mercantil",
+  "15": "Boleto bancário",
+  "16": "Depósito bancário",
+  "17": "PIX",
+  "18": "Transferência / carteira digital",
+  "19": "Fidelidade / cashback / crédito virtual",
+  "90": "Sem pagamento",
+  "99": "Outros",
+};
+const paymentMethodLabel = (code) => {
+  const raw = String(code ?? "").trim();
+  if (!raw || raw === "unknown") return "Não informado";
+  const normalized = /^\d+$/.test(raw) ? raw.padStart(2, "0") : raw;
+  return paymentMethodLabels[normalized] || `Método ${raw}`;
+};
+const orderChannelLabel = (order) => order?.marketplace_id
+  ? `Marketplace ${order.marketplace_id}`
+  : order?.origin == null
+    ? "Origem não informada"
+    : `Origem ${order.origin}`;
+
 const productPeriodOptions = [
   { value: "today", label: "Hoje" },
   { value: "7d", label: "Últimos 7 dias" },
@@ -107,6 +139,7 @@ const nav = [
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
   { id: "customers", label: "Clientes", icon: Users },
   { id: "products", label: "Produtos", icon: Package },
+  { id: "finance", label: "Financeiro", icon: WalletCards },
   { id: "integration", label: "Integração", icon: PlugZap },
 ];
 
@@ -203,6 +236,10 @@ export default function Dashboard() {
   const [productSort, setProductSort] = useState("quantity");
   const [productSearch, setProductSearch] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [financialPeriod, setFinancialPeriod] = useState("today");
+  const [financialMethod, setFinancialMethod] = useState("all");
+  const [financialMovement, setFinancialMovement] = useState("all");
+  const [financialSearch, setFinancialSearch] = useState("");
 
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data"],
@@ -323,16 +360,14 @@ export default function Dashboard() {
     return rows;
   }, [data.orders]);
 
-  const hourlyData = useMemo(() => Array.from({ length: 12 }, (_, index) => {
-    const start = index * 2;
-    const end = start + 2;
-    const orders = data.orders.filter((order) => {
-      const hour = hourKey(order.sold_at);
-      return dayKey(order.sold_at) === today && !isCancelled(order) && hour >= start && hour < end;
-    });
+  const hourlyData = useMemo(() => Array.from({ length: 24 }, (_, hour) => {
+    const end = (hour + 1) % 24;
+    const orders = data.orders.filter((order) => (
+      dayKey(order.sold_at) === today && !isCancelled(order) && hourKey(order.sold_at) === hour
+    ));
     return {
-      label: `${String(start).padStart(2, "0")}h–${String(end).padStart(2, "0")}h`,
-      shortLabel: String(start).padStart(2, "0"),
+      label: `${String(hour).padStart(2, "0")}h–${String(end).padStart(2, "0")}h`,
+      shortLabel: String(hour).padStart(2, "0"),
       pedidos: orders.length,
       receita: orders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
     };
@@ -345,6 +380,111 @@ export default function Dashboard() {
   const quietHour = activeHourlyData.length
     ? activeHourlyData.reduce((quiet, row) => row.pedidos < quiet.pedidos ? row : quiet, activeHourlyData[0])
     : null;
+
+  const financialOrders = useMemo(() => data.orders.filter((order) => matchesProductPeriod(order.sold_at, financialPeriod)), [data.orders, financialPeriod]);
+
+  const financialPaymentRows = useMemo(() => {
+    const paymentsByOrder = new Map();
+    data.payments.forEach((payment) => {
+      const key = String(payment.order_id);
+      const current = paymentsByOrder.get(key) || [];
+      current.push(payment);
+      paymentsByOrder.set(key, current);
+    });
+
+    return financialOrders.flatMap((order) => {
+      const payments = paymentsByOrder.get(String(order.order_id)) || [];
+      if (payments.length) {
+        return payments.map((payment) => ({
+          key: payment.id || `${order.id}-${payment.payment_index}`,
+          order,
+          payment,
+          methodCode: String(payment.method_code || ""),
+          amount: Number(payment.amount || 0),
+          change: Number(payment.change_value || 0),
+        }));
+      }
+      return [{
+        key: `fallback-${order.id}`,
+        order,
+        payment: null,
+        methodCode: "",
+        amount: Number(order.sale_value || 0),
+        change: Number(order.change_value || 0),
+      }];
+    });
+  }, [financialOrders, data.payments]);
+
+  const financialSummary = useMemo(() => {
+    const cancelledRows = financialPaymentRows.filter((row) => isCancelled(row.order));
+    const validOrders = financialOrders.filter((order) => !isCancelled(order));
+    const cancelledOrders = financialOrders.filter(isCancelled);
+    const gross = financialPaymentRows.reduce((sum, row) => sum + row.amount, 0);
+    const cancelled = cancelledRows.reduce((sum, row) => sum + row.amount, 0);
+    return {
+      gross,
+      cancelled,
+      net: gross - cancelled,
+      validOrders: validOrders.length,
+      cancelledOrders: cancelledOrders.length,
+      deliveryFees: validOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0),
+    };
+  }, [financialPaymentRows, financialOrders]);
+
+  const financialPaymentStats = useMemo(() => {
+    const map = new Map();
+    financialPaymentRows.forEach((row) => {
+      const code = row.methodCode || "unknown";
+      const current = map.get(code) || {
+        code,
+        label: paymentMethodLabel(code),
+        transactions: 0,
+        gross: 0,
+        cancelled: 0,
+        net: 0,
+      };
+      current.transactions += 1;
+      current.gross += row.amount;
+      if (isCancelled(row.order)) current.cancelled += row.amount;
+      else current.net += row.amount;
+      map.set(code, current);
+    });
+    return [...map.values()].sort((a, b) => b.net - a.net || b.gross - a.gross);
+  }, [financialPaymentRows]);
+
+  const financialChannels = useMemo(() => {
+    const map = new Map();
+    financialOrders.forEach((order) => {
+      const label = orderChannelLabel(order);
+      const current = map.get(label) || { label, orders: 0, gross: 0, cancelled: 0, net: 0 };
+      const value = Number(order.sale_value || 0);
+      current.orders += 1;
+      current.gross += value;
+      if (isCancelled(order)) current.cancelled += value;
+      else current.net += value;
+      map.set(label, current);
+    });
+    return [...map.values()].sort((a, b) => b.net - a.net || b.orders - a.orders);
+  }, [financialOrders]);
+
+  const filteredFinancialMovements = useMemo(() => {
+    const term = financialSearch.toLowerCase().trim();
+    return financialPaymentRows.filter((row) => {
+      const type = isCancelled(row.order) ? "cancelled" : "entry";
+      const code = row.methodCode || "unknown";
+      const matchesMethod = financialMethod === "all" || code === financialMethod;
+      const matchesMovement = financialMovement === "all" || type === financialMovement;
+      const matchesSearch = !term || [
+        row.order.order_id,
+        row.order.customer_name,
+        row.order.marketplace_id,
+        row.order.origin,
+        paymentMethodLabel(code),
+        orderChannelLabel(row.order),
+      ].some((value) => String(value ?? "").toLowerCase().includes(term));
+      return matchesMethod && matchesMovement && matchesSearch;
+    }).sort((a, b) => String(b.order.sold_at || "").localeCompare(String(a.order.sold_at || "")));
+  }, [financialPaymentRows, financialMethod, financialMovement, financialSearch]);
 
   const customerStats = useMemo(() => data.customers.map((customer) => {
     const row = /** @type {any} */ (customer);
@@ -548,7 +688,7 @@ export default function Dashboard() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="font-semibold text-white">Volume de pedidos por horário</h2>
-              <p className="mt-1 text-sm text-slate-500">Hoje, em intervalos de 2 horas</p>
+              <p className="mt-1 text-sm text-slate-500">Hoje, em intervalos de 1 hora</p>
             </div>
             <Activity className="h-5 w-5 shrink-0 text-fuchsia-300" />
           </div>
@@ -576,10 +716,10 @@ export default function Dashboard() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="#ffffff0d" vertical={false} />
-                <XAxis dataKey="shortLabel" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 10 }} interval={0} />
+                <XAxis dataKey="shortLabel" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 9 }} interval={1} />
                 <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 10 }} />
                 <Tooltip content={<HourlyTooltip />} cursor={{ fill: "#ffffff08" }} />
-                <Bar dataKey="pedidos" fill="url(#hourlyBars)" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="pedidos" fill="url(#hourlyBars)" radius={[4, 4, 0, 0]} maxBarSize={18} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -784,6 +924,108 @@ export default function Dashboard() {
     </div>
   );
 
+  const renderFinance = () => (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold text-white"><WalletCards className="h-5 w-5 text-cyan-300" />Caixa financeiro</h2>
+          <p className="mt-1 text-sm text-slate-500">Entradas, cancelamentos, formas de pagamento e saldo operacional recebidos do InstaDelivery.</p>
+        </div>
+        <select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
+        <MetricCard icon={ArrowUpRight} label="Entradas registradas" value={money.format(financialSummary.gross)} helper={`${financialOrders.length} pedido(s), incluindo cancelados`} color="cyan" />
+        <MetricCard icon={ArrowDownRight} label="Saídas por cancelamento" value={money.format(financialSummary.cancelled)} helper={`${financialSummary.cancelledOrders} pedido(s) retirado(s)`} color="rose" />
+        <MetricCard icon={CircleDollarSign} label="Saldo operacional" value={money.format(financialSummary.net)} helper="Entradas menos cancelamentos" color="green" />
+        <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(financialSummary.deliveryFees)} helper="Somente pedidos válidos" color="violet" />
+        <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={financialSummary.validOrders} helper="Mantidos no saldo" color="pink" />
+        <MetricCard icon={CreditCard} label="Formas de pagamento" value={financialPaymentStats.length} helper={`${financialPaymentRows.length} lançamento(s) capturado(s)`} color="cyan" />
+      </div>
+
+      <div className="rounded-2xl border border-cyan-400/15 bg-cyan-400/[0.05] p-4 text-sm leading-6 text-slate-400">
+        <strong className="text-cyan-200">Fonte dos valores:</strong> este caixa espelha o webhook do InstaDelivery. Cancelamentos aparecem como saída operacional. Taxas da adquirente, chargeback e data real de liquidação bancária não são inventados; só entram quando a integração enviar esses campos.
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+        <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+          <div className="flex items-center justify-between border-b border-white/8 p-4 sm:p-5">
+            <div><h2 className="font-semibold text-white">Formas / plataformas de pagamento</h2><p className="mt-1 text-xs text-slate-500">Código recebido, total bruto, cancelado e líquido.</p></div>
+            <CreditCard className="h-5 w-5 text-fuchsia-300" />
+          </div>
+          {financialPaymentStats.length ? <>
+            <div className="divide-y divide-white/5 md:hidden">
+              {financialPaymentStats.map((row) => (
+                <div key={row.code} className="p-4">
+                  <div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-white">{row.label}</p><p className="mt-1 text-xs text-slate-600">Código {row.code === "unknown" ? "não informado" : row.code} · {row.transactions} lançamento(s)</p></div><strong className="text-emerald-300">{money.format(row.net)}</strong></div>
+                  <div className="mt-3 grid grid-cols-2 gap-2"><ProductFact label="Bruto" value={money.format(row.gross)} tone="cyan" /><ProductFact label="Cancelado" value={money.format(row.cancelled)} tone="violet" /></div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Forma</th><th className="px-5 py-4">Lançamentos</th><th className="px-5 py-4 text-right">Bruto</th><th className="px-5 py-4 text-right">Cancelado</th><th className="px-5 py-4 text-right">Líquido</th></tr></thead>
+                <tbody>{financialPaymentStats.map((row) => <tr key={row.code} className="border-b border-white/5 last:border-0"><td className="px-5 py-4"><p className="font-medium text-white">{row.label}</p><p className="mt-0.5 text-xs text-slate-600">Código {row.code === "unknown" ? "não informado" : row.code}</p></td><td className="px-5 py-4 text-slate-300">{row.transactions}</td><td className="px-5 py-4 text-right text-cyan-300">{money.format(row.gross)}</td><td className="px-5 py-4 text-right text-rose-300">{money.format(row.cancelled)}</td><td className="px-5 py-4 text-right font-bold text-emerald-300">{money.format(row.net)}</td></tr>)}</tbody>
+              </table>
+            </div>
+          </> : <div className="p-5"><Empty title="Sem pagamentos no período" detail="Os métodos aparecerão quando os pedidos trouxerem forma e valor de pagamento." /></div>}
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+          <div className="flex items-center justify-between border-b border-white/8 p-4 sm:p-5">
+            <div><h2 className="font-semibold text-white">Canais / marketplaces</h2><p className="mt-1 text-xs text-slate-500">Origem comercial recebida em cada pedido.</p></div>
+            <Store className="h-5 w-5 text-cyan-300" />
+          </div>
+          <div className="divide-y divide-white/5">
+            {financialChannels.length ? financialChannels.map((channel) => (
+              <div key={channel.label} className="p-4 sm:p-5">
+                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-medium text-white">{channel.label}</p><p className="mt-1 text-xs text-slate-600">{channel.orders} pedido(s)</p></div><strong className="shrink-0 text-emerald-300">{money.format(channel.net)}</strong></div>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500"><span>Bruto {money.format(channel.gross)}</span><span className="text-rose-300/75">Cancelado {money.format(channel.cancelled)}</span></div>
+              </div>
+            )) : <div className="p-5"><Empty title="Sem canais no período" detail="As origens aparecerão conforme os pedidos forem recebidos." /></div>}
+          </div>
+        </section>
+      </div>
+
+      <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+        <div className="border-b border-white/8 p-4 sm:p-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div><h2 className="flex items-center gap-2 font-semibold text-white"><ReceiptText className="h-5 w-5 text-fuchsia-300" />Movimentações do caixa</h2><p className="mt-1 text-sm text-slate-500">Cada forma de pagamento vira um lançamento; cancelados aparecem como saída.</p></div>
+            <span className="text-xs text-slate-500">{filteredFinancialMovements.length} lançamento(s)</span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_repeat(2,minmax(0,1fr))]">
+            <label className="relative sm:col-span-2 xl:col-span-1"><Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" /><input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, forma ou marketplace" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" /></label>
+            <select aria-label="Forma de pagamento" value={financialMethod} onChange={(event) => setFinancialMethod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40"><option value="all">Todas as formas</option>{financialPaymentStats.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}</select>
+            <select aria-label="Tipo de movimentação" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40"><option value="all">Entradas e saídas</option><option value="entry">Somente entradas</option><option value="cancelled">Somente cancelamentos</option></select>
+          </div>
+        </div>
+
+        {filteredFinancialMovements.length ? <>
+          <div className="divide-y divide-white/5 md:hidden">
+            {filteredFinancialMovements.map((row) => {
+              const cancelled = isCancelled(row.order);
+              return <button key={row.key} onClick={() => setSelectedOrder(row.order)} className="block w-full p-4 text-left transition active:bg-white/[0.05]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3"><div className={`mt-0.5 rounded-xl p-2 ${cancelled ? "bg-rose-400/10 text-rose-300" : "bg-emerald-400/10 text-emerald-300"}`}>{cancelled ? <ArrowDownRight className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}</div><div className="min-w-0"><p className="font-mono text-sm font-bold text-white">#{row.order.order_id}</p><p className="mt-1 break-words text-sm text-slate-300">{row.order.customer_name || "Cliente sem nome"}</p><p className="mt-1 text-xs text-slate-600">{paymentMethodLabel(row.methodCode)} · {orderChannelLabel(row.order)}</p></div></div>
+                  <div className="shrink-0 text-right"><strong className={cancelled ? "text-rose-300" : "text-emerald-300"}>{cancelled ? "−" : "+"}{money.format(row.amount)}</strong><p className="mt-1 text-[11px] text-slate-600">{safeDate(row.order.sold_at)}</p></div>
+                </div>
+                {row.change > 0 && <p className="mt-2 pl-11 text-xs text-slate-500">Troco informado: {money.format(row.change)}</p>}
+              </button>;
+            })}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[1080px] text-left text-sm">
+              <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Data</th><th className="px-5 py-4">Pedido</th><th className="px-5 py-4">Cliente</th><th className="px-5 py-4">Forma</th><th className="px-5 py-4">Canal</th><th className="px-5 py-4">Movimento</th><th className="px-5 py-4 text-right">Troco</th><th className="px-5 py-4 text-right">Valor</th></tr></thead>
+              <tbody>{filteredFinancialMovements.map((row) => { const cancelled = isCancelled(row.order); return <tr key={row.key} onClick={() => setSelectedOrder(row.order)} className="cursor-pointer border-b border-white/5 last:border-0 hover:bg-white/[0.025]"><td className="px-5 py-4 text-xs text-slate-400">{safeDate(row.order.sold_at)}</td><td className="px-5 py-4 font-mono font-semibold text-white">#{row.order.order_id}</td><td className="px-5 py-4 text-slate-300">{row.order.customer_name || "Cliente sem nome"}</td><td className="px-5 py-4"><p className="text-slate-200">{paymentMethodLabel(row.methodCode)}</p><p className="mt-0.5 text-xs text-slate-600">{row.methodCode ? `Código ${row.methodCode}` : "Código não informado"}</p></td><td className="px-5 py-4 text-slate-400">{orderChannelLabel(row.order)}</td><td className="px-5 py-4"><span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${cancelled ? "border-rose-400/20 bg-rose-400/10 text-rose-200" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"}`}>{cancelled ? <ArrowDownRight className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}{cancelled ? "Cancelamento" : "Entrada"}</span></td><td className="px-5 py-4 text-right text-slate-400">{row.change > 0 ? money.format(row.change) : "—"}</td><td className={`px-5 py-4 text-right font-bold ${cancelled ? "text-rose-300" : "text-emerald-300"}`}>{cancelled ? "−" : "+"}{money.format(row.amount)}</td></tr>; })}</tbody>
+            </table>
+          </div>
+        </> : <div className="p-5"><Empty title="Nenhuma movimentação encontrada" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
+      </section>
+    </div>
+  );
+
   const renderEvents = () => data.events.length ? (
     <div className="space-y-3">
       {data.events.slice(0, 50).map((event) => (
@@ -900,6 +1142,7 @@ export default function Dashboard() {
     orders: renderOrders,
     customers: renderCustomers,
     products: renderProducts,
+    finance: renderFinance,
     integration: renderIntegration,
   };
 
