@@ -103,11 +103,20 @@ function within(value: unknown, range: { start: string; end: string }) {
 function normalizedPhone(value: unknown) {
   return clean(value, 30).replace(/\D/g, "");
 }
+function isCancelled(order: any) {
+  return Number(order?.status) === 4 || clean(order?.status_label, 120).toLowerCase().includes("cancel");
+}
+function statusLabel(status: unknown, label?: unknown) {
+  return Number(status) === 4 || clean(label, 120).toLowerCase().includes("cancel")
+    ? "Cancelado"
+    : clean(label, 120) || `Status ${status ?? "—"}`;
+}
 function publicOrder(order: any) {
   return {
     order_id: clean(order?.order_id, 120),
     status: order?.status ?? null,
-    status_label: clean(order?.status_label, 120),
+    status_label: statusLabel(order?.status, order?.status_label),
+    cancelled: isCancelled(order),
     sold_at: order?.sold_at || null,
     sale_value: numeric(order?.sale_value),
     discount_value: numeric(order?.discount_value),
@@ -144,7 +153,7 @@ const tools = [
   {
     name: "sales_summary",
     title: "Resumo de vendas",
-    description: "Calcula faturamento, quantidade de pedidos, ticket médio, descontos e taxas do período.",
+    description: "Calcula receita líquida, pedidos válidos, cancelamentos, ticket médio, descontos e taxas do período. Pedidos cancelados não entram na receita.",
     inputSchema: { type: "object", properties: {
       period: { type: "string", enum: ["today", "yesterday", "7d", "30d", "month", "custom"], default: "today" },
       start_date: { type: "string", description: "YYYY-MM-DD, obrigatório quando period=custom." },
@@ -257,18 +266,28 @@ async function callTool(req: Request, name: string, args: any, base44: any, orga
 
   if (name === "sales_summary") {
     const range = rangeFrom(args);
-    const orders = data.orders.filter((order: any) => within(order.sold_at, range));
-    const gross = orders.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0);
+    const allOrders = data.orders.filter((order: any) => within(order.sold_at, range));
+    const cancelledOrders = allOrders.filter(isCancelled);
+    const validOrders = allOrders.filter((order: any) => !isCancelled(order));
+    const netSales = validOrders.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0);
+    const cancelledValue = cancelledOrders.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0);
     const result = {
       period: range.label, start_date: range.start, end_date: range.end,
-      orders: orders.length, gross_sales: gross,
-      average_ticket: orders.length ? gross / orders.length : 0,
-      discounts: orders.reduce((sum: number, order: any) => sum + numeric(order.discount_value), 0),
-      surcharges: orders.reduce((sum: number, order: any) => sum + numeric(order.surcharge_value), 0),
-      delivery_fees: orders.reduce((sum: number, order: any) => sum + numeric(order.delivery_fee), 0),
+      total_orders: allOrders.length,
+      orders: validOrders.length,
+      valid_orders: validOrders.length,
+      cancelled_orders: cancelledOrders.length,
+      cancelled_value: cancelledValue,
+      gross_sales_before_cancellations: netSales + cancelledValue,
+      gross_sales: netSales,
+      net_sales: netSales,
+      average_ticket: validOrders.length ? netSales / validOrders.length : 0,
+      discounts: validOrders.reduce((sum: number, order: any) => sum + numeric(order.discount_value), 0),
+      surcharges: validOrders.reduce((sum: number, order: any) => sum + numeric(order.surcharge_value), 0),
+      delivery_fees: validOrders.reduce((sum: number, order: any) => sum + numeric(order.delivery_fee), 0),
       currency: "BRL",
     };
-    return textResult(result, `${orders.length} pedidos e R$ ${gross.toFixed(2)} em vendas no período ${range.label}.`);
+    return textResult(result, `${validOrders.length} pedidos válidos, ${cancelledOrders.length} cancelados e R$ ${netSales.toFixed(2)} de receita líquida no período ${range.label}.`);
   }
 
   if (name === "list_orders") {
@@ -294,7 +313,7 @@ async function callTool(req: Request, name: string, args: any, base44: any, orga
         method_code: clean(payment.method_code, 40), amount: numeric(payment.amount), change_value: numeric(payment.change_value),
       })),
       status_history: data.history.filter((item: any) => clean(item.order_id, 120) === orderId).map((item: any) => ({
-        status: item.status, label: clean(item.status_label, 120), event_at: item.event_at,
+        status: item.status, label: statusLabel(item.status, item.status_label), event_at: item.event_at,
       })),
     };
     return textResult(result, `Pedido ${orderId} encontrado com ${result.items.length} itens.`);
@@ -308,12 +327,19 @@ async function callTool(req: Request, name: string, args: any, base44: any, orga
     if (!customer && !orders.length) return toolError("Cliente não encontrado.", "CUSTOMER_NOT_FOUND");
     const sorted = orders.sort((a: any, b: any) => String(b.sold_at || "").localeCompare(String(a.sold_at || "")));
     if (name === "find_customer") {
-      const total = sorted.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0);
+      const validOrders = sorted.filter((order: any) => !isCancelled(order));
+      const cancelledOrders = sorted.filter(isCancelled);
+      const total = validOrders.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0);
       const result = {
         customer: { name: clean(customer?.name || sorted[0]?.customer_name, 240), phone: requestedPhone, city: clean(customer?.city, 180) },
-        orders_count: sorted.length, total_spent: total, last_order: sorted[0] ? publicOrder(sorted[0]) : null, currency: "BRL",
+        orders_count: validOrders.length,
+        cancelled_orders: cancelledOrders.length,
+        total_spent: total,
+        last_order: sorted[0] ? publicOrder(sorted[0]) : null,
+        last_valid_order: validOrders[0] ? publicOrder(validOrders[0]) : null,
+        currency: "BRL",
       };
-      return textResult(result, `Cliente encontrado com ${sorted.length} pedidos e R$ ${total.toFixed(2)} em compras.`);
+      return textResult(result, `Cliente encontrado com ${validOrders.length} pedidos válidos, ${cancelledOrders.length} cancelados e R$ ${total.toFixed(2)} em compras válidas.`);
     }
     const result = { customer_name: clean(customer?.name || sorted[0]?.customer_name, 240), phone: requestedPhone, total: sorted.length, orders: sorted.slice(0, limitValue(args?.limit, 10, 50)).map(publicOrder) };
     return textResult(result, `Histórico encontrado com ${sorted.length} pedidos.`);
@@ -321,7 +347,7 @@ async function callTool(req: Request, name: string, args: any, base44: any, orga
 
   if (name === "top_products") {
     const range = rangeFrom(args);
-    const orderIds = new Set(data.orders.filter((order: any) => within(order.sold_at, range)).map((order: any) => clean(order.order_id, 120)));
+    const orderIds = new Set(data.orders.filter((order: any) => within(order.sold_at, range) && !isCancelled(order)).map((order: any) => clean(order.order_id, 120)));
     const map = new Map<string, any>();
     data.items.filter((item: any) => orderIds.has(clean(item.order_id, 120))).forEach((item: any) => {
       const key = clean(item.item_id || item.external_item_code || item.description, 500);
@@ -338,7 +364,7 @@ async function callTool(req: Request, name: string, args: any, base44: any, orga
 
   if (name === "sales_by_payment_method") {
     const range = rangeFrom(args);
-    const orderIds = new Set(data.orders.filter((order: any) => within(order.sold_at, range)).map((order: any) => clean(order.order_id, 120)));
+    const orderIds = new Set(data.orders.filter((order: any) => within(order.sold_at, range) && !isCancelled(order)).map((order: any) => clean(order.order_id, 120)));
     const map = new Map<string, any>();
     data.payments.filter((payment: any) => orderIds.has(clean(payment.order_id, 120))).forEach((payment: any) => {
       const code = clean(payment.method_code || "não informado", 40);
@@ -395,8 +421,9 @@ async function callTool(req: Request, name: string, args: any, base44: any, orga
       return textResult(output, JSON.stringify(output));
     }
     if (type === "product") {
-      const matches = data.items.filter((item: any) => clean(item.item_id || item.external_item_code || item.description, 500) === key);
-      if (!matches.length) return toolError("Produto não encontrado.", "PRODUCT_NOT_FOUND");
+      const validOrderIds = new Set(data.orders.filter((order: any) => !isCancelled(order)).map((order: any) => clean(order.order_id, 120)));
+      const matches = data.items.filter((item: any) => validOrderIds.has(clean(item.order_id, 120)) && clean(item.item_id || item.external_item_code || item.description, 500) === key);
+      if (!matches.length) return toolError("Produto não encontrado em pedidos válidos.", "PRODUCT_NOT_FOUND");
       const result = { item_id: clean(matches[0].item_id, 120), description: clean(matches[0].description, 500), group: clean(matches[0].group_name, 240), occurrences: matches.length, quantity: matches.reduce((sum: number, item: any) => sum + numeric(item.quantity), 0), revenue: matches.reduce((sum: number, item: any) => sum + numeric(item.total_value), 0), currency: "BRL" };
       const output = { id, title: `Produto ${result.description}`, text: JSON.stringify(result), url: sourceUrl(req, "product", key), metadata: { type: "product" } };
       return textResult(output, JSON.stringify(output));
