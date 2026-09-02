@@ -14,6 +14,7 @@ const numeric = (value: unknown, fallback = 0) => {
 const integer = (value: unknown, fallback = 0) => Math.trunc(numeric(value, fallback));
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const phone = (value: unknown) => clean(value, 30).replace(/\D/g, "");
+const statusLabel = (status: number) => status === 4 ? "Cancelado" : `Status ${status}`;
 
 function isoDate(value: unknown) {
   const raw = clean(value, 80);
@@ -102,7 +103,7 @@ async function normalizeOrder(base44: any, payload: any, event: any, receivedAt:
   const orderData = {
     ...orderQuery,
     status,
-    status_label: `Status ${status}`,
+    status_label: statusLabel(status),
     origin: integer(payload?.origem),
     delivery_responsible: integer(payload?.entrega),
     marketplace_id: clean(payload?.id_marketplace, 160),
@@ -195,7 +196,7 @@ async function normalizeOrder(base44: any, payload: any, event: any, receivedAt:
       store_id: storeId,
       order_id: orderId,
       status,
-      status_label: `Status ${status}`,
+      status_label: statusLabel(status),
       event_at: receivedAt,
     });
   }
