@@ -482,8 +482,8 @@ export default function Dashboard() {
   }), [financialPaymentRows, financialMethod, financialOrigin]);
 
   const financialSummary = useMemo(() => {
-    const entryRows = financialPaymentRows.filter((row) => row.type === "entry");
-    const cancelledRows = financialPaymentRows.filter((row) => row.type === "cancelled");
+    const entryRows = financialScopeRows.filter((row) => row.type === "entry");
+    const cancelledRows = financialScopeRows.filter((row) => row.type === "cancelled");
     const entryOrderIds = new Set(entryRows.map((row) => String(row.order.order_id)));
     const cancelledOrderIds = new Set(cancelledRows.map((row) => String(row.order.order_id)));
     const deliveryFees = [...entryOrderIds].reduce((sum, orderId) => {
@@ -500,11 +500,11 @@ export default function Dashboard() {
       cancelledOrders: cancelledOrderIds.size,
       deliveryFees,
     };
-  }, [financialPaymentRows, data.orders]);
+  }, [financialScopeRows, data.orders]);
 
   const financialPaymentStats = useMemo(() => {
     const map = new Map();
-    financialPaymentRows.forEach((row) => {
+    financialScopeRows.forEach((row) => {
       const code = row.methodCode || "unknown";
       const current = map.get(code) || {
         code,
@@ -525,11 +525,11 @@ export default function Dashboard() {
       map.set(code, current);
     });
     return [...map.values()].sort((a, b) => b.net - a.net || b.gross - a.gross);
-  }, [financialPaymentRows]);
+  }, [financialScopeRows]);
 
   const financialChannels = useMemo(() => {
     const map = new Map();
-    financialPaymentRows.forEach((row) => {
+    financialScopeRows.forEach((row) => {
       const label = orderChannelLabel(row.order);
       const current = map.get(label) || { label, orderIds: new Set(), gross: 0, cancelled: 0, net: 0 };
       current.orderIds.add(String(row.order.order_id));
@@ -545,13 +545,12 @@ export default function Dashboard() {
     return [...map.values()]
       .map((row) => ({ ...row, orders: row.orderIds.size }))
       .sort((a, b) => b.net - a.net || b.orders - a.orders);
-  }, [financialPaymentRows]);
+  }, [financialScopeRows]);
 
   const filteredFinancialMovements = useMemo(() => {
     const term = financialSearch.toLowerCase().trim();
-    return financialPaymentRows.filter((row) => {
+    return financialScopeRows.filter((row) => {
       const code = row.methodCode || "unknown";
-      const matchesMethod = financialMethod === "all" || code === financialMethod;
       const matchesMovement = financialMovement === "all" || row.type === financialMovement;
       const matchesSearch = !term || [
         row.order.order_id,
@@ -561,9 +560,9 @@ export default function Dashboard() {
         paymentMethodLabel(code),
         orderChannelLabel(row.order),
       ].some((value) => String(value ?? "").toLowerCase().includes(term));
-      return matchesMethod && matchesMovement && matchesSearch;
+      return matchesMovement && matchesSearch;
     }).sort((a, b) => String(b.movementAt || "").localeCompare(String(a.movementAt || "")));
-  }, [financialPaymentRows, financialMethod, financialMovement, financialSearch]);
+  }, [financialScopeRows, financialMovement, financialSearch]);
 
   const customerStats = useMemo(() => data.customers.map((customer) => {
     const row = /** @type {any} */ (customer);
