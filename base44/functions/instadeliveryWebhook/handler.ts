@@ -76,6 +76,15 @@ async function upsert(entity: any, query: Record<string, unknown>, data: Record<
   return current?.id ? entity.update(String(current.id), data) : entity.create(data);
 }
 
+async function removeStaleIndexedRows(entity: any, query: Record<string, unknown>, indexField: string, validLength: number) {
+  const rows = await entity.filter(query, "-created_date", 500).catch(() => []);
+  if (!Array.isArray(rows)) return;
+  for (const row of rows) {
+    const index = integer(row?.[indexField], -1);
+    if (index >= validLength && row?.id) await entity.delete(String(row.id));
+  }
+}
+
 function requiredConfiguration() {
   const organizationId = clean(Deno.env.get("ORGANIZATION_ID"), 120);
   const storeId = integer(Deno.env.get("INSTADELIVERY_STORE_ID"));
@@ -208,8 +217,9 @@ async function normalizeOrder(base44: any, payload: any, event: any, receivedAt:
     last_order_at: soldAt,
   });
 
-  const itemLength = Math.max(itemCodes.length, quantities.length, unitValues.length, totalValues.length, descriptions.length, groups.length, ncms.length, externalCodes.length);
-  for (let index = 0; index < Math.min(itemLength, 500); index += 1) {
+  const itemLength = Math.min(Math.max(itemCodes.length, quantities.length, unitValues.length, totalValues.length, descriptions.length, groups.length, ncms.length, externalCodes.length), 500);
+  await removeStaleIndexedRows(entities.OrderItem, orderQuery, "item_index", itemLength);
+  for (let index = 0; index < itemLength; index += 1) {
     const data = {
       organization_id: organizationId,
       store_id: storeId,
@@ -230,8 +240,9 @@ async function normalizeOrder(base44: any, payload: any, event: any, receivedAt:
     }, data);
   }
 
-  const paymentLength = Math.max(paymentMethods.length, paidValues.length);
-  for (let index = 0; index < Math.min(paymentLength, 20); index += 1) {
+  const paymentLength = Math.min(Math.max(paymentMethods.length, paidValues.length), 20);
+  await removeStaleIndexedRows(entities.OrderPayment, orderQuery, "payment_index", paymentLength);
+  for (let index = 0; index < paymentLength; index += 1) {
     const data = {
       organization_id: organizationId,
       store_id: storeId,
