@@ -52,6 +52,7 @@ const productPeriodOptions = [
   { value: "month", label: "Mês atual" },
   { value: "all", label: "Todo o histórico" },
 ];
+const productKey = (item) => item.item_id || item.external_item_code || item.description || `item-${item.id}`;
 const matchesProductPeriod = (value, period) => {
   if (period === "all") return true;
   const key = dayKey(value);
@@ -132,6 +133,7 @@ export default function Dashboard() {
   const [productGroup, setProductGroup] = useState("all");
   const [productSort, setProductSort] = useState("quantity");
   const [productSearch, setProductSearch] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState(null);
 
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data"],
@@ -200,10 +202,10 @@ export default function Dashboard() {
 
   const productStats = useMemo(() => {
     const map = new Map();
-    const validOrders = data.orders.filter((order) => !isCancelled(order) && matchesProductPeriod(order.sold_at, productPeriod));
+    const validOrders = data.orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod));
     const orderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
     data.items.filter((item) => orderById.has(String(item.order_id))).forEach((item) => {
-      const key = item.item_id || item.external_item_code || item.description || `item-${item.id}`;
+      const key = productKey(item);
       const order = orderById.get(String(item.order_id));
       const current = map.get(key) || {
         key,
@@ -224,6 +226,7 @@ export default function Dashboard() {
     const periodRevenue = rows.reduce((sum, item) => sum + item.revenue, 0);
     return rows.map((item) => ({
       ...item,
+      order_ids: [...item.orders],
       orders: item.orders.size,
       average_price: item.quantity ? item.revenue / item.quantity : 0,
       average_ticket: item.orders.size ? item.revenue / item.orders.size : 0,
@@ -276,6 +279,21 @@ export default function Dashboard() {
 
   const orderItems = selectedOrder ? data.items.filter((item) => item.order_id === selectedOrder.order_id) : [];
   const orderPayments = selectedOrder ? data.payments.filter((item) => item.order_id === selectedOrder.order_id) : [];
+  const selectedProductHistory = useMemo(() => {
+    if (!selectedProduct) return [];
+    const orderIds = new Set(selectedProduct.order_ids || []);
+    return data.orders
+      .filter((order) => orderIds.has(String(order.order_id)) && !isCancelled(order))
+      .map((order) => {
+        const lines = data.items.filter((item) => String(item.order_id) === String(order.order_id) && productKey(item) === selectedProduct.key);
+        return {
+          order,
+          quantity: lines.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
+          revenue: lines.reduce((sum, item) => sum + Number(item.total_value || 0), 0),
+        };
+      })
+      .sort((a, b) => String(b.order.sold_at || "").localeCompare(String(a.order.sold_at || "")));
+  }, [selectedProduct, data.orders, data.items]);
 
   const copyText = async (value) => {
     await navigator.clipboard.writeText(value);
@@ -405,14 +423,14 @@ export default function Dashboard() {
       <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
         <div className="mb-4">
           <h2 className="font-semibold text-white">Análise de produtos</h2>
-          <p className="mt-1 text-sm text-slate-500">Compare desempenho e consulte o histórico. Pedidos cancelados não entram nos cálculos.</p>
+          <p className="mt-1 text-sm text-slate-500">Compare desempenho e toque em um produto para abrir seu histórico. Pedidos cancelados ou zerados não entram nos cálculos.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.35fr_repeat(3,minmax(0,1fr))]">
           <label className="relative sm:col-span-2 xl:col-span-1">
             <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
             <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Buscar produto ou grupo" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
           </label>
-          <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); setSelectedProduct(null); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
           <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
@@ -434,7 +452,7 @@ export default function Dashboard() {
         <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
           <div className="divide-y divide-white/5 md:hidden">
             {filteredProductStats.map((item, index) => (
-              <article key={item.key} className="p-4">
+              <button key={item.key} onClick={() => setSelectedProduct(item)} className="block w-full p-4 text-left transition active:bg-white/[0.05]">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs text-slate-600">#{index + 1} · {item.group_name}</p>
@@ -452,7 +470,8 @@ export default function Dashboard() {
                   <span>{item.revenue_share.toFixed(1).replace(".", ",")}% do faturamento</span>
                   <span>Última venda: {safeDate(item.last_sold_at)}</span>
                 </div>
-              </article>
+                <p className="mt-3 flex items-center justify-end gap-1 text-xs font-semibold text-cyan-300">Ver histórico <ChevronRight className="h-3.5 w-3.5" /></p>
+              </button>
             ))}
           </div>
           <div className="hidden overflow-x-auto md:block">
@@ -461,7 +480,7 @@ export default function Dashboard() {
                 <tr><th className="px-5 py-4">Produto</th><th className="px-5 py-4">Grupo</th><th className="px-5 py-4">Unidades</th><th className="px-5 py-4">Pedidos</th><th className="px-5 py-4">Preço médio</th><th className="px-5 py-4">Ticket médio</th><th className="px-5 py-4 text-right">Faturamento</th><th className="px-5 py-4 text-right">Última venda</th></tr>
               </thead>
               <tbody>{filteredProductStats.map((item, index) => (
-                <tr key={item.key} className="border-b border-white/5 last:border-0 hover:bg-white/[0.025]">
+                <tr key={item.key} onClick={() => setSelectedProduct(item)} className="cursor-pointer border-b border-white/5 last:border-0 hover:bg-white/[0.025]">
                   <td className="px-5 py-4"><span className="mr-3 text-slate-600">#{index + 1}</span><span className="font-medium text-white">{item.description}</span><p className="mt-1 pl-7 text-xs text-slate-600">{item.revenue_share.toFixed(1).replace(".", ",")}% do faturamento</p></td>
                   <td className="px-5 py-4 text-slate-400">{item.group_name}</td>
                   <td className="px-5 py-4 font-semibold text-cyan-300">{item.quantity}</td>
@@ -607,6 +626,54 @@ export default function Dashboard() {
             <div className="mt-7"><h3 className="font-semibold text-white">Itens</h3><div className="mt-3 space-y-2">{orderItems.length ? orderItems.map((item) => <div key={item.id} className="flex items-center justify-between rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><div><p className="font-medium text-slate-200">{item.quantity}× {item.description}</p><p className="text-xs text-slate-600">{item.group_name}</p></div><span className="font-semibold text-white">{money.format(Number(item.total_value || 0))}</span></div>) : <p className="text-sm text-slate-500">Nenhum item informado.</p>}</div></div>
             <div className="mt-7"><h3 className="font-semibold text-white">Pagamento</h3><div className="mt-3 space-y-2">{orderPayments.length ? orderPayments.map((payment) => <div key={payment.id} className="flex justify-between rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><span className="text-slate-400">Código {payment.method_code}</span><strong className="text-emerald-300">{money.format(Number(payment.amount || 0))}</strong></div>) : <p className="text-sm text-slate-500">Nenhum pagamento informado.</p>}</div></div>
             <div className="mt-7 rounded-xl border border-white/8 bg-white/[0.025] p-4 text-sm"><p className="text-xs uppercase tracking-wider text-slate-600">Documento protegido</p><p className="mt-1 text-slate-400">{maskDocument(selectedOrder.customer_national_id)}</p></div>
+          </div>
+        </div>
+      )}
+
+      {selectedProduct && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedProduct(null)}>
+          <div className="h-full w-full max-w-xl overflow-y-auto border-l border-white/10 bg-[#0d1424] p-5 sm:p-7" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs uppercase tracking-[.2em] text-cyan-300">Histórico do produto</p>
+                <h2 className="mt-1 break-words text-2xl font-bold text-white">{selectedProduct.description}</h2>
+                <p className="mt-2 text-sm text-slate-500">{selectedProduct.group_name} · {productPeriodOptions.find((option) => option.value === productPeriod)?.label}</p>
+              </div>
+              <button onClick={() => setSelectedProduct(null)} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button>
+            </div>
+
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <ProductFact label="Unidades vendidas" value={selectedProduct.quantity} tone="cyan" />
+              <ProductFact label="Pedidos" value={selectedProduct.orders} />
+              <ProductFact label="Preço médio" value={money.format(selectedProduct.average_price)} />
+              <ProductFact label="Ticket médio" value={money.format(selectedProduct.average_ticket)} tone="violet" />
+            </div>
+            <div className="mt-3 rounded-xl border border-emerald-400/15 bg-emerald-400/[0.05] p-4">
+              <p className="text-xs text-emerald-200/60">Faturamento do produto</p>
+              <p className="mt-1 text-2xl font-bold text-emerald-300">{money.format(selectedProduct.revenue)}</p>
+              <p className="mt-1 text-xs text-slate-500">{selectedProduct.revenue_share.toFixed(1).replace(".", ",")}% do faturamento dos produtos no período</p>
+            </div>
+
+            <div className="mt-7">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-semibold text-white">Vendas no período</h3>
+                <span className="text-xs text-slate-500">{selectedProductHistory.length} pedido(s)</span>
+              </div>
+              <div className="mt-3 space-y-2">
+                {selectedProductHistory.map((entry) => (
+                  <button key={entry.order.id} onClick={() => { setSelectedOrder(entry.order); setSelectedProduct(null); }} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-left transition hover:bg-white/[0.055]">
+                    <div className="min-w-0">
+                      <p className="font-mono text-sm font-semibold text-white">#{entry.order.order_id}</p>
+                      <p className="mt-1 truncate text-xs text-slate-500">{entry.order.customer_name || "Cliente sem nome"} · {safeDate(entry.order.sold_at)}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-semibold text-emerald-300">{money.format(entry.revenue)}</p>
+                      <p className="mt-1 text-xs text-slate-500">{entry.quantity} unidade(s)</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}
