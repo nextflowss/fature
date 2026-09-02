@@ -81,7 +81,26 @@ export const AuthProvider = ({ children }) => {
     try {
       // Now check if the user is authenticated
       setIsLoadingAuth(true);
-      const currentUser = await base44.auth.me();
+      let currentUser = await base44.auth.me();
+
+      // Next Delivery is scoped by organization_id. Registered non-admin users are
+      // provisioned server-side so the RLS rules can release only their tenant data.
+      if (currentUser?.role !== 'admin' && (!currentUser?.organization_id || !currentUser?.store_id)) {
+        try {
+          const scopeResponse = await base44.functions.invoke('ensureDeliveryAccess', {});
+          const scope = scopeResponse?.data;
+          if (scope?.ok) {
+            currentUser = {
+              ...currentUser,
+              organization_id: scope.organization_id,
+              store_id: scope.store_id,
+            };
+          }
+        } catch (scopeError) {
+          console.error('Delivery access provisioning failed:', scopeError);
+        }
+      }
+
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
