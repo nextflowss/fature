@@ -874,7 +874,7 @@ export default function Dashboard() {
             </select>
             <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               <option value="all">Todas as origens</option>
-              {origins.map((origin) => <option key={origin} value={origin}>{origin === "unknown" ? "Origem não informada" : `Origem ${origin}`}</option>)}
+              {origins.map((origin) => <option key={origin} value={origin}>{origin === "unknown" ? "Origem não informada" : originLabels[origin] || `Origem não mapeada (${origin})`}</option>) }
             </select>
             <select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               <option value="recent">Mais recentes</option>
@@ -1273,7 +1273,7 @@ export default function Dashboard() {
               <Detail label="Taxa de entrega" value={money.format(Number(selectedOrder.delivery_fee || 0))} />
               <Detail label="Cliente" value={selectedOrder.customer_name || "—"} />
               <Detail label="Telefone" value={maskPhone(selectedOrder.customer_phone)} />
-              <Detail label="Origem recebida" value={selectedOrder.origin == null ? "Não informada" : `Origem ${selectedOrder.origin}`} />
+              <Detail label="Origem do pedido" value={`${orderOriginLabel(selectedOrder)}${selectedOrder.origin == null ? "" : ` · código ${selectedOrder.origin}`}`} />
               <Detail label="Responsável pela entrega" value={Number(selectedOrder.delivery_responsible) === 2 ? "Marketplace" : Number(selectedOrder.delivery_responsible) === 1 ? "Loja" : "Não informado"} />
               {orderServiceType(selectedOrder) === "delivery" && <div className="sm:col-span-2"><Detail label="Endereço de entrega" value={orderAddress(selectedOrder)} /></div>}
               {selectedOrder.scheduled_for && <div className="sm:col-span-2"><Detail label="Agendamento" value={selectedOrder.scheduled_for} /></div>}
@@ -1298,7 +1298,7 @@ export default function Dashboard() {
             </div>
 
             <div className="mt-7"><h3 className="font-semibold text-white">Itens</h3><div className="mt-3 space-y-2">{orderItems.length ? orderItems.map((item) => <div key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><div className="min-w-0"><p className="next-delivery-drawer__text font-medium text-slate-200">{item.quantity}× {item.description}</p><p className="next-delivery-drawer__text text-xs text-slate-600">{item.group_name}</p></div><span className="shrink-0 font-semibold text-white">{money.format(Number(item.total_value || 0))}</span></div>) : <p className="text-sm text-slate-500">Nenhum item informado.</p>}</div></div>
-            <div className="mt-7"><h3 className="font-semibold text-white">Pagamento</h3><div className="mt-3 space-y-2">{orderPayments.length ? orderPayments.map((payment) => <div key={payment.id} className="flex min-w-0 flex-wrap justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><span className="next-delivery-drawer__text text-slate-400">Código {payment.method_code}</span><strong className="shrink-0 text-emerald-300">{money.format(Number(payment.amount || 0))}</strong></div>) : <p className="text-sm text-slate-500">Nenhum pagamento informado.</p>}</div></div>
+            <div className="mt-7"><h3 className="font-semibold text-white">Pagamento</h3><div className="mt-3 space-y-2">{orderPayments.length ? orderPayments.map((payment) => <div key={payment.id} className="flex min-w-0 flex-wrap justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><span className="next-delivery-drawer__text text-slate-400"><strong className="font-semibold text-slate-200">{paymentMethodLabel(payment.method_code)}</strong><span className="ml-2 text-xs text-slate-600">cód. {payment.method_code}</span></span><strong className="shrink-0 text-emerald-300">{money.format(Number(payment.amount || 0))}</strong></div>) : <p className="text-sm text-slate-500">Nenhum pagamento informado.</p>}</div></div>
             <div className="mt-7 rounded-xl border border-white/8 bg-white/[0.025] p-4 text-sm"><p className="text-xs uppercase tracking-wider text-slate-600">Documento protegido</p><p className="mt-1 text-slate-400">{maskDocument(selectedOrder.customer_national_id)}</p></div>
           </div>
         </div>
@@ -1370,7 +1370,7 @@ function OrderTable({ orders, onSelect }) {
                 </div>
                 <StatusPill status={order.status} label={order.status_label} order={order} />
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2"><ServicePill order={order} /><span className="text-[11px] text-slate-600">{order.origin == null ? "Origem não informada" : `Origem ${order.origin}`}</span></div>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><ServicePill order={order} /><span className="text-[11px] text-slate-600">{orderOriginLabel(order)}</span></div>
               <div className="mt-3 flex items-end justify-between gap-3">
                 <div className="min-w-0 text-xs leading-5 text-slate-500">
                   <p>{safeDate(order.sold_at)}</p>
@@ -1396,7 +1396,7 @@ function OrderTable({ orders, onSelect }) {
               <tr key={order.id} onClick={() => onSelect(order)} className={`cursor-pointer border-b border-white/5 transition last:border-0 hover:bg-white/[0.035] ${cancelled ? "bg-rose-400/[0.025]" : ""}`}>
                 <td className="px-5 py-4 font-mono font-semibold text-white">#{order.order_id}</td>
                 <td className="px-5 py-4"><p className="font-medium text-slate-200">{order.customer_name || "Cliente sem nome"}</p><p className="mt-0.5 text-xs text-slate-600">{maskPhone(order.customer_phone)}</p></td>
-                <td className="px-5 py-4"><ServicePill order={order} /><p className="mt-1 text-[11px] text-slate-600">{order.origin == null ? "Origem não informada" : `Origem ${order.origin}`}</p></td>
+                <td className="px-5 py-4"><ServicePill order={order} /><p className="mt-1 text-[11px] text-slate-600">{orderOriginLabel(order)}</p></td>
                 <td className="px-5 py-4 text-slate-400">{safeDate(order.sold_at)}</td>
                 <td className="px-5 py-4"><StatusPill status={order.status} label={order.status_label} order={order} /></td>
                 <td className={`px-5 py-4 text-right font-bold ${cancelled ? "text-rose-300 line-through" : "text-emerald-300"}`}>{money.format(Number(order.sale_value || 0))}</td>
