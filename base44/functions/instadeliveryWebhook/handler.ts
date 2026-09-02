@@ -16,10 +16,29 @@ const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const phone = (value: unknown) => clean(value, 30).replace(/\D/g, "");
 const statusLabel = (status: number) => ({
   1: "Recebido",
-  2: "Em produção",
-  3: "Concluído",
+  2: "Aceito / em preparação",
+  3: "Pronto",
   4: "Cancelado",
 }[status] || `Status ${status}`);
+
+const stateRank: Record<string, number> = {
+  received: 1,
+  preparing: 2,
+  ready: 3,
+  out_for_delivery: 4,
+  completed: 5,
+  cancelled: 6,
+  awaiting_confirmation: 0,
+};
+
+function operationalFromSource(status: number, sourceOccurrence: number) {
+  if (status === 1) return { state: "received", label: "Recebido", confidence: "confirmed", reason: "status 1 recebido do webhook" };
+  if (status === 2) return { state: "preparing", label: "Aceito / em preparação", confidence: "confirmed", reason: "status 2 recebido do webhook" };
+  if (status === 3 && sourceOccurrence >= 2) return { state: "completed", label: "Concluído", confidence: "confirmed", reason: "segunda ocorrência válida do mesmo status 3" };
+  if (status === 3) return { state: "ready", label: "Pronto", confidence: "confirmed", reason: "primeira ocorrência válida do status 3" };
+  if (status === 4) return { state: "cancelled", label: "Cancelado", confidence: "confirmed", reason: "status 4 recebido do webhook" };
+  return { state: "awaiting_confirmation", label: `Status ${status}`, confidence: "uncertain", reason: "código de status ainda não mapeado" };
+}
 
 function isoDate(value: unknown) {
   const raw = clean(value, 80);
@@ -67,7 +86,7 @@ function requiredConfiguration() {
   return { organizationId, storeId, secret };
 }
 
-async function normalizeOrder(base44: any, payload: any, event: any, receivedAt: string, organizationId: string, expectedStoreId: number) {
+async function normalizeOrder(base44: any, payload: any, event: any, receivedAt: string, organizationId: string, expectedStoreId: number, sourceOccurrence: number) {
   const entities = base44.asServiceRole.entities;
   const storeId = integer(payload?.store_id);
   const orderId = clean(payload?.order_id, 120);
@@ -105,6 +124,38 @@ async function normalizeOrder(base44: any, payload: any, event: any, receivedAt:
   const orderQuery = { organization_id: organizationId, store_id: storeId, order_id: orderId };
   const orderRows = await entities.InstaOrder.filter(orderQuery, "-created_date", 2).catch(() => []);
   const previousOrder = Array.isArray(orderRows) ? orderRows[0] : null;
+
+  const proposedState = operationalFromSource(status, sourceOccurrence);
+  const snapshotRows = await entities.OrderStateSnapshot.filter(orderQuery, "-last_source_event_at", 2).catch(() => []);
+  const currentSnapshot = Array.isArray(snapshotRows) ? snapshotRows[0] : null;
+  let operational = proposedState;
+  if (currentSnapshot?.operational_state === "cancelled" && proposedState.state !== "cancelled") {
+    operational = {
+      state: currentSnapshot.operational_state,
+      label: currentSnapshot.operational_label || "Cancelado",
+      confidence: currentSnapshot.confidence || "confirmed",
+      reason: "estado final cancelado preservado contra regressão",
+    };
+  } else if (currentSnapshot && proposedState.state !== "cancelled" && (stateRank[currentSnapshot.operational_state] || 0) > (stateRank[proposedState.state] || 0)) {
+    operational = {
+      state: currentSnapshot.operational_state,
+      label: currentSnapshot.operational_label || proposedState.label,
+      confidence: currentSnapshot.confidence || proposedState.confidence,
+      reason: "estado operacional mais avançado preservado contra evento regressivo",
+    };
+  }
+
+  await upsert(entities.OrderStateSnapshot, orderQuery, {
+    ...orderQuery,
+    source_status: status,
+    source_occurrence: sourceOccurrence,
+    operational_state: operational.state,
+    operational_label: operational.label,
+    confidence: operational.confidence,
+    last_source_event_at: receivedAt,
+    reason: operational.reason,
+  });
+
   const orderData = {
     ...orderQuery,
     status,
@@ -195,13 +246,18 @@ async function normalizeOrder(base44: any, payload: any, event: any, receivedAt:
     }, data);
   }
 
-  if (!previousOrder || integer(previousOrder.status, -9999) !== status) {
+  const stateChanged = !currentSnapshot || currentSnapshot.operational_state !== operational.state;
+  const sourceStatusChanged = !previousOrder || integer(previousOrder.status, -9999) !== status;
+  if (stateChanged || sourceStatusChanged) {
     await entities.OrderStatusHistory.create({
       organization_id: organizationId,
       store_id: storeId,
       order_id: orderId,
       status,
-      status_label: statusLabel(status),
+      status_label: operational.label,
+      operational_state: operational.state,
+      confidence: operational.confidence,
+      source_occurrence: sourceOccurrence,
       event_at: receivedAt,
     });
   }
@@ -213,7 +269,7 @@ async function normalizeOrder(base44: any, payload: any, event: any, receivedAt:
     processed_at: new Date().toISOString(),
     error_message: "",
   });
-  return { orderId, status };
+  return { orderId, status, operational_state: operational.state, operational_label: operational.label };
 }
 
 export async function handleRequest(req: Request) {
