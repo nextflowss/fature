@@ -1106,18 +1106,21 @@ export default function Dashboard() {
       <p className="px-1 text-[11px] leading-5 text-slate-600">Saldo operacional = valores informados pelo webhook menos cancelamentos registrados. Não representa conciliação bancária nem desconta taxas de adquirente que não sejam enviadas pelo InstaDelivery.</p>
 
       <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-        <div className="border-b border-white/8 p-4 sm:p-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div><h2 className="flex items-center gap-2 font-semibold text-white"><ReceiptText className="h-5 w-5 text-fuchsia-300" />Movimentações do caixa</h2><p className="mt-1 text-sm text-slate-500">Cada forma de pagamento vira um lançamento; cancelados aparecem como saída.</p></div>
-            <span className="text-xs text-slate-500">{filteredFinancialMovements.length} lançamento(s)</span>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr]">
-            <label className="relative"><Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" /><input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, pagamento ou origem" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" /></label>
-            <select aria-label="Tipo de movimentação" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40"><option value="all">Entradas e cancelamentos</option><option value="entry">Somente entradas</option><option value="cancelled">Somente saídas por cancelamento</option></select>
-          </div>
-        </div>
+        <button onClick={() => setFinancialDetailsOpen((value) => !value)} className="flex w-full items-center justify-between gap-4 p-4 text-left transition hover:bg-white/[0.025] sm:p-5">
+          <div className="min-w-0"><h2 className="flex items-center gap-2 font-semibold text-white"><ReceiptText className="h-5 w-5 text-fuchsia-300" />Movimentações detalhadas</h2><p className="mt-1 text-sm text-slate-500">Abra somente quando precisar conferir pedido por pedido.</p></div>
+          <div className="flex shrink-0 items-center gap-2"><span className="hidden text-xs text-slate-500 sm:inline">{filteredFinancialMovements.length} lançamento(s)</span><ChevronRight className={`h-4 w-4 text-slate-500 transition-transform ${financialDetailsOpen ? "rotate-90" : ""}`} /></div>
+        </button>
 
-        {filteredFinancialMovements.length ? <>
+        {financialDetailsOpen && <>
+          <div className="border-t border-white/8 p-4 sm:p-5">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr]">
+              <label className="relative"><Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" /><input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, pagamento ou origem" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" /></label>
+              <select aria-label="Tipo de movimentação" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40"><option value="all">Entradas e cancelamentos</option><option value="entry">Somente entradas</option><option value="cancelled">Somente saídas por cancelamento</option></select>
+            </div>
+            <p className="mt-3 text-xs text-slate-600">{filteredFinancialMovements.length} lançamento(s) encontrado(s)</p>
+          </div>
+
+          {filteredFinancialMovements.length ? <>
           <div className="divide-y divide-white/5 md:hidden">
             {filteredFinancialMovements.map((row) => {
               const cancelled = row.type === "cancelled";
@@ -1136,7 +1139,8 @@ export default function Dashboard() {
               <tbody>{filteredFinancialMovements.map((row) => { const cancelled = row.type === "cancelled"; return <tr key={row.key} onClick={() => setSelectedOrder(row.order)} className="cursor-pointer border-b border-white/5 last:border-0 hover:bg-white/[0.025]"><td className="px-5 py-4 text-xs text-slate-400">{safeDate(row.movementAt)}</td><td className="px-5 py-4 font-mono font-semibold text-white">#{row.order.order_id}</td><td className="px-5 py-4 text-slate-300">{row.order.customer_name || "Cliente sem nome"}</td><td className="px-5 py-4"><p className="text-slate-200">{paymentMethodLabel(row.methodCode)}</p><p className="mt-0.5 text-xs text-slate-600">{row.methodCode ? `Código ${row.methodCode}` : "Código não informado"}</p></td><td className="px-5 py-4 text-slate-400">{orderChannelLabel(row.order)}</td><td className="px-5 py-4"><span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${cancelled ? "border-rose-400/20 bg-rose-400/10 text-rose-200" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"}`}>{cancelled ? <ArrowDownRight className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}{cancelled ? "Cancelamento" : "Entrada"}</span></td><td className="px-5 py-4 text-right text-slate-400">{row.change > 0 ? money.format(row.change) : "—"}</td><td className={`px-5 py-4 text-right font-bold ${cancelled ? "text-rose-300" : "text-emerald-300"}`}>{cancelled ? "−" : "+"}{money.format(row.amount)}</td></tr>; })}</tbody>
             </table>
           </div>
-        </> : <div className="p-5"><Empty title="Nenhuma movimentação encontrada" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
+          </> : <div className="p-5"><Empty title="Nenhuma movimentação encontrada" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
+        </>}
       </section>
     </div>
   );
