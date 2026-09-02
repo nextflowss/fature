@@ -10,11 +10,25 @@
     },
     "organization_id": {
       "type": "string",
-      "description": "Organization/tenant identifier used to scope Next Delivery data."
+      "description": "Organization/tenant identifier used to scope Next Delivery data.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "store_id": {
       "type": "integer",
-      "description": "InstaDelivery store identifier assigned to this user."
+      "description": "InstaDelivery store identifier assigned to this user.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
