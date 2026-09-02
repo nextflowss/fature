@@ -229,7 +229,11 @@ export default function Dashboard() {
         const key = keys[index];
         if (result.status === "fulfilled") {
           fulfilled += 1;
-          next[key] = Array.isArray(result.value) ? result.value : [];
+          const freshRows = Array.isArray(result.value) ? result.value : [];
+          const previousRows = Array.isArray(previous[key]) ? previous[key] : [];
+          // Webhook processing is sequential and the backend can briefly answer with
+          // an empty collection. Never blank a populated screen because of that gap.
+          next[key] = freshRows.length === 0 && previousRows.length > 0 ? previousRows : freshRows;
         } else {
           firstError ||= result.reason;
           next[key] = previous[key] || [];
