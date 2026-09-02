@@ -1,0 +1,69 @@
+{
+  "properties": {
+    "amount": {
+      "type": "number"
+    },
+    "change_value": {
+      "type": "number"
+    },
+    "method_code": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "organization_id": {
+      "type": "string"
+    },
+    "payment_index": {
+      "type": "integer"
+    },
+    "store_id": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "organization_id",
+    "store_id",
+    "order_id",
+    "payment_index"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "name": "OrderPayment"
+}

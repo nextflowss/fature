@@ -1,0 +1,136 @@
+{
+  "properties": {
+    "change_value": {
+      "type": "number"
+    },
+    "city": {
+      "type": "string"
+    },
+    "complements": {
+      "items": {
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "customer_national_id": {
+      "type": "string"
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "delivery_fee": {
+      "type": "number"
+    },
+    "delivery_reference": {
+      "type": "string"
+    },
+    "delivery_responsible": {
+      "type": "integer"
+    },
+    "discount_value": {
+      "type": "number"
+    },
+    "item_count": {
+      "type": "number"
+    },
+    "last_event_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "marketplace_id": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "organization_id": {
+      "type": "string"
+    },
+    "origin": {
+      "type": "integer"
+    },
+    "partner_code": {
+      "type": "string"
+    },
+    "payment_methods": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "raw_last_payload": {
+      "type": "object"
+    },
+    "sale_value": {
+      "type": "number"
+    },
+    "scheduled_for": {
+      "type": "string"
+    },
+    "sold_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "status": {
+      "type": "integer"
+    },
+    "status_label": {
+      "type": "string"
+    },
+    "store_id": {
+      "type": "integer"
+    },
+    "surcharge_value": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "organization_id",
+    "store_id",
+    "order_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "name": "InstaOrder"
+}

@@ -1,0 +1,90 @@
+{
+  "properties": {
+    "city": {
+      "type": "string"
+    },
+    "complement": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "external_key": {
+      "type": "string"
+    },
+    "last_order_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "national_id": {
+      "type": "string"
+    },
+    "number": {
+      "type": "string"
+    },
+    "organization_id": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "postal_code": {
+      "type": "string"
+    },
+    "reference": {
+      "type": "string"
+    },
+    "store_id": {
+      "type": "integer"
+    },
+    "street": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "organization_id",
+    "store_id",
+    "external_key"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "name": "Customer"
+}
