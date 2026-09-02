@@ -1054,49 +1054,56 @@ export default function Dashboard() {
         <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(financialSummary.deliveryFees)} helper="Pedidos com entrada no período" color="violet" />
       </div>
 
-      <div className="rounded-2xl border border-cyan-400/15 bg-cyan-400/[0.05] p-4 text-sm leading-6 text-slate-400">
-        <strong className="text-cyan-200">Fonte dos valores:</strong> este caixa espelha o webhook do InstaDelivery. Cancelamentos aparecem como saída operacional. Taxas da adquirente, chargeback e data real de liquidação bancária não são inventados; só entram quando a integração enviar esses campos.
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
-        <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-          <div className="flex items-center justify-between border-b border-white/8 p-4 sm:p-5">
-            <div><h2 className="font-semibold text-white">Formas / plataformas de pagamento</h2><p className="mt-1 text-xs text-slate-500">Código recebido, total bruto, cancelado e líquido.</p></div>
-            <CreditCard className="h-5 w-5 text-fuchsia-300" />
+      <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+        <div className="flex flex-col gap-2 border-b border-white/8 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+          <div>
+            <h2 className="flex items-center gap-2 font-semibold text-white"><CreditCard className="h-5 w-5 text-fuchsia-300" />Recebido por forma de pagamento</h2>
+            <p className="mt-1 text-sm text-slate-500">A soma geral de cada forma aparece aqui. Toque em uma delas para filtrar o restante do financeiro.</p>
           </div>
-          {financialPaymentStats.length ? <>
-            <div className="divide-y divide-white/5 md:hidden">
-              {financialPaymentStats.map((row) => (
-                <div key={row.code} className="p-4">
-                  <div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-white">{row.label}</p><p className="mt-1 text-xs text-slate-600">Código {row.code === "unknown" ? "não informado" : row.code} · {row.transactions} lançamento(s)</p></div><strong className="text-emerald-300">{money.format(row.net)}</strong></div>
-                  <div className="mt-3 grid grid-cols-2 gap-2"><ProductFact label="Bruto" value={money.format(row.gross)} tone="cyan" /><ProductFact label="Cancelado" value={money.format(row.cancelled)} tone="violet" /></div>
-                </div>
-              ))}
-            </div>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[720px] text-left text-sm">
-                <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-4">Forma</th><th className="px-5 py-4">Lançamentos</th><th className="px-5 py-4 text-right">Bruto</th><th className="px-5 py-4 text-right">Cancelado</th><th className="px-5 py-4 text-right">Líquido</th></tr></thead>
-                <tbody>{financialPaymentStats.map((row) => <tr key={row.code} className="border-b border-white/5 last:border-0"><td className="px-5 py-4"><p className="font-medium text-white">{row.label}</p><p className="mt-0.5 text-xs text-slate-600">Código {row.code === "unknown" ? "não informado" : row.code}</p></td><td className="px-5 py-4 text-slate-300">{row.transactions}</td><td className="px-5 py-4 text-right text-cyan-300">{money.format(row.gross)}</td><td className="px-5 py-4 text-right text-rose-300">{money.format(row.cancelled)}</td><td className="px-5 py-4 text-right font-bold text-emerald-300">{money.format(row.net)}</td></tr>)}</tbody>
-              </table>
-            </div>
-          </> : <div className="p-5"><Empty title="Sem pagamentos no período" detail="Os métodos aparecerão quando os pedidos trouxerem forma e valor de pagamento." /></div>}
-        </section>
+          {financialMethod !== "all" && <button onClick={() => setFinancialMethod("all")} className="text-xs font-semibold text-cyan-300 hover:text-cyan-200">Mostrar todas</button>}
+        </div>
 
-        <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-          <div className="flex items-center justify-between border-b border-white/8 p-4 sm:p-5">
-            <div><h2 className="font-semibold text-white">Canais / marketplaces</h2><p className="mt-1 text-xs text-slate-500">Origem comercial recebida em cada pedido.</p></div>
-            <Store className="h-5 w-5 text-cyan-300" />
+        {financialMethodOptions.length ? (
+          <div className="grid grid-cols-2 gap-3 p-4 sm:p-5 lg:grid-cols-3 xl:grid-cols-4">
+            {financialMethodOptions.map((row) => {
+              const active = financialMethod === row.code;
+              const negative = row.net < 0;
+              return (
+                <button key={row.code} onClick={() => setFinancialMethod(active ? "all" : row.code)} className={`min-w-0 rounded-2xl border p-4 text-left transition ${active ? "border-fuchsia-400/35 bg-fuchsia-400/[0.09] ring-2 ring-fuchsia-400/10" : "border-white/8 bg-black/15 hover:bg-white/[0.045]"}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0"><p className="truncate text-sm font-semibold text-white">{row.label}</p><p className="mt-0.5 text-[10px] text-slate-600">{row.entries} pedido(s) com entrada</p></div>
+                    <span className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold ${active ? "bg-fuchsia-400/15 text-fuchsia-200" : "bg-white/5 text-slate-500"}`}>{active ? "Filtrando" : "Ver"}</span>
+                  </div>
+                  <p className={`mt-4 break-words text-xl font-bold ${negative ? "text-rose-300" : "text-emerald-300"}`}>{money.format(row.net)}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Saldo da forma</p>
+                  <div className="mt-3 border-t border-white/7 pt-3 text-[11px] leading-5 text-slate-500">
+                    <div className="flex justify-between gap-2"><span>Entrou</span><strong className="text-cyan-300">{money.format(row.gross)}</strong></div>
+                    <div className="flex justify-between gap-2"><span>Cancelado</span><strong className={row.cancelled ? "text-rose-300" : "text-slate-600"}>{money.format(row.cancelled)}</strong></div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
+        ) : <div className="p-5"><Empty title="Sem pagamentos no período" detail="As formas aparecerão automaticamente quando os pedidos trouxerem pagamento." /></div>}
+      </section>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.03]">
+          <div className="border-b border-white/8 p-4"><h3 className="font-semibold text-white">Por origem</h3><p className="mt-1 text-xs text-slate-500">Onde a venda foi lançada.</p></div>
           <div className="divide-y divide-white/5">
-            {financialChannels.length ? financialChannels.map((channel) => (
-              <div key={channel.label} className="p-4 sm:p-5">
-                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-medium text-white">{channel.label}</p><p className="mt-1 text-xs text-slate-600">{channel.orders} pedido(s)</p></div><strong className="shrink-0 text-emerald-300">{money.format(channel.net)}</strong></div>
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500"><span>Bruto {money.format(channel.gross)}</span><span className="text-rose-300/75">Cancelado {money.format(channel.cancelled)}</span></div>
-              </div>
-            )) : <div className="p-5"><Empty title="Sem canais no período" detail="As origens aparecerão conforme os pedidos forem recebidos." /></div>}
+            {financialChannels.length ? financialChannels.map((channel) => <div key={channel.label} className="flex items-center justify-between gap-4 p-4"><div className="min-w-0"><p className="break-words text-sm font-medium text-slate-200">{channel.label}</p><p className="mt-1 text-xs text-slate-600">{channel.orders} pedido(s){channel.cancelled ? ` · ${money.format(channel.cancelled)} cancelado` : ""}</p></div><strong className={channel.net < 0 ? "shrink-0 text-rose-300" : "shrink-0 text-emerald-300"}>{money.format(channel.net)}</strong></div>) : <p className="p-4 text-sm text-slate-500">Sem dados no filtro atual.</p>}
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.03]">
+          <div className="border-b border-white/8 p-4"><h3 className="font-semibold text-white">Por atendimento</h3><p className="mt-1 text-xs text-slate-500">Delivery, retirada ou atendimento não identificado.</p></div>
+          <div className="divide-y divide-white/5">
+            {financialServiceStats.length ? financialServiceStats.map((row) => <div key={row.type} className="flex items-center justify-between gap-4 p-4"><div><p className="text-sm font-medium text-slate-200">{row.label}</p><p className="mt-1 text-xs text-slate-600">{row.orders} pedido(s)</p></div><strong className={row.net < 0 ? "text-rose-300" : "text-emerald-300"}>{money.format(row.net)}</strong></div>) : <p className="p-4 text-sm text-slate-500">Sem dados no filtro atual.</p>}
           </div>
         </section>
       </div>
+
+      <p className="px-1 text-[11px] leading-5 text-slate-600">Saldo operacional = valores informados pelo webhook menos cancelamentos registrados. Não representa conciliação bancária nem desconta taxas de adquirente que não sejam enviadas pelo InstaDelivery.</p>
 
       <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
         <div className="border-b border-white/8 p-4 sm:p-5">
