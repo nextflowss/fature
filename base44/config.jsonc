@@ -1,5 +1,5 @@
 {
-  "name": "FlowControl",
+  "name": "Next Delivery Control",
   "site": {
     "installCommand": "npm install",
     "buildCommand": "npm run build",
