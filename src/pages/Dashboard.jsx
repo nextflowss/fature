@@ -147,9 +147,9 @@ const matchesProductPeriod = (value, period) => {
 const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
-  { id: "customers", label: "Clientes", icon: Users },
-  { id: "products", label: "Produtos", icon: Package },
   { id: "finance", label: "Financeiro", icon: WalletCards },
+  { id: "products", label: "Produtos", icon: Package },
+  { id: "customers", label: "Clientes", icon: Users },
   { id: "integration", label: "Integração", icon: PlugZap },
 ];
 
