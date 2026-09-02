@@ -962,27 +962,32 @@ export default function Dashboard() {
           <h2 className="font-semibold text-white">Análise de produtos</h2>
           <p className="mt-1 text-sm text-slate-500">Compare desempenho e toque em um produto para abrir seu histórico. Pedidos cancelados ou zerados não entram nos cálculos.</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.35fr_repeat(3,minmax(0,1fr))]">
-          <label className="relative sm:col-span-2 xl:col-span-1">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr]">
+          <label className="relative">
             <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
             <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Buscar produto ou grupo" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
           </label>
           <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); setSelectedProduct(null); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            <option value="all">Todos os grupos</option>
-            {productGroups.map((group) => <option key={group} value={group}>{group}</option>)}
-          </select>
-          <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            <option value="quantity">Mais vendidos</option>
-            <option value="revenue">Maior faturamento</option>
-            <option value="ticket">Maior ticket médio</option>
-            <option value="orders">Mais pedidos</option>
-            <option value="recent">Venda mais recente</option>
-            <option value="low_sales">Menos vendidos</option>
-          </select>
         </div>
+        <details className="mt-3 rounded-xl border border-white/8 bg-black/10 px-3 py-2.5">
+          <summary className="cursor-pointer text-xs font-semibold text-slate-400">Mais opções{productGroup !== "all" || productSort !== "quantity" ? " · ativo" : ""}</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+              <option value="all">Todos os grupos</option>
+              {productGroups.map((group) => <option key={group} value={group}>{group}</option>)}
+            </select>
+            <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+              <option value="quantity">Mais vendidos</option>
+              <option value="revenue">Maior faturamento</option>
+              <option value="ticket">Maior ticket médio</option>
+              <option value="orders">Mais pedidos</option>
+              <option value="recent">Venda mais recente</option>
+              <option value="low_sales">Menos vendidos</option>
+            </select>
+          </div>
+        </details>
       </div>
 
       {filteredProductStats.length ? (
