@@ -349,6 +349,9 @@ export default function Dashboard() {
   const todayOrders = data.orders.filter((order) => dayKey(order.sold_at) === today);
   const todayCancelledOrders = todayOrders.filter(isCancelled);
   const todayValidOrders = todayOrders.filter((order) => !isCancelled(order));
+  const todayReceivedOrders = todayOrders.filter((order) => Number(order.status) === 1);
+  const todayProductionOrders = todayOrders.filter((order) => Number(order.status) === 2);
+  const todayCompletedOrders = todayOrders.filter((order) => Number(order.status) === 3);
   const todayRevenue = todayValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const todayCancelledValue = todayCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const todayDeliveryFees = todayValidOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
@@ -740,13 +743,24 @@ export default function Dashboard() {
 
   const renderOverview = () => (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6">
-        <MetricCard icon={CircleDollarSign} label="Receita líquida hoje" value={money.format(todayRevenue)} helper="Cancelados já excluídos" color="green" />
-        <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={todayValidOrders.length} helper={`${todayOrders.length} recebidos hoje`} color="cyan" />
-        <MetricCard icon={XCircle} label="Cancelados" value={todayCancelledOrders.length} helper={`${money.format(todayCancelledValue)} retirados do total`} color="rose" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <MetricCard icon={CircleDollarSign} label="Receita hoje" value={money.format(todayRevenue)} helper="Cancelados já excluídos" color="green" />
+        <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={todayValidOrders.length} helper={`${todayOrders.length} pedido(s) recebidos hoje`} color="cyan" />
         <MetricCard icon={BarChart3} label="Ticket médio" value={money.format(averageTicket)} helper="Somente pedidos válidos" color="violet" />
-        <MetricCard icon={Users} label="Clientes" value={data.customers.length} helper="Identificados pelos webhooks" color="pink" />
-        <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(todayDeliveryFees)} helper="Somente pedidos válidos de hoje" color="cyan" />
+        <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(todayDeliveryFees)} helper="Pedidos válidos de hoje" color="pink" />
+      </div>
+
+      <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
+        <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-white">Operação agora</h2><p className="mt-0.5 text-xs text-slate-500">Toque em um status para abrir os pedidos de hoje.</p></div><Activity className="h-4 w-4 text-cyan-300" /></div>
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {[
+            { value: "1", label: "Recebidos", count: todayReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
+            { value: "2", label: "Em produção", count: todayProductionOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
+            { value: "3", label: "Concluídos", count: todayCompletedOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
+            { value: "4", label: "Cancelados", count: todayCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
+          ].map((item) => <button key={item.value} onClick={() => { setOrderPeriod("today"); setStatusFilter(item.value); setSection("orders"); }} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition hover:brightness-125 ${item.tone}`}><span className="truncate text-xs font-semibold">{item.label}</span><strong className="text-lg text-white">{item.count}</strong></button>)}
+        </div>
+        {todayCancelledOrders.length > 0 && <p className="mt-3 text-xs text-rose-300/70">Cancelados hoje: {money.format(todayCancelledValue)} fora da receita.</p>}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
