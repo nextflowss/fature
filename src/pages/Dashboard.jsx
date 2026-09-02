@@ -527,31 +527,6 @@ export default function Dashboard() {
     };
   }, [financialScopeRows, data.orders]);
 
-  const financialPaymentStats = useMemo(() => {
-    const map = new Map();
-    financialScopeRows.forEach((row) => {
-      const code = row.methodCode || "unknown";
-      const current = map.get(code) || {
-        code,
-        label: paymentMethodLabel(code),
-        transactions: 0,
-        gross: 0,
-        cancelled: 0,
-        net: 0,
-      };
-      current.transactions += 1;
-      if (row.type === "cancelled") {
-        current.cancelled += row.amount;
-        current.net -= row.amount;
-      } else {
-        current.gross += row.amount;
-        current.net += row.amount;
-      }
-      map.set(code, current);
-    });
-    return [...map.values()].sort((a, b) => b.net - a.net || b.gross - a.gross);
-  }, [financialScopeRows]);
-
   const financialChannels = useMemo(() => {
     const map = new Map();
     financialScopeRows.forEach((row) => {
@@ -566,6 +541,21 @@ export default function Dashboard() {
         current.net += row.amount;
       }
       map.set(label, current);
+    });
+    return [...map.values()]
+      .map((row) => ({ ...row, orders: row.orderIds.size }))
+      .sort((a, b) => b.net - a.net || b.orders - a.orders);
+  }, [financialScopeRows]);
+
+  const financialServiceStats = useMemo(() => {
+    const map = new Map();
+    financialScopeRows.forEach((row) => {
+      const type = orderServiceType(row.order);
+      const label = type === "delivery" ? "Delivery" : type === "pickup" ? "Retirada" : "Não identificado";
+      const current = map.get(type) || { type, label, orderIds: new Set(), net: 0 };
+      current.orderIds.add(String(row.order.order_id));
+      current.net += row.type === "cancelled" ? -row.amount : row.amount;
+      map.set(type, current);
     });
     return [...map.values()]
       .map((row) => ({ ...row, orders: row.orderIds.size }))
