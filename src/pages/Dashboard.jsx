@@ -49,9 +49,9 @@ const maskDocument = (value = "") => {
   if (!digits) return "—";
   return `***.${digits.slice(-6, -3)}.${digits.slice(-3)}-**`;
 };
-const isCancelled = (order) => Number(order?.status) === 4 || /cancel/i.test(String(order?.status_label || ""));
+const isCancelled = (order) => order?._operational?.state === "cancelled" || Number(order?.status) === 4 || /cancel/i.test(String(order?.status_label || ""));
 const orderStatusLabel = (status, label) => {
-  const known = { 1: "Recebido", 2: "Em produção", 3: "Concluído", 4: "Cancelado" };
+  const known = { 1: "Recebido", 2: "Aceito / em preparação", 3: "Pronto", 4: "Cancelado" };
   return known[Number(status)] || label || `Status ${status ?? "—"}`;
 };
 const orderServiceType = (order) => {
@@ -68,11 +68,84 @@ const orderServiceLabel = (order) => {
   const type = orderServiceType(order);
   return type === "delivery" ? "Delivery" : type === "pickup" ? "Retirada" : "Não informado";
 };
-const orderStatusDisplay = (order) => {
-  if (Number(order?.status) !== 3) return orderStatusLabel(order?.status, order?.status_label);
-  const type = orderServiceType(order);
-  return type === "delivery" ? "Entregue" : type === "pickup" ? "Retirado" : "Concluído";
+const operationalLabels = {
+  received: "Recebido",
+  preparing: "Aceito / em preparação",
+  ready: "Pronto",
+  out_for_delivery: "Saiu para entrega",
+  completed: "Concluído",
+  cancelled: "Cancelado",
+  awaiting_confirmation: "Aguardando confirmação",
 };
+const operationalRank = {
+  received: 1,
+  preparing: 2,
+  ready: 3,
+  out_for_delivery: 4,
+  completed: 5,
+  cancelled: 6,
+  awaiting_confirmation: 0,
+};
+const minutesSince = (value) => {
+  if (!value) return Infinity;
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? Math.max(0, (Date.now() - time) / 60000) : Infinity;
+};
+const operationalStateFromSource = (order, snapshot = null, events = []) => {
+  const sortedEvents = [...events]
+    .filter((event) => String(event.order_id) === String(order.order_id) && event.processing_status !== "error")
+    .sort((a, b) => String(a.received_at || "").localeCompare(String(b.received_at || "")));
+  const latestEvent = sortedEvents[sortedEvents.length - 1] || null;
+  const sourceStatus = Number(snapshot?.source_status ?? latestEvent?.status ?? order.status);
+  const latestAt = snapshot?.last_source_event_at || latestEvent?.received_at || order.last_event_at || order.sold_at;
+  let state = snapshot?.operational_state || null;
+  let confidence = snapshot?.confidence || "confirmed";
+  let reason = snapshot?.reason || "último estado recebido do webhook";
+
+  if (!state) {
+    if (sourceStatus === 1) state = "received";
+    else if (sourceStatus === 2) state = "preparing";
+    else if (sourceStatus === 4) state = "cancelled";
+    else if (sourceStatus === 3) {
+      const latestFingerprint = latestEvent?.idempotency_key;
+      const occurrences = latestFingerprint
+        ? sortedEvents.filter((event) => Number(event.status) === 3 && event.idempotency_key === latestFingerprint).length
+        : 1;
+      state = occurrences >= 2 ? "completed" : "ready";
+      reason = occurrences >= 2 ? "status 3 repetido em ocorrência posterior" : "primeira ocorrência do status 3";
+    } else {
+      state = "awaiting_confirmation";
+      confidence = "uncertain";
+      reason = "código de status não mapeado";
+    }
+  }
+
+  // O webhook não oferece uma confirmação inequívoca de todas as etapas finais.
+  // Estados abertos antigos não podem continuar inflando os contadores para sempre.
+  const age = minutesSince(latestAt);
+  const service = orderServiceType(order);
+  if (state === "preparing") {
+    const staleAfter = service === "pickup" || Number(order.origin) === 2 ? 10 : 45;
+    if (age > staleAfter) {
+      state = "awaiting_confirmation";
+      confidence = "uncertain";
+      reason = `status aceito sem nova confirmação há mais de ${staleAfter} min`;
+    }
+  } else if (state === "ready") {
+    const staleAfter = service === "pickup" ? 10 : 30;
+    if (age > staleAfter) {
+      state = "awaiting_confirmation";
+      confidence = "uncertain";
+      reason = `status pronto sem confirmação final há mais de ${staleAfter} min`;
+    }
+  }
+
+  const type = orderServiceType(order);
+  let label = snapshot?.operational_label || operationalLabels[state] || orderStatusLabel(sourceStatus, order.status_label);
+  if (state === "completed") label = type === "delivery" ? "Entregue" : type === "pickup" ? "Retirado" : "Concluído";
+  return { state, label, confidence, reason, sourceStatus, latestAt, rank: operationalRank[state] || 0 };
+};
+const orderStatusDisplay = (order) => order?._operational?.label || orderStatusLabel(order?.status, order?.status_label);
 const orderAddress = (order) => {
   const raw = order?.raw_last_payload || {};
   return [
