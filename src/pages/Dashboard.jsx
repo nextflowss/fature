@@ -6,7 +6,7 @@ import {
   PlugZap, RefreshCw, Search, ShieldCheck, ShoppingBag, Store, Truck, Users, X, XCircle
 } from "lucide-react";
 import {
-  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
+  Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from "recharts";
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
@@ -27,6 +27,13 @@ const dayKey = (value) => {
 };
 const safeDate = (value) => {
   try { return dateTime.format(new Date(value)); } catch { return "—"; }
+};
+const hourKey = (value) => {
+  try {
+    return Number(new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23"
+    }).format(new Date(value)));
+  } catch { return -1; }
 };
 const maskPhone = (value = "") => {
   const digits = String(value).replace(/\D/g, "");
@@ -100,7 +107,6 @@ const nav = [
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
   { id: "customers", label: "Clientes", icon: Users },
   { id: "products", label: "Produtos", icon: Package },
-  { id: "events", label: "Eventos", icon: Activity },
   { id: "integration", label: "Integração", icon: PlugZap },
 ];
 
@@ -240,6 +246,29 @@ export default function Dashboard() {
     }
     return rows;
   }, [data.orders]);
+
+  const hourlyData = useMemo(() => Array.from({ length: 12 }, (_, index) => {
+    const start = index * 2;
+    const end = start + 2;
+    const orders = data.orders.filter((order) => {
+      const hour = hourKey(order.sold_at);
+      return dayKey(order.sold_at) === today && !isCancelled(order) && hour >= start && hour < end;
+    });
+    return {
+      label: `${String(start).padStart(2, "0")}h–${String(end).padStart(2, "0")}h`,
+      shortLabel: String(start).padStart(2, "0"),
+      pedidos: orders.length,
+      receita: orders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
+    };
+  }), [data.orders, today]);
+
+  const activeHourlyData = hourlyData.filter((row) => row.pedidos > 0);
+  const peakHour = activeHourlyData.length
+    ? activeHourlyData.reduce((peak, row) => row.pedidos > peak.pedidos ? row : peak, activeHourlyData[0])
+    : null;
+  const quietHour = activeHourlyData.length
+    ? activeHourlyData.reduce((quiet, row) => row.pedidos < quiet.pedidos ? row : quiet, activeHourlyData[0])
+    : null;
 
   const customerStats = useMemo(() => data.customers.map((customer) => {
     const row = /** @type {any} */ (customer);
