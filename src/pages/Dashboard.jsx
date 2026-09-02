@@ -346,6 +346,7 @@ export default function Dashboard() {
   ) : <Empty title="Nenhum evento recebido" detail="O primeiro evento aparecerá após clicar em “Enviar pedido teste” no InstaDelivery." />;
 
   const endpoint = `${window.location.origin}/functions/instadeliveryWebhook?key=SUA_CHAVE_SECRETA`;
+  const mcpEndpoint = `${window.location.origin}/functions/instadeliveryMcp?key=SUA_CHAVE_MCP`;
   const renderIntegration = () => (
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.06] p-5">
@@ -359,6 +360,7 @@ export default function Dashboard() {
           <CodeRow label="ORGANIZATION_ID" value="nextflows" onCopy={copyText} />
           <CodeRow label="INSTADELIVERY_STORE_ID" value="135743" onCopy={copyText} />
           <CodeRow label="INSTADELIVERY_WEBHOOK_SECRET" value="Crie uma chave longa e aleatória" />
+          <CodeRow label="INSTADELIVERY_MCP_TOKEN" value="Crie outra chave longa e diferente" />
         </div>
       </Step>
       <Step number="2" title="Copie a URL para o Webhook 2">
@@ -373,6 +375,13 @@ export default function Dashboard() {
       </Step>
       <Step number="4" title="Confirme o recebimento">
         <p className="mt-2 text-sm leading-6 text-slate-400">Volte para “Eventos”. O pedido de teste deve aparecer como <strong className="text-emerald-300">processed</strong>. Somente depois faça um pedido real controlado.</p>
+      </Step>
+      <Step number="5" title="Guarde a URL do MCP para o outro GPT">
+        <p className="mt-2 text-sm leading-6 text-slate-400">O MCP é somente de leitura e usa uma chave diferente. Não conectaremos sua outra conta aqui; quando você solicitar, basta usar esta URL nas configurações do outro GPT.</p>
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
+          <code className="min-w-0 flex-1 break-all text-xs text-fuchsia-200">{mcpEndpoint}</code>
+          <button onClick={() => copyText(mcpEndpoint)} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
+        </div>
       </Step>
       <div className="rounded-2xl border border-amber-400/15 bg-amber-400/[0.05] p-5 text-sm leading-6 text-amber-100/70">
         O manual mostrado confirma envio em novo pedido. Mudanças posteriores de status só serão consideradas automáticas se os testes reais provarem que o InstaDelivery envia novos eventos.
