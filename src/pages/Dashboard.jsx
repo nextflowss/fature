@@ -887,7 +887,7 @@ export default function Dashboard() {
             ))}
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.6fr_repeat(2,minmax(0,1fr))]">
             <label className="relative sm:col-span-2 xl:col-span-1">
               <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pedido, cliente, telefone ou marketplace" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
@@ -901,17 +901,23 @@ export default function Dashboard() {
               <option value="pickup">Somente retirada</option>
               <option value="unknown">Tipo não informado</option>
             </select>
-            <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-              <option value="all">Todas as origens</option>
-              {origins.map((origin) => <option key={origin} value={origin}>{origin === "unknown" ? "Origem não informada" : originLabels[origin] || `Origem não mapeada (${origin})`}</option>) }
-            </select>
-            <select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-              <option value="recent">Mais recentes</option>
-              <option value="oldest">Mais antigos</option>
-              <option value="highest_value">Maior valor</option>
-              <option value="lowest_value">Menor valor</option>
-            </select>
           </div>
+
+          <details className="mt-3 rounded-xl border border-white/8 bg-black/10 px-3 py-2.5">
+            <summary className="cursor-pointer text-xs font-semibold text-slate-400">Mais filtros{originFilter !== "all" || orderSort !== "recent" ? " · ativo" : ""}</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+                <option value="all">Todas as origens</option>
+                {origins.map((origin) => <option key={origin} value={origin}>{origin === "unknown" ? "Origem não informada" : originLabels[origin] || `Origem não mapeada (${origin})`}</option>) }
+              </select>
+              <select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+                <option value="recent">Mais recentes</option>
+                <option value="oldest">Mais antigos</option>
+                <option value="highest_value">Maior valor</option>
+                <option value="lowest_value">Menor valor</option>
+              </select>
+            </div>
+          </details>
 
           {filtersActive && <button onClick={() => { setSearch(""); setStatusFilter("all"); setOrderPeriod("today"); setServiceFilter("all"); setOriginFilter("all"); setOrderSort("recent"); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
         </div>
