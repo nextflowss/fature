@@ -722,7 +722,7 @@ export default function Dashboard() {
 
   const renderEvents = () => data.events.length ? (
     <div className="space-y-3">
-      {data.events.map((event) => (
+      {data.events.slice(0, 50).map((event) => (
         <div key={event.id} className="flex flex-col gap-3 rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:flex-row sm:items-center">
           <div className={`rounded-xl p-2.5 ${event.processing_status === "error" ? "bg-rose-400/10 text-rose-300" : "bg-emerald-400/10 text-emerald-300"}`}>
             <FileJson className="h-5 w-5" />
@@ -738,49 +738,96 @@ export default function Dashboard() {
         </div>
       ))}
     </div>
-  ) : <Empty title="Nenhum evento recebido" detail="O primeiro evento aparecerá após clicar em “Enviar pedido teste” no InstaDelivery." />;
+  ) : <Empty title="Nenhum evento recebido" detail="Os pedidos e mudanças de status enviados pelo InstaDelivery aparecerão aqui." />;
 
   const endpoint = `${window.location.origin}/functions/instadeliveryWebhook?key=SUA_CHAVE_SECRETA`;
   const mcpEndpoint = `${window.location.origin}/functions/instadeliveryMcp?key=SUA_CHAVE_MCP`;
   const renderIntegration = () => (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.06] p-5">
-        <div className="flex gap-3">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" />
-          <div><h2 className="font-semibold text-white">Integração protegida</h2><p className="mt-1 text-sm leading-6 text-slate-400">A chave secreta fica dentro da URL porque o InstaDelivery não oferece campo separado para cabeçalhos de autenticação.</p></div>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
+          <div className="flex items-start gap-3">
+            <div className={`rounded-xl p-2.5 ${connected ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"}`}>
+              {connected ? <CheckCircle2 className="h-5 w-5" /> : <Clock3 className="h-5 w-5" />}
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-semibold text-white">Status da integração</h2>
+              <p className="mt-1 text-sm text-slate-500">{connected ? "Webhook de produção conectado" : "Aguardando o primeiro evento"}</p>
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-3 gap-2">
+            <ProductFact label="Negócio" value="135743" />
+            <ProductFact label="Processados" value={data.events.filter((event) => event.processing_status === "processed").length} tone="cyan" />
+            <ProductFact label="Erros" value={data.events.filter((event) => event.processing_status === "error").length} tone={data.events.some((event) => event.processing_status === "error") ? "violet" : "default"} />
+          </div>
+          <p className="mt-4 text-xs text-slate-500">{lastEvent ? `Último evento recebido em ${safeDate(lastEvent.received_at)}` : "Nenhum evento recebido até agora."}</p>
+        </div>
+
+        <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.06] p-5">
+          <div className="flex gap-3">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" />
+            <div>
+              <h2 className="font-semibold text-white">Conexão protegida</h2>
+              <p className="mt-1 text-sm leading-6 text-slate-400">O webhook principal usa uma chave secreta na própria URL. Os segredos continuam protegidos no backend e não aparecem para usuários do painel.</p>
+            </div>
+          </div>
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
+            <code className="min-w-0 flex-1 break-all text-xs text-cyan-200">{endpoint}</code>
+            <button aria-label="Copiar URL do webhook" onClick={() => copyText(endpoint)} className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
+          </div>
         </div>
       </div>
-      <Step number="1" title="Configure os segredos no Base44">
-        <div className="mt-3 space-y-2 font-mono text-xs text-slate-300">
-          <CodeRow label="ORGANIZATION_ID" value="nextflows" onCopy={copyText} />
-          <CodeRow label="INSTADELIVERY_STORE_ID" value="135743" onCopy={copyText} />
-          <CodeRow label="INSTADELIVERY_WEBHOOK_SECRET" value="Crie uma chave longa e aleatória" />
-          <CodeRow label="INSTADELIVERY_MCP_TOKEN" value="Crie outra chave longa e diferente" />
+
+      <section>
+        <div className="mb-4">
+          <h2 className="font-semibold text-white">Configuração</h2>
+          <p className="mt-1 text-sm text-slate-500">Webhook principal de produção e acesso MCP.</p>
         </div>
-      </Step>
-      <Step number="2" title="Copie a URL para o Webhook 2">
-        <p className="mt-2 text-sm leading-6 text-slate-400">No InstaDelivery, abra Configurações → Integrações e cole esta URL no segundo campo de webhook.</p>
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
-          <code className="min-w-0 flex-1 break-all text-xs text-cyan-200">{endpoint}</code>
-          <button onClick={() => copyText(endpoint)} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Step number="1" title="Configuração do backend">
+            <div className="mt-3 space-y-2 font-mono text-xs text-slate-300">
+              <CodeRow label="ORGANIZATION_ID" value="nextflows" onCopy={copyText} />
+              <CodeRow label="INSTADELIVERY_STORE_ID" value="135743" onCopy={copyText} />
+              <CodeRow label="WEBHOOK_SECRET" value="Protegido no Base44" />
+              <CodeRow label="MCP_TOKEN" value="Protegido no Base44" />
+            </div>
+          </Step>
+
+          <Step number="2" title="URL do webhook">
+            <p className="mt-2 text-sm leading-6 text-slate-400">No InstaDelivery, abra Configurações → Integrações e cole a URL no campo principal <strong className="text-white">URL do webhook do parceiro</strong>.</p>
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
+              <code className="min-w-0 flex-1 break-all text-xs text-cyan-200">{endpoint}</code>
+              <button aria-label="Copiar URL do webhook" onClick={() => copyText(endpoint)} className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
+            </div>
+          </Step>
+
+          <Step number="3" title="Recebimento em produção">
+            <p className="mt-2 text-sm leading-6 text-slate-400">Depois de salvar no InstaDelivery, os novos pedidos e as mudanças de status aparecem automaticamente no histórico abaixo. O botão de pedido teste é opcional.</p>
+          </Step>
+
+          <Step number="4" title="URL do MCP">
+            <p className="mt-2 text-sm leading-6 text-slate-400">Esta é a conexão de leitura que será usada pelo outro GPT quando você solicitar a configuração.</p>
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
+              <code className="min-w-0 flex-1 break-all text-xs text-fuchsia-200">{mcpEndpoint}</code>
+              <button aria-label="Copiar URL do MCP" onClick={() => copyText(mcpEndpoint)} className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
+            </div>
+          </Step>
         </div>
-      </Step>
-      <Step number="3" title="Salve e envie o pedido teste">
-        <p className="mt-2 text-sm leading-6 text-slate-400">Clique em <strong className="text-white">Salvar</strong> e depois em <strong className="text-white">Enviar pedido teste</strong>. O InstaDelivery informa que o webhook é disparado sempre que chega um novo pedido.</p>
-      </Step>
-      <Step number="4" title="Confirme o recebimento">
-        <p className="mt-2 text-sm leading-6 text-slate-400">Volte para “Eventos”. O pedido de teste deve aparecer como <strong className="text-emerald-300">processed</strong>. Somente depois faça um pedido real controlado.</p>
-      </Step>
-      <Step number="5" title="Guarde a URL do MCP para o outro GPT">
-        <p className="mt-2 text-sm leading-6 text-slate-400">O MCP é somente de leitura e usa uma chave diferente. Não conectaremos sua outra conta aqui; quando você solicitar, basta usar esta URL nas configurações do outro GPT.</p>
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
-          <code className="min-w-0 flex-1 break-all text-xs text-fuchsia-200">{mcpEndpoint}</code>
-          <button onClick={() => copyText(mcpEndpoint)} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.025]">
+        <div className="flex flex-col gap-2 border-b border-white/8 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-violet-400/10 p-2.5 text-violet-300"><Activity className="h-5 w-5" /></div>
+            <div>
+              <h2 className="font-semibold text-white">Eventos recebidos</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Últimos registros enviados pelo InstaDelivery</p>
+            </div>
+          </div>
+          <span className="text-xs text-slate-500">Exibindo até 50 de {data.events.length}</span>
         </div>
-      </Step>
-      <div className="rounded-2xl border border-amber-400/15 bg-amber-400/[0.05] p-5 text-sm leading-6 text-amber-100/70">
-        O manual mostrado confirma envio em novo pedido. Mudanças posteriores de status só serão consideradas automáticas se os testes reais provarem que o InstaDelivery envia novos eventos.
-      </div>
+        <div className="p-4 sm:p-5">{renderEvents()}</div>
+      </section>
     </div>
   );
 
