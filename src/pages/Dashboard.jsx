@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity, BarChart3, CheckCircle2, ChevronRight, CircleDollarSign, Clock3,
-  Copy, Database, ExternalLink, FileJson, LayoutDashboard, Menu, Package,
-  PlugZap, RefreshCw, Search, ShieldCheck, ShoppingBag, Store, Users, Webhook, X
+  Copy, Database, FileJson, LayoutDashboard, Menu, Package,
+  PlugZap, RefreshCw, Search, ShieldCheck, ShoppingBag, Users, X
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
