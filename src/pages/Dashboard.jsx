@@ -207,7 +207,11 @@ export default function Dashboard() {
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data"],
     queryFn: async () => {
-      const [stores, orders, customers, items, payments, events, history] = await Promise.all([
+      const previous = queryClientInstance.getQueryData(["flowcontrol-data"]) || {
+        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [],
+      };
+      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history"];
+      const requests = [
         base44.entities.Store.list("-last_webhook_at", 10),
         base44.entities.InstaOrder.list("-sold_at", 1000),
         base44.entities.Customer.list("-last_order_at", 1000),
@@ -215,22 +219,78 @@ export default function Dashboard() {
         base44.entities.OrderPayment.list("-created_date", 5000),
         base44.entities.WebhookEvent.list("-received_at", 300),
         base44.entities.OrderStatusHistory.list("-event_at", 2000),
-      ]);
-      return { stores, orders, customers, items, payments, events, history };
+      ];
+      const settled = await Promise.allSettled(requests);
+      let fulfilled = 0;
+      let firstError = null;
+      const next = { ...previous };
+
+      settled.forEach((result, index) => {
+        const key = keys[index];
+        if (result.status === "fulfilled") {
+          fulfilled += 1;
+          next[key] = Array.isArray(result.value) ? result.value : [];
+        } else {
+          firstError ||= result.reason;
+          next[key] = previous[key] || [];
+          console.warn(`Falha temporária ao atualizar ${key}; mantendo dados anteriores.`, result.reason);
+        }
+      });
+
+      const hasPreviousData = keys.some((key) => Array.isArray(previous[key]) && previous[key].length > 0);
+      if (!fulfilled && !hasPreviousData && firstError) throw firstError;
+      return next;
     },
-    staleTime: 15000,
-    refetchInterval: 30000,
+    placeholderData: (previousData) => previousData,
+    staleTime: 3000,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 
   useEffect(() => {
-    const invalidate = () => queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
-    const offOrders = base44.entities.InstaOrder.subscribe(invalidate);
-    const offEvents = base44.entities.WebhookEvent.subscribe(invalidate);
-    const offHistory = base44.entities.OrderStatusHistory.subscribe(invalidate);
-    return () => { offOrders?.(); offEvents?.(); offHistory?.(); };
+    let refreshTimer = null;
+    let settleTimer = null;
+    const invalidate = () => {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"], refetchType: "active" });
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"], refetchType: "active" });
+        }, 900);
+      }, 120);
+    };
+
+    const unsubscribers = [
+      base44.entities.Store.subscribe(invalidate),
+      base44.entities.InstaOrder.subscribe(invalidate),
+      base44.entities.Customer.subscribe(invalidate),
+      base44.entities.OrderItem.subscribe(invalidate),
+      base44.entities.OrderPayment.subscribe(invalidate),
+      base44.entities.WebhookEvent.subscribe(invalidate),
+      base44.entities.OrderStatusHistory.subscribe(invalidate),
+    ];
+
+    return () => {
+      window.clearTimeout(refreshTimer);
+      window.clearTimeout(settleTimer);
+      unsubscribers.forEach((unsubscribe) => unsubscribe?.());
+    };
   }, []);
 
   const data = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [] };
+
+  useEffect(() => {
+    if (!selectedOrder?.id) return;
+    const latestOrder = data.orders.find((order) => String(order.id) === String(selectedOrder.id));
+    if (!latestOrder) return;
+    const changed = latestOrder.updated_date !== selectedOrder.updated_date
+      || latestOrder.last_event_at !== selectedOrder.last_event_at
+      || latestOrder.status !== selectedOrder.status;
+    if (changed) setSelectedOrder(latestOrder);
+  }, [data.orders, selectedOrder?.id, selectedOrder?.updated_date, selectedOrder?.last_event_at, selectedOrder?.status]);
   const today = dayKey(new Date());
   const todayOrders = data.orders.filter((order) => dayKey(order.sold_at) === today);
   const todayCancelledOrders = todayOrders.filter(isCancelled);
