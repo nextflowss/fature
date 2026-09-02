@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity, BarChart3, CheckCircle2, ChevronRight, CircleDollarSign, Clock3,
   Copy, Database, FileJson, LayoutDashboard, Menu, Package,
-  PlugZap, RefreshCw, Search, ShieldCheck, ShoppingBag, Users, X, XCircle
+  PlugZap, RefreshCw, Search, ShieldCheck, ShoppingBag, Store, Truck, Users, X, XCircle
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -42,9 +42,38 @@ const maskDocument = (value = "") => {
   return `***.${digits.slice(-6, -3)}.${digits.slice(-3)}-**`;
 };
 const isCancelled = (order) => Number(order?.status) === 4 || /cancel/i.test(String(order?.status_label || ""));
-const orderStatusLabel = (status, label) => Number(status) === 4 || /cancel/i.test(String(label || ""))
-  ? "Cancelado"
-  : label || `Status ${status ?? "—"}`;
+const orderStatusLabel = (status, label) => {
+  const known = { 1: "Recebido", 2: "Em produção", 3: "Concluído", 4: "Cancelado" };
+  return known[Number(status)] || label || `Status ${status ?? "—"}`;
+};
+const orderServiceType = (order) => {
+  const raw = order?.raw_last_payload || {};
+  const hasAddress = Boolean(
+    raw.logradouro_destinatario || raw.bairro_destinatario || raw.cep_destinatario
+    || raw.endereco_destinatario || raw.address
+  );
+  if (hasAddress || Number(order?.delivery_fee || 0) > 0) return "delivery";
+  if (/balc[aã]o/i.test(String(order?.customer_name || ""))) return "pickup";
+  return "unknown";
+};
+const orderServiceLabel = (order) => {
+  const type = orderServiceType(order);
+  return type === "delivery" ? "Delivery" : type === "pickup" ? "Retirada" : "Não informado";
+};
+const orderStatusDisplay = (order) => {
+  if (Number(order?.status) !== 3) return orderStatusLabel(order?.status, order?.status_label);
+  const type = orderServiceType(order);
+  return type === "delivery" ? "Entregue" : type === "pickup" ? "Retirado" : "Concluído";
+};
+const orderAddress = (order) => {
+  const raw = order?.raw_last_payload || {};
+  return [
+    raw.logradouro_destinatario || raw.endereco_destinatario,
+    raw.numero_destinatario,
+    raw.bairro_destinatario,
+    raw.cidade,
+  ].filter(Boolean).join(", ") || "—";
+};
 const productPeriodOptions = [
   { value: "today", label: "Hoje" },
   { value: "7d", label: "Últimos 7 dias" },
@@ -75,14 +104,32 @@ const nav = [
   { id: "integration", label: "Integração", icon: PlugZap },
 ];
 
-function StatusPill({ status, label }) {
-  const cancelled = Number(status) === 4 || /cancel/i.test(String(label || ""));
+function StatusPill({ status, label, order = null }) {
+  const code = Number(status);
+  const tones = {
+    1: "border-amber-400/25 bg-amber-400/10 text-amber-200",
+    2: "border-cyan-400/25 bg-cyan-400/10 text-cyan-200",
+    3: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
+    4: "border-rose-400/25 bg-rose-400/10 text-rose-200",
+  };
+  const dots = { 1: "bg-amber-300", 2: "bg-cyan-300", 3: "bg-emerald-300", 4: "bg-rose-300" };
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${cancelled ? "border-rose-400/25 bg-rose-400/10 text-rose-200" : "border-cyan-400/20 bg-cyan-400/10 text-cyan-200"}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${cancelled ? "bg-rose-300" : "bg-cyan-300"}`} />
-      {orderStatusLabel(status, label)}
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${tones[code] || "border-slate-400/20 bg-slate-400/10 text-slate-300"}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dots[code] || "bg-slate-400"}`} />
+      {order ? orderStatusDisplay(order) : orderStatusLabel(status, label)}
     </span>
   );
+}
+
+function ServicePill({ order }) {
+  const type = orderServiceType(order);
+  const classes = type === "delivery"
+    ? "border-violet-400/20 bg-violet-400/10 text-violet-200"
+    : type === "pickup"
+      ? "border-fuchsia-400/20 bg-fuchsia-400/10 text-fuchsia-200"
+      : "border-slate-400/20 bg-slate-400/10 text-slate-400";
+  const Icon = type === "delivery" ? Truck : Store;
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${classes}`}><Icon className="h-3 w-3" />{orderServiceLabel(order)}</span>;
 }
 
 function MetricCard({ icon: Icon, label, value, helper, color = "cyan" }) {
@@ -128,6 +175,10 @@ export default function Dashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [orderPeriod, setOrderPeriod] = useState("today");
+  const [serviceFilter, setServiceFilter] = useState("all");
+  const [originFilter, setOriginFilter] = useState("all");
+  const [orderSort, setOrderSort] = useState("recent");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [productPeriod, setProductPeriod] = useState("30d");
   const [productGroup, setProductGroup] = useState("all");
@@ -138,15 +189,16 @@ export default function Dashboard() {
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data"],
     queryFn: async () => {
-      const [stores, orders, customers, items, payments, events] = await Promise.all([
+      const [stores, orders, customers, items, payments, events, history] = await Promise.all([
         base44.entities.Store.list("-last_webhook_at", 10),
         base44.entities.InstaOrder.list("-sold_at", 1000),
         base44.entities.Customer.list("-last_order_at", 1000),
         base44.entities.OrderItem.list("-created_date", 5000),
         base44.entities.OrderPayment.list("-created_date", 5000),
         base44.entities.WebhookEvent.list("-received_at", 300),
+        base44.entities.OrderStatusHistory.list("-event_at", 2000),
       ]);
-      return { stores, orders, customers, items, payments, events };
+      return { stores, orders, customers, items, payments, events, history };
     },
     staleTime: 15000,
     refetchInterval: 30000,
@@ -156,10 +208,11 @@ export default function Dashboard() {
     const invalidate = () => queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
     const offOrders = base44.entities.InstaOrder.subscribe(invalidate);
     const offEvents = base44.entities.WebhookEvent.subscribe(invalidate);
-    return () => { offOrders?.(); offEvents?.(); };
+    const offHistory = base44.entities.OrderStatusHistory.subscribe(invalidate);
+    return () => { offOrders?.(); offEvents?.(); offHistory?.(); };
   }, []);
 
-  const data = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [] };
+  const data = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [] };
   const today = dayKey(new Date());
   const todayOrders = data.orders.filter((order) => dayKey(order.sold_at) === today);
   const todayCancelledOrders = todayOrders.filter(isCancelled);
