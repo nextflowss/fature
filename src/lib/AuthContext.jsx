@@ -79,27 +79,11 @@ export const AuthProvider = ({ children }) => {
 
   const checkUserAuth = async () => {
     try {
-      // Now check if the user is authenticated
+      // Registered users of this single-store Next Delivery app are authorized by
+      // role-based read rules on the operational entities. Do not depend on custom
+      // organization fields in the user record to release dashboard data.
       setIsLoadingAuth(true);
-      let currentUser = await base44.auth.me();
-
-      // Next Delivery is scoped by organization_id. Registered non-admin users are
-      // provisioned server-side so the RLS rules can release only their tenant data.
-      if (currentUser?.role !== 'admin' && (!currentUser?.organization_id || !currentUser?.store_id)) {
-        try {
-          const scopeResponse = await base44.functions.invoke('ensureDeliveryAccess', {});
-          const scope = scopeResponse?.data;
-          if (scope?.ok) {
-            currentUser = {
-              ...currentUser,
-              organization_id: scope.organization_id,
-              store_id: scope.store_id,
-            };
-          }
-        } catch (scopeError) {
-          console.error('Delivery access provisioning failed:', scopeError);
-        }
-      }
+      const currentUser = await base44.auth.me();
 
       setUser(currentUser);
       setIsAuthenticated(true);
