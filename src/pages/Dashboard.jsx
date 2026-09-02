@@ -789,7 +789,7 @@ export default function Dashboard() {
         .some((value) => String(value || "").toLowerCase().includes(term));
       const matchesPeriod = matchesProductPeriod(order.sold_at, orderPeriod);
       const matchesService = serviceFilter === "all" || orderServiceType(order) === serviceFilter;
-      const matchesOrigin = originFilter === "all" || String(order.origin ?? "unknown") === originFilter;
+      const matchesOrigin = originFilter === "all" || orderOriginKey(order) === originFilter;
       return matchesSearch && matchesPeriod && matchesService && matchesOrigin;
     });
   }, [orders, search, orderPeriod, serviceFilter, originFilter]);
@@ -832,7 +832,16 @@ export default function Dashboard() {
     };
   }, [orderScope]);
 
-  const origins = [...new Set(orders.map((order) => String(order.origin ?? "unknown")))].sort();
+  const orderOriginOptions = useMemo(() => {
+    const map = new Map();
+    orders.forEach((order) => {
+      const key = orderOriginKey(order);
+      if (!map.has(key)) map.set(key, orderOriginLabel(order));
+    });
+    return [...map.entries()]
+      .map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+  }, [orders]);
   const orderStatusCards = [
     { value: "all", label: "Todos", helper: "No período", count: orderSummary.total, tone: "slate" },
     { value: "received", label: "Recebidos", helper: "Ainda não aceitos", count: orderSummary.received, tone: "amber" },
@@ -1047,7 +1056,7 @@ export default function Dashboard() {
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
                 <option value="all">Todas as origens</option>
-                {origins.map((origin) => <option key={origin} value={origin}>{origin === "unknown" ? "Origem não informada" : originLabels[origin] || `Origem não mapeada (${origin})`}</option>) }
+                {orderOriginOptions.map((origin) => <option key={origin.key} value={origin.key}>{origin.label}</option>)}
               </select>
               <select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
                 <option value="recent">Mais recentes</option>
@@ -1192,15 +1201,19 @@ export default function Dashboard() {
           <p className="text-xs text-slate-500">{financialSummary.entryOrders} pedido(s) com entrada</p>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <select aria-label="Forma de pagamento no financeiro" value={financialMethod} onChange={(event) => setFinancialMethod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <option value="all">Todas as formas de pagamento</option>
+            {financialMethodOptions.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
           </select>
           <select aria-label="Origem das vendas no financeiro" value={financialOrigin} onChange={(event) => { setFinancialOrigin(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Todas as origens</option>
             {financialOriginOptions.map((row) => <option key={row.key} value={row.key}>{row.label}</option>)}
           </select>
-          <select aria-label="Atendimento no financeiro" value={financialService} onChange={(event) => { setFinancialService(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40 sm:col-span-2 xl:col-span-1">
+          <select aria-label="Atendimento no financeiro" value={financialService} onChange={(event) => { setFinancialService(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Delivery e retirada</option>
             <option value="delivery">Somente delivery</option>
             <option value="pickup">Somente retirada</option>
