@@ -478,6 +478,79 @@ export default function Dashboard() {
     return expectedLength === 0 || Number(payment.payment_index) < expectedLength;
   }), [data.payments, orderById]);
 
+  const dataAudit = useMemo(() => {
+    const itemsByOrder = new Map();
+    const paymentsByOrder = new Map();
+    validItems.forEach((item) => {
+      const key = String(item.order_id);
+      const current = itemsByOrder.get(key) || [];
+      current.push(item);
+      itemsByOrder.set(key, current);
+    });
+    validPayments.forEach((payment) => {
+      const key = String(payment.order_id);
+      const current = paymentsByOrder.get(key) || [];
+      current.push(payment);
+      paymentsByOrder.set(key, current);
+    });
+
+    let itemChecked = 0;
+    let itemMatched = 0;
+    let paymentChecked = 0;
+    let paymentMatched = 0;
+    const itemMismatchOrders = [];
+    const paymentMismatchOrders = [];
+    const tolerance = 0.02;
+
+    orders.forEach((order) => {
+      const orderId = String(order.order_id);
+      const raw = order.raw_last_payload || {};
+      const itemRows = itemsByOrder.get(orderId) || [];
+      const paymentRows = paymentsByOrder.get(orderId) || [];
+      const rawItemCount = Math.max(
+        Array.isArray(raw.codigo_item) ? raw.codigo_item.length : 0,
+        Array.isArray(raw.valor_total_item) ? raw.valor_total_item.length : 0,
+      );
+      const rawPaymentCount = Math.max(
+        Array.isArray(raw.forma_pagamento) ? raw.forma_pagamento.length : 0,
+        Array.isArray(raw.valor_pago) ? raw.valor_pago.length : 0,
+      );
+
+      if (rawItemCount > 0 && itemRows.length > 0) {
+        itemChecked += 1;
+        const itemTotal = itemRows.reduce((sum, item) => sum + Number(item.total_value || 0), 0);
+        const expectedSale = itemTotal
+          + Number(order.delivery_fee || 0)
+          - Number(order.discount_value || 0)
+          + Number(order.surcharge_value || 0);
+        if (Math.abs(expectedSale - Number(order.sale_value || 0)) <= tolerance) itemMatched += 1;
+        else itemMismatchOrders.push(orderId);
+      }
+
+      if (rawPaymentCount > 0 && paymentRows.length > 0) {
+        paymentChecked += 1;
+        const paymentTotal = paymentRows.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        if (Math.abs(paymentTotal - Number(order.sale_value || 0)) <= tolerance) paymentMatched += 1;
+        else paymentMismatchOrders.push(orderId);
+      }
+    });
+
+    const realStoredItems = data.items.filter((item) => orderById.has(String(item.order_id))).length;
+    const realStoredPayments = data.payments.filter((payment) => orderById.has(String(payment.order_id))).length;
+    return {
+      orders: orders.length,
+      itemChecked,
+      itemMatched,
+      itemMismatchOrders,
+      paymentChecked,
+      paymentMatched,
+      paymentMismatchOrders,
+      ignoredStaleItems: Math.max(0, realStoredItems - validItems.length),
+      ignoredStalePayments: Math.max(0, realStoredPayments - validPayments.length),
+      awaitingStatus: orders.filter((order) => order._operational?.state === "awaiting_confirmation").length,
+    };
+  }, [orders, validItems, validPayments, data.items, data.payments, orderById]);
+
   useEffect(() => {
     if (!selectedOrder?.id) return;
     const latestOrder = orders.find((order) => String(order.id) === String(selectedOrder.id));
@@ -738,7 +811,8 @@ export default function Dashboard() {
       cancelled_count: cancelledMatches.length,
       total_spent: validMatches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
     };
-  }).sort((a, b) => b.total_spent - a.total_spent), [data.customers, orders]);
+  }).filter((customer) => customer.orders_count + customer.cancelled_count > 0)
+    .sort((a, b) => b.total_spent - a.total_spent), [data.customers, orders]);
 
   const productStats = useMemo(() => {
     const map = new Map();
