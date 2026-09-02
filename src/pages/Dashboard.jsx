@@ -107,11 +107,18 @@ const paymentMethodLabel = (code) => {
   const normalized = /^\d+$/.test(raw) ? raw.padStart(2, "0") : raw;
   return paymentMethodLabels[normalized] || `Método ${raw}`;
 };
-const orderChannelLabel = (order) => order?.marketplace_id
-  ? `Marketplace ${order.marketplace_id}`
-  : order?.origin == null
-    ? "Origem não informada"
-    : `Origem ${order.origin}`;
+const originLabels = {
+  "1": "Cardápio online",
+  "2": "PDV / lançamento manual",
+  "99": "Teste / origem não mapeada",
+};
+const orderOriginLabel = (order) => {
+  if (order?.marketplace_id) return `Marketplace ${order.marketplace_id}`;
+  const raw = String(order?.origin ?? "unknown");
+  if (raw === "unknown") return "Origem não informada";
+  return originLabels[raw] || `Origem não mapeada (${raw})`;
+};
+const orderChannelLabel = (order) => orderOriginLabel(order);
 
 const productPeriodOptions = [
   { value: "today", label: "Hoje" },
@@ -239,6 +246,7 @@ export default function Dashboard() {
   const [financialPeriod, setFinancialPeriod] = useState("today");
   const [financialMethod, setFinancialMethod] = useState("all");
   const [financialMovement, setFinancialMovement] = useState("all");
+  const [financialOrigin, setFinancialOrigin] = useState("all");
   const [financialSearch, setFinancialSearch] = useState("");
 
   const dataQuery = useQuery({
