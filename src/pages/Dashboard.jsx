@@ -771,14 +771,37 @@ export default function Dashboard() {
         <div className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedOrder(null)}>
           <div className="h-full w-full max-w-xl overflow-y-auto border-l border-white/10 bg-[#0d1424] p-5 sm:p-7" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-[.2em] text-cyan-300">Pedido</p><h2 className="mt-1 text-2xl font-bold text-white">#{selectedOrder.order_id}</h2></div><button onClick={() => setSelectedOrder(null)} className="rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button></div>
-            <div className="mt-5 flex flex-wrap items-center gap-3"><StatusPill status={selectedOrder.status} label={selectedOrder.status_label} /><span className="text-sm text-slate-500">{safeDate(selectedOrder.sold_at)}</span></div>
+            <div className="mt-5 flex flex-wrap items-center gap-2"><StatusPill status={selectedOrder.status} label={selectedOrder.status_label} order={selectedOrder} /><ServicePill order={selectedOrder} /><span className="text-sm text-slate-500">{safeDate(selectedOrder.sold_at)}</span></div>
             {isCancelled(selectedOrder) && <div className="mt-5 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100"><strong>Pedido cancelado.</strong> O valor abaixo é apenas histórico e não entra no faturamento.</div>}
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Detail label={isCancelled(selectedOrder) ? "Valor cancelado" : "Valor"} value={money.format(Number(selectedOrder.sale_value || 0))} />
               <Detail label="Taxa de entrega" value={money.format(Number(selectedOrder.delivery_fee || 0))} />
               <Detail label="Cliente" value={selectedOrder.customer_name || "—"} />
               <Detail label="Telefone" value={maskPhone(selectedOrder.customer_phone)} />
+              <Detail label="Origem recebida" value={selectedOrder.origin == null ? "Não informada" : `Origem ${selectedOrder.origin}`} />
+              <Detail label="Responsável pela entrega" value={Number(selectedOrder.delivery_responsible) === 2 ? "Marketplace" : Number(selectedOrder.delivery_responsible) === 1 ? "Loja" : "Não informado"} />
+              {orderServiceType(selectedOrder) === "delivery" && <div className="sm:col-span-2"><Detail label="Endereço de entrega" value={orderAddress(selectedOrder)} /></div>}
+              {selectedOrder.scheduled_for && <div className="sm:col-span-2"><Detail label="Agendamento" value={selectedOrder.scheduled_for} /></div>}
             </div>
+
+            <div className="mt-7">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-semibold text-white">Histórico de status</h3>
+                <span className="text-xs text-slate-500">{orderHistory.length} evento(s)</span>
+              </div>
+              <div className="mt-3 space-y-2">
+                {orderHistory.length ? orderHistory.map((entry, index) => {
+                  const historicalOrder = { ...selectedOrder, status: entry.status, status_label: entry.status_label };
+                  return (
+                    <div key={entry.id || `${entry.status}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3">
+                      <StatusPill status={entry.status} label={entry.status_label} order={historicalOrder} />
+                      <span className="text-right text-xs text-slate-500">{safeDate(entry.event_at || entry.created_date)}</span>
+                    </div>
+                  );
+                }) : <p className="text-sm text-slate-500">Ainda não há mudanças de status registradas para este pedido.</p>}
+              </div>
+            </div>
+
             <div className="mt-7"><h3 className="font-semibold text-white">Itens</h3><div className="mt-3 space-y-2">{orderItems.length ? orderItems.map((item) => <div key={item.id} className="flex items-center justify-between rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><div><p className="font-medium text-slate-200">{item.quantity}× {item.description}</p><p className="text-xs text-slate-600">{item.group_name}</p></div><span className="font-semibold text-white">{money.format(Number(item.total_value || 0))}</span></div>) : <p className="text-sm text-slate-500">Nenhum item informado.</p>}</div></div>
             <div className="mt-7"><h3 className="font-semibold text-white">Pagamento</h3><div className="mt-3 space-y-2">{orderPayments.length ? orderPayments.map((payment) => <div key={payment.id} className="flex justify-between rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm"><span className="text-slate-400">Código {payment.method_code}</span><strong className="text-emerald-300">{money.format(Number(payment.amount || 0))}</strong></div>) : <p className="text-sm text-slate-500">Nenhum pagamento informado.</p>}</div></div>
             <div className="mt-7 rounded-xl border border-white/8 bg-white/[0.025] p-4 text-sm"><p className="text-xs uppercase tracking-wider text-slate-600">Documento protegido</p><p className="mt-1 text-slate-400">{maskDocument(selectedOrder.customer_national_id)}</p></div>
@@ -850,8 +873,9 @@ function OrderTable({ orders, onSelect }) {
                   <p className="font-mono text-sm font-bold text-white">#{order.order_id}</p>
                   <p className="mt-1 break-words text-sm font-medium text-slate-200">{order.customer_name || "Cliente sem nome"}</p>
                 </div>
-                <StatusPill status={order.status} label={order.status_label} />
+                <StatusPill status={order.status} label={order.status_label} order={order} />
               </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><ServicePill order={order} /><span className="text-[11px] text-slate-600">{order.origin == null ? "Origem não informada" : `Origem ${order.origin}`}</span></div>
               <div className="mt-3 flex items-end justify-between gap-3">
                 <div className="min-w-0 text-xs leading-5 text-slate-500">
                   <p>{safeDate(order.sold_at)}</p>
@@ -867,9 +891,9 @@ function OrderTable({ orders, onSelect }) {
         })}
       </div>
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[780px] text-left text-sm">
+        <table className="w-full min-w-[960px] text-left text-sm">
           <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500">
-            <tr><th className="px-5 py-4">Pedido</th><th className="px-5 py-4">Cliente</th><th className="px-5 py-4">Data</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Valor</th><th className="w-10" /></tr>
+            <tr><th className="px-5 py-4">Pedido</th><th className="px-5 py-4">Cliente</th><th className="px-5 py-4">Atendimento</th><th className="px-5 py-4">Data</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Valor</th><th className="w-10" /></tr>
           </thead>
           <tbody>{orders.map((order) => {
             const cancelled = isCancelled(order);
@@ -877,8 +901,9 @@ function OrderTable({ orders, onSelect }) {
               <tr key={order.id} onClick={() => onSelect(order)} className={`cursor-pointer border-b border-white/5 transition last:border-0 hover:bg-white/[0.035] ${cancelled ? "bg-rose-400/[0.025]" : ""}`}>
                 <td className="px-5 py-4 font-mono font-semibold text-white">#{order.order_id}</td>
                 <td className="px-5 py-4"><p className="font-medium text-slate-200">{order.customer_name || "Cliente sem nome"}</p><p className="mt-0.5 text-xs text-slate-600">{maskPhone(order.customer_phone)}</p></td>
+                <td className="px-5 py-4"><ServicePill order={order} /><p className="mt-1 text-[11px] text-slate-600">{order.origin == null ? "Origem não informada" : `Origem ${order.origin}`}</p></td>
                 <td className="px-5 py-4 text-slate-400">{safeDate(order.sold_at)}</td>
-                <td className="px-5 py-4"><StatusPill status={order.status} label={order.status_label} /></td>
+                <td className="px-5 py-4"><StatusPill status={order.status} label={order.status_label} order={order} /></td>
                 <td className={`px-5 py-4 text-right font-bold ${cancelled ? "text-rose-300 line-through" : "text-emerald-300"}`}>{money.format(Number(order.sale_value || 0))}</td>
                 <td className="pr-4 text-slate-600"><ChevronRight className="h-4 w-4" /></td>
               </tr>
