@@ -484,29 +484,29 @@ export default function Dashboard() {
       const date = new Date();
       date.setDate(date.getDate() - offset);
       const key = dayKey(date);
-      const orders = data.orders.filter((item) => dayKey(item.sold_at) === key && !isCancelled(item));
+      const dayOrders = orders.filter((item) => dayKey(item.sold_at) === key && !isCancelled(item));
       rows.push({
         key,
         label: new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(date).replace(".", ""),
-        vendas: orders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
-        pedidos: orders.length,
+        vendas: dayOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
+        pedidos: dayOrders.length,
       });
     }
     return rows;
-  }, [data.orders]);
+  }, [orders]);
 
   const hourlyData = useMemo(() => Array.from({ length: 24 }, (_, hour) => {
     const end = (hour + 1) % 24;
-    const orders = data.orders.filter((order) => (
+    const hourOrders = orders.filter((order) => (
       dayKey(order.sold_at) === today && !isCancelled(order) && hourKey(order.sold_at) === hour
     ));
     return {
       label: `${String(hour).padStart(2, "0")}h–${String(end).padStart(2, "0")}h`,
       shortLabel: String(hour).padStart(2, "0"),
-      pedidos: orders.length,
-      receita: orders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
+      pedidos: hourOrders.length,
+      receita: hourOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
     };
-  }), [data.orders, today]);
+  }), [orders, today]);
 
   const activeHourlyData = hourlyData.filter((row) => row.pedidos > 0);
   const peakHour = activeHourlyData.length
@@ -535,7 +535,7 @@ export default function Dashboard() {
       paymentsByOrder.set(key, current);
     });
 
-    const movements = data.orders.flatMap((order) => {
+    const movements = orders.flatMap((order) => {
       const payments = paymentsByOrder.get(String(order.order_id)) || [];
       const paymentRows = payments.length ? payments.map((payment) => ({
         payment,
@@ -575,7 +575,7 @@ export default function Dashboard() {
     });
 
     return movements.filter((row) => matchesProductPeriod(row.movementAt, financialPeriod));
-  }, [data.orders, data.payments, data.history, financialPeriod]);
+  }, [orders, data.payments, data.history, financialPeriod]);
 
   const financialOriginOptions = useMemo(() => {
     const map = new Map();
@@ -634,7 +634,7 @@ export default function Dashboard() {
     const entryOrderIds = new Set(entryRows.map((row) => String(row.order.order_id)));
     const cancelledOrderIds = new Set(cancelledRows.map((row) => String(row.order.order_id)));
     const deliveryFees = [...entryOrderIds].reduce((sum, orderId) => {
-      const order = data.orders.find((item) => String(item.order_id) === orderId);
+      const order = orders.find((item) => String(item.order_id) === orderId);
       return sum + Number(order?.delivery_fee || 0);
     }, 0);
     const gross = entryRows.reduce((sum, row) => sum + row.amount, 0);
@@ -647,7 +647,7 @@ export default function Dashboard() {
       cancelledOrders: cancelledOrderIds.size,
       deliveryFees,
     };
-  }, [financialScopeRows, data.orders]);
+  }, [financialScopeRows, orders]);
 
   const financialChannels = useMemo(() => {
     const map = new Map();
@@ -703,7 +703,7 @@ export default function Dashboard() {
 
   const customerStats = useMemo(() => data.customers.map((customer) => {
     const row = /** @type {any} */ (customer);
-    const matches = data.orders.filter((order) => row.phone && order.customer_phone === row.phone);
+    const matches = orders.filter((order) => row.phone && order.customer_phone === row.phone);
     const validMatches = matches.filter((order) => !isCancelled(order));
     const cancelledMatches = matches.filter(isCancelled);
     return {
@@ -712,11 +712,11 @@ export default function Dashboard() {
       cancelled_count: cancelledMatches.length,
       total_spent: validMatches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
     };
-  }).sort((a, b) => b.total_spent - a.total_spent), [data.customers, data.orders]);
+  }).sort((a, b) => b.total_spent - a.total_spent), [data.customers, orders]);
 
   const productStats = useMemo(() => {
     const map = new Map();
-    const validOrders = data.orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod));
+    const validOrders = orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod));
     const orderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
     data.items.filter((item) => orderById.has(String(item.order_id))).forEach((item) => {
       const key = productKey(item);
@@ -746,7 +746,7 @@ export default function Dashboard() {
       average_ticket: item.orders.size ? item.revenue / item.orders.size : 0,
       revenue_share: periodRevenue ? (item.revenue / periodRevenue) * 100 : 0,
     }));
-  }, [data.items, data.orders, productPeriod]);
+  }, [data.items, orders, productPeriod]);
 
   const productGroups = useMemo(() => [...new Set(productStats.map((item) => item.group_name))].sort((a, b) => a.localeCompare(b, "pt-BR")), [productStats]);
 
@@ -784,7 +784,7 @@ export default function Dashboard() {
 
   const orderScope = useMemo(() => {
     const term = search.toLowerCase().trim();
-    return data.orders.filter((order) => {
+    return orders.filter((order) => {
       const matchesSearch = !term || [order.order_id, order.customer_name, order.customer_phone, order.marketplace_id]
         .some((value) => String(value || "").toLowerCase().includes(term));
       const matchesPeriod = matchesProductPeriod(order.sold_at, orderPeriod);
@@ -792,10 +792,10 @@ export default function Dashboard() {
       const matchesOrigin = originFilter === "all" || String(order.origin ?? "unknown") === originFilter;
       return matchesSearch && matchesPeriod && matchesService && matchesOrigin;
     });
-  }, [data.orders, search, orderPeriod, serviceFilter, originFilter]);
+  }, [orders, search, orderPeriod, serviceFilter, originFilter]);
 
   const filteredOrders = useMemo(() => {
-    const rows = orderScope.filter((order) => statusFilter === "all" || String(order.status) === statusFilter);
+    const rows = orderScope.filter((order) => statusFilter === "all" || order._operational?.state === statusFilter);
     const sorters = {
       recent: (a, b) => String(b.sold_at || "").localeCompare(String(a.sold_at || "")),
       oldest: (a, b) => String(a.sold_at || "").localeCompare(String(b.sold_at || "")),
@@ -816,21 +816,27 @@ export default function Dashboard() {
       total: orderScope.length,
       valid: valid.length,
       revenue: valid.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
-      received: orderScope.filter((order) => Number(order.status) === 1).length,
-      production: orderScope.filter((order) => Number(order.status) === 2).length,
-      completed: orderScope.filter((order) => Number(order.status) === 3).length,
+      received: orderScope.filter((order) => order._operational?.state === "received").length,
+      preparing: orderScope.filter((order) => order._operational?.state === "preparing").length,
+      ready: orderScope.filter((order) => ["ready", "out_for_delivery"].includes(order._operational?.state)).length,
+      completed: orderScope.filter((order) => order._operational?.state === "completed").length,
+      awaiting: orderScope.filter((order) => order._operational?.state === "awaiting_confirmation").length,
+      confirmed: orderScope.filter((order) => order._operational?.confidence === "confirmed").length,
+      inferred: orderScope.filter((order) => order._operational?.confidence === "inferred").length,
       cancelled: cancelled.length,
       ...serviceCounts,
     };
   }, [orderScope]);
 
-  const origins = [...new Set(data.orders.map((order) => String(order.origin ?? "unknown")))].sort();
+  const origins = [...new Set(orders.map((order) => String(order.origin ?? "unknown")))].sort();
   const orderStatusCards = [
     { value: "all", label: "Todos", helper: "No período", count: orderSummary.total, tone: "slate" },
-    { value: "1", label: "Recebidos", helper: "Novos pedidos", count: orderSummary.received, tone: "amber" },
-    { value: "2", label: "Em produção", helper: "Em andamento", count: orderSummary.production, tone: "cyan" },
-    { value: "3", label: "Concluídos", helper: "Entregues ou retirados", count: orderSummary.completed, tone: "emerald" },
-    { value: "4", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
+    { value: "received", label: "Recebidos", helper: "Ainda não aceitos", count: orderSummary.received, tone: "amber" },
+    { value: "preparing", label: "Aceitos", helper: "Em preparação", count: orderSummary.preparing, tone: "cyan" },
+    { value: "ready", label: "Prontos", helper: "Aguardando etapa final", count: orderSummary.ready, tone: "emerald" },
+    { value: "completed", label: "Finalizados", helper: "Entregues ou retirados", count: orderSummary.completed, tone: "emerald" },
+    { value: "awaiting_confirmation", label: "Sem confirmação", helper: "Webhook sem etapa final", count: orderSummary.awaiting, tone: "slate" },
+    { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
   ];
 
   const orderItems = selectedOrder ? data.items.filter((item) => String(item.order_id) === String(selectedOrder.order_id)) : [];
@@ -842,7 +848,7 @@ export default function Dashboard() {
   const selectedProductHistory = useMemo(() => {
     if (!selectedProduct) return [];
     const orderIds = new Set(selectedProduct.order_ids || []);
-    return data.orders
+    return orders
       .filter((order) => orderIds.has(String(order.order_id)) && !isCancelled(order))
       .map((order) => {
         const lines = data.items.filter((item) => String(item.order_id) === String(order.order_id) && productKey(item) === selectedProduct.key);
@@ -853,7 +859,7 @@ export default function Dashboard() {
         };
       })
       .sort((a, b) => String(b.order.sold_at || "").localeCompare(String(a.order.sold_at || "")));
-  }, [selectedProduct, data.orders, data.items]);
+  }, [selectedProduct, orders, data.items]);
 
   const copyText = async (value) => {
     await navigator.clipboard.writeText(value);
@@ -958,8 +964,8 @@ export default function Dashboard() {
           <div><h2 className="font-semibold text-white">Pedidos recentes</h2><p className="mt-1 text-sm text-slate-500">Últimos pedidos capturados</p></div>
           <button onClick={() => setSection("orders")} className="text-sm font-semibold text-cyan-300 hover:text-cyan-200">Ver todos</button>
         </div>
-        {data.orders.length ? (
-          <OrderTable orders={data.orders.slice(0, 6)} onSelect={setSelectedOrder} />
+        {orders.length ? (
+          <OrderTable orders={orders.slice(0, 6)} onSelect={setSelectedOrder} />
         ) : (
           <div className="p-5"><Empty title="Nenhum pedido recebido" detail="Configure o webhook e use o botão “Enviar pedido teste” no InstaDelivery." /></div>
         )}
