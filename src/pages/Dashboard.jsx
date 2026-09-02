@@ -227,17 +227,28 @@ const nav = [
 ];
 
 function StatusPill({ status, label, order = null }) {
-  const code = Number(status);
+  const state = order?._operational?.state || ({ 1: "received", 2: "preparing", 3: "ready", 4: "cancelled" }[Number(status)] ?? "awaiting_confirmation");
   const tones = {
-    1: "border-amber-400/25 bg-amber-400/10 text-amber-200",
-    2: "border-cyan-400/25 bg-cyan-400/10 text-cyan-200",
-    3: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
-    4: "border-rose-400/25 bg-rose-400/10 text-rose-200",
+    received: "border-amber-400/25 bg-amber-400/10 text-amber-200",
+    preparing: "border-cyan-400/25 bg-cyan-400/10 text-cyan-200",
+    ready: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
+    out_for_delivery: "border-violet-400/25 bg-violet-400/10 text-violet-200",
+    completed: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
+    cancelled: "border-rose-400/25 bg-rose-400/10 text-rose-200",
+    awaiting_confirmation: "border-slate-400/20 bg-slate-400/10 text-slate-300",
   };
-  const dots = { 1: "bg-amber-300", 2: "bg-cyan-300", 3: "bg-emerald-300", 4: "bg-rose-300" };
+  const dots = {
+    received: "bg-amber-300",
+    preparing: "bg-cyan-300",
+    ready: "bg-emerald-300",
+    out_for_delivery: "bg-violet-300",
+    completed: "bg-emerald-300",
+    cancelled: "bg-rose-300",
+    awaiting_confirmation: "bg-slate-400",
+  };
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${tones[code] || "border-slate-400/20 bg-slate-400/10 text-slate-300"}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dots[code] || "bg-slate-400"}`} />
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${tones[state]}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dots[state]}`} />
       {order ? orderStatusDisplay(order) : orderStatusLabel(status, label)}
     </span>
   );
