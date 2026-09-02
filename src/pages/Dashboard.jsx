@@ -1215,25 +1215,19 @@ export default function Dashboard() {
 
         <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.06] p-5">
           <div className="flex gap-3">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" />
+            <RefreshCw className={`mt-0.5 h-5 w-5 shrink-0 text-cyan-300 ${dataQuery.isFetching ? "animate-spin" : ""}`} />
             <div>
-              <h2 className="font-semibold text-white">Conexão protegida</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-400">O webhook principal usa uma chave secreta na própria URL. Os segredos continuam protegidos no backend e não aparecem para usuários do painel.</p>
+              <h2 className="font-semibold text-white">Atualização automática</h2>
+              <p className="mt-1 text-sm leading-6 text-slate-400">Quando o webhook grava um pedido, o painel atualiza sozinho. Se um evento em tempo real não chegar, a conferência automática ocorre a cada 5 segundos.</p>
             </div>
           </div>
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
-            <code className="min-w-0 flex-1 break-all text-xs text-cyan-200">{endpoint}</code>
-            <button aria-label="Copiar URL do webhook" onClick={() => copyText(endpoint)} className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
-          </div>
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-black/15 p-3 text-xs"><span className="text-slate-500">Estado atual</span><strong className={dataQuery.isFetching ? "text-amber-300" : "text-emerald-300"}>{dataQuery.isFetching ? "Sincronizando" : "Dados atualizados"}</strong></div>
         </div>
       </div>
 
-      <section>
-        <div className="mb-4">
-          <h2 className="font-semibold text-white">Configuração</h2>
-          <p className="mt-1 text-sm text-slate-500">Webhook principal de produção e acesso MCP.</p>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+      <details className="rounded-2xl border border-white/8 bg-white/[0.025] p-4 sm:p-5">
+        <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-white">Configuração técnica</h2><p className="mt-1 text-sm text-slate-500">Webhook de produção, segredos protegidos e MCP.</p></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
+        <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <Step number="1" title="Configuração do backend">
             <div className="mt-3 space-y-2 font-mono text-xs text-slate-300">
               <CodeRow label="ORGANIZATION_ID" value="nextflows" onCopy={copyText} />
@@ -1263,7 +1257,7 @@ export default function Dashboard() {
             </div>
           </Step>
         </div>
-      </section>
+      </details>
 
       <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.025]">
         <div className="flex flex-col gap-2 border-b border-white/8 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
