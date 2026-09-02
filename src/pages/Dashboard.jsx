@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
   CircleDollarSign, Clock3, Copy, CreditCard, Database, FileJson, LayoutDashboard, Menu, Package,
-  PlugZap, ReceiptText, RefreshCw, Search, ShieldCheck, ShoppingBag, Store, Truck, Users,
+  PlugZap, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck, Users,
   WalletCards, X
 } from "lucide-react";
 import {
@@ -1259,19 +1259,15 @@ export default function Dashboard() {
         </div>
       </details>
 
-      <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.025]">
-        <div className="flex flex-col gap-2 border-b border-white/8 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-violet-400/10 p-2.5 text-violet-300"><Activity className="h-5 w-5" /></div>
-            <div>
-              <h2 className="font-semibold text-white">Eventos recebidos</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Últimos registros enviados pelo InstaDelivery</p>
-            </div>
+      <details className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.025]">
+        <summary className="cursor-pointer list-none p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3"><div className="rounded-xl bg-violet-400/10 p-2.5 text-violet-300"><Activity className="h-5 w-5" /></div><div className="min-w-0"><h2 className="font-semibold text-white">Histórico de eventos</h2><p className="mt-0.5 truncate text-xs text-slate-500">Abra para consultar os registros recebidos do InstaDelivery</p></div></div>
+            <span className="shrink-0 text-xs text-slate-500">{data.events.length}</span>
           </div>
-          <span className="text-xs text-slate-500">Exibindo até 50 de {data.events.length}</span>
-        </div>
-        <div className="p-4 sm:p-5">{renderEvents()}</div>
-      </section>
+        </summary>
+        <div className="border-t border-white/8 p-4 sm:p-5">{renderEvents()}</div>
+      </details>
     </div>
   );
 
