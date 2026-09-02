@@ -1477,6 +1477,21 @@ export default function Dashboard() {
         </div>
       </div>
 
+      <section className="rounded-2xl border border-white/8 bg-white/[0.03] p-4 sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div><h2 className="font-semibold text-white">Conferência dos dados</h2><p className="mt-1 text-sm text-slate-500">O painel compara o que foi salvo com o último payload de cada pedido antes de somar.</p></div>
+          <span className="text-xs text-slate-500">{dataAudit.orders} pedido(s) reais auditados</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <ProductFact label="Itens x venda" value={`${dataAudit.itemMatched}/${dataAudit.itemChecked}`} tone={dataAudit.itemMismatchOrders.length ? "violet" : "cyan"} />
+          <ProductFact label="Pagamento x venda" value={`${dataAudit.paymentMatched}/${dataAudit.paymentChecked}`} tone={dataAudit.paymentMismatchOrders.length ? "violet" : "cyan"} />
+          <ProductFact label="Status sem confirmação" value={dataAudit.awaitingStatus} tone={dataAudit.awaitingStatus ? "violet" : "cyan"} />
+          <ProductFact label="Registros antigos ignorados" value={dataAudit.ignoredStaleItems + dataAudit.ignoredStalePayments} tone={dataAudit.ignoredStaleItems + dataAudit.ignoredStalePayments ? "violet" : "cyan"} />
+        </div>
+        {(dataAudit.itemMismatchOrders.length > 0 || dataAudit.paymentMismatchOrders.length > 0) && <p className="mt-3 text-xs leading-5 text-amber-200/70">Há pedido(s) em que o valor do último payload não fecha com os registros normalizados. Eles continuam visíveis, mas ficam sinalizados para conferência em vez de serem tratados como matemática confiável.</p>}
+        {(dataAudit.ignoredStaleItems > 0 || dataAudit.ignoredStalePayments > 0) && <p className="mt-2 text-xs leading-5 text-slate-500">Foram ignorados {dataAudit.ignoredStaleItems} item(ns) e {dataAudit.ignoredStalePayments} pagamento(s) de índices que não existem mais no último payload. Eles não entram nos totais.</p>}
+      </section>
+
       <details className="rounded-2xl border border-white/8 bg-white/[0.025] p-4 sm:p-5">
         <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-white">Configuração técnica</h2><p className="mt-1 text-sm text-slate-500">Webhook de produção, segredos protegidos e MCP.</p></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
