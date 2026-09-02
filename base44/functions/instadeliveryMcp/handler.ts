@@ -109,8 +109,8 @@ function isCancelled(order: any) {
 function statusLabel(status: unknown, label?: unknown) {
   const known: Record<number, string> = {
     1: "Recebido",
-    2: "Em produção",
-    3: "Concluído",
+    2: "Aceito / em preparação",
+    3: "Pronto",
     4: "Cancelado",
   };
   return known[Number(status)] || clean(label, 120) || `Status ${status ?? "—"}`;
