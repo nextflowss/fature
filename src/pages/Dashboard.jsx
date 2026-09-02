@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity, BarChart3, CheckCircle2, ChevronRight, CircleDollarSign, Clock3,
   Copy, Database, FileJson, LayoutDashboard, Menu, Package,
-  PlugZap, RefreshCw, Search, ShieldCheck, ShoppingBag, Users, X
+  PlugZap, RefreshCw, Search, ShieldCheck, ShoppingBag, Users, X, XCircle
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -41,6 +41,10 @@ const maskDocument = (value = "") => {
   if (!digits) return "—";
   return `***.${digits.slice(-6, -3)}.${digits.slice(-3)}-**`;
 };
+const isCancelled = (order) => Number(order?.status) === 4 || /cancel/i.test(String(order?.status_label || ""));
+const orderStatusLabel = (status, label) => Number(status) === 4 || /cancel/i.test(String(label || ""))
+  ? "Cancelado"
+  : label || `Status ${status ?? "—"}`;
 
 const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
@@ -52,10 +56,11 @@ const nav = [
 ];
 
 function StatusPill({ status, label }) {
+  const cancelled = Number(status) === 4 || /cancel/i.test(String(label || ""));
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2.5 py-1 text-xs font-semibold text-cyan-200">
-      <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />
-      {label || `Status ${status ?? "—"}`}
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${cancelled ? "border-rose-400/25 bg-rose-400/10 text-rose-200" : "border-cyan-400/20 bg-cyan-400/10 text-cyan-200"}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${cancelled ? "bg-rose-300" : "bg-cyan-300"}`} />
+      {orderStatusLabel(status, label)}
     </span>
   );
 }
@@ -66,15 +71,16 @@ function MetricCard({ icon: Icon, label, value, helper, color = "cyan" }) {
     pink: "from-fuchsia-400/20 to-fuchsia-400/5 text-fuchsia-300 border-fuchsia-400/20",
     violet: "from-violet-400/20 to-violet-400/5 text-violet-300 border-violet-400/20",
     green: "from-emerald-400/20 to-emerald-400/5 text-emerald-300 border-emerald-400/20",
+    rose: "from-rose-400/20 to-rose-400/5 text-rose-300 border-rose-400/20",
   };
   return (
-    <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5 shadow-2xl shadow-black/10">
-      <div className={`mb-5 inline-flex rounded-xl border bg-gradient-to-br p-2.5 ${colors[color]}`}>
+    <div className="min-w-0 rounded-2xl border border-white/8 bg-white/[0.035] p-4 shadow-2xl shadow-black/10 sm:p-5">
+      <div className={`mb-3 inline-flex rounded-xl border bg-gradient-to-br p-2.5 sm:mb-5 ${colors[color]}`}>
         <Icon className="h-5 w-5" />
       </div>
       <p className="text-sm text-slate-400">{label}</p>
-      <p className="mt-1 text-2xl font-bold tracking-tight text-white">{value}</p>
-      <p className="mt-2 text-xs text-slate-500">{helper}</p>
+      <p className="mt-1 break-words text-xl font-bold tracking-tight text-white sm:text-2xl">{value}</p>
+      <p className="mt-2 text-xs leading-5 text-slate-500">{helper}</p>
     </div>
   );
 }
@@ -131,8 +137,11 @@ export default function Dashboard() {
   const data = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [] };
   const today = dayKey(new Date());
   const todayOrders = data.orders.filter((order) => dayKey(order.sold_at) === today);
-  const todayRevenue = todayOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
-  const averageTicket = todayOrders.length ? todayRevenue / todayOrders.length : 0;
+  const todayCancelledOrders = todayOrders.filter(isCancelled);
+  const todayValidOrders = todayOrders.filter((order) => !isCancelled(order));
+  const todayRevenue = todayValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
+  const todayCancelledValue = todayCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
+  const averageTicket = todayValidOrders.length ? todayRevenue / todayValidOrders.length : 0;
   const lastEvent = data.events[0];
   const connected = data.stores.some((store) => store.connection_status === "connected");
 
@@ -142,7 +151,7 @@ export default function Dashboard() {
       const date = new Date();
       date.setDate(date.getDate() - offset);
       const key = dayKey(date);
-      const orders = data.orders.filter((item) => dayKey(item.sold_at) === key);
+      const orders = data.orders.filter((item) => dayKey(item.sold_at) === key && !isCancelled(item));
       rows.push({
         key,
         label: new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(date).replace(".", ""),
@@ -156,16 +165,20 @@ export default function Dashboard() {
   const customerStats = useMemo(() => data.customers.map((customer) => {
     const row = /** @type {any} */ (customer);
     const matches = data.orders.filter((order) => row.phone && order.customer_phone === row.phone);
+    const validMatches = matches.filter((order) => !isCancelled(order));
+    const cancelledMatches = matches.filter(isCancelled);
     return {
       ...row,
-      orders_count: matches.length,
-      total_spent: matches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
+      orders_count: validMatches.length,
+      cancelled_count: cancelledMatches.length,
+      total_spent: validMatches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
     };
   }).sort((a, b) => b.total_spent - a.total_spent), [data.customers, data.orders]);
 
   const productStats = useMemo(() => {
     const map = new Map();
-    data.items.forEach((item) => {
+    const validOrderIds = new Set(data.orders.filter((order) => !isCancelled(order)).map((order) => order.order_id));
+    data.items.filter((item) => validOrderIds.has(item.order_id)).forEach((item) => {
       const key = item.item_id || item.external_item_code || item.description || `item-${item.id}`;
       const current = map.get(key) || {
         key, description: item.description || "Item sem descrição", group_name: item.group_name || "Sem grupo",
@@ -177,7 +190,7 @@ export default function Dashboard() {
       map.set(key, current);
     });
     return [...map.values()].map((item) => ({ ...item, orders: item.orders.size })).sort((a, b) => b.quantity - a.quantity);
-  }, [data.items]);
+  }, [data.items, data.orders]);
 
   const filteredOrders = data.orders.filter((order) => {
     const term = search.toLowerCase().trim();
@@ -198,19 +211,20 @@ export default function Dashboard() {
 
   const renderOverview = () => (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard icon={CircleDollarSign} label="Vendas de hoje" value={money.format(todayRevenue)} helper="Soma dos pedidos capturados hoje" color="green" />
-        <MetricCard icon={ShoppingBag} label="Pedidos de hoje" value={todayOrders.length} helper="Novos pedidos recebidos" color="cyan" />
-        <MetricCard icon={BarChart3} label="Ticket médio" value={money.format(averageTicket)} helper="Média por pedido hoje" color="violet" />
-        <MetricCard icon={Users} label="Clientes registrados" value={data.customers.length} helper="Identificados pelos webhooks" color="pink" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+        <MetricCard icon={CircleDollarSign} label="Receita líquida hoje" value={money.format(todayRevenue)} helper="Cancelados já excluídos" color="green" />
+        <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={todayValidOrders.length} helper={`${todayOrders.length} recebidos hoje`} color="cyan" />
+        <MetricCard icon={XCircle} label="Cancelados" value={todayCancelledOrders.length} helper={`${money.format(todayCancelledValue)} retirados do total`} color="rose" />
+        <MetricCard icon={BarChart3} label="Ticket médio" value={money.format(averageTicket)} helper="Somente pedidos válidos" color="violet" />
+        <MetricCard icon={Users} label="Clientes" value={data.customers.length} helper="Identificados pelos webhooks" color="pink" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.55fr_.85fr]">
         <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-white">Vendas nos últimos 7 dias</h2>
-              <p className="mt-1 text-sm text-slate-500">Pedidos recebidos do InstaDelivery</p>
+              <h2 className="font-semibold text-white">Receita líquida nos últimos 7 dias</h2>
+              <p className="mt-1 text-sm text-slate-500">Pedidos cancelados não entram no gráfico</p>
             </div>
             <BarChart3 className="h-5 w-5 text-cyan-300" />
           </div>
@@ -278,7 +292,7 @@ export default function Dashboard() {
         </label>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2.5 text-sm text-slate-200 outline-none">
           <option value="all">Todos os status</option>
-          {statuses.map((status) => <option key={status} value={status}>Status {status}</option>)}
+          {statuses.map((status) => <option key={status} value={status}>{orderStatusLabel(status)}</option>)}
         </select>
       </div>
       <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
@@ -293,7 +307,7 @@ export default function Dashboard() {
         <div key={customer.id} className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-400/10 font-bold text-fuchsia-300">{(customer.name || "?").slice(0, 1).toUpperCase()}</div>
-            <span className="text-xs text-slate-600">{customer.orders_count} pedido(s)</span>
+            <span className="text-right text-xs leading-5 text-slate-600">{customer.orders_count} válido(s){customer.cancelled_count ? <><br /><span className="text-rose-300/70">{customer.cancelled_count} cancelado(s)</span></> : null}</span>
           </div>
           <h3 className="mt-4 font-semibold text-white">{customer.name || "Cliente sem nome"}</h3>
           <p className="mt-1 text-sm text-slate-400">{maskPhone(customer.phone)}</p>
@@ -308,22 +322,41 @@ export default function Dashboard() {
 
   const renderProducts = () => productStats.length ? (
     <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-      <table className="w-full min-w-[720px] text-left text-sm">
-        <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500">
-          <tr><th className="px-5 py-4">Produto</th><th className="px-5 py-4">Grupo</th><th className="px-5 py-4">Quantidade</th><th className="px-5 py-4">Pedidos</th><th className="px-5 py-4 text-right">Faturamento</th></tr>
-        </thead>
-        <tbody>{productStats.map((item, index) => (
-          <tr key={item.key} className="border-b border-white/5 last:border-0">
-            <td className="px-5 py-4"><span className="mr-3 text-slate-600">#{index + 1}</span><span className="font-medium text-white">{item.description}</span></td>
-            <td className="px-5 py-4 text-slate-400">{item.group_name}</td>
-            <td className="px-5 py-4 font-semibold text-cyan-300">{item.quantity}</td>
-            <td className="px-5 py-4 text-slate-400">{item.orders}</td>
-            <td className="px-5 py-4 text-right font-semibold text-emerald-300">{money.format(item.revenue)}</td>
-          </tr>
-        ))}</tbody>
-      </table>
+      <div className="divide-y divide-white/5 md:hidden">
+        {productStats.map((item, index) => (
+          <article key={item.key} className="p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs text-slate-600">#{index + 1} · {item.group_name}</p>
+                <h3 className="mt-1 break-words font-semibold text-white">{item.description}</h3>
+              </div>
+              <strong className="shrink-0 text-emerald-300">{money.format(item.revenue)}</strong>
+            </div>
+            <div className="mt-3 flex gap-4 text-xs text-slate-400">
+              <span><strong className="text-cyan-300">{item.quantity}</strong> unidades</span>
+              <span><strong className="text-slate-200">{item.orders}</strong> pedidos</span>
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500">
+            <tr><th className="px-5 py-4">Produto</th><th className="px-5 py-4">Grupo</th><th className="px-5 py-4">Quantidade</th><th className="px-5 py-4">Pedidos</th><th className="px-5 py-4 text-right">Faturamento</th></tr>
+          </thead>
+          <tbody>{productStats.map((item, index) => (
+            <tr key={item.key} className="border-b border-white/5 last:border-0">
+              <td className="px-5 py-4"><span className="mr-3 text-slate-600">#{index + 1}</span><span className="font-medium text-white">{item.description}</span></td>
+              <td className="px-5 py-4 text-slate-400">{item.group_name}</td>
+              <td className="px-5 py-4 font-semibold text-cyan-300">{item.quantity}</td>
+              <td className="px-5 py-4 text-slate-400">{item.orders}</td>
+              <td className="px-5 py-4 text-right font-semibold text-emerald-300">{money.format(item.revenue)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
     </div>
-  ) : <Empty title="Nenhum produto registrado" detail="O ranking será montado automaticamente com os itens dos pedidos." />;
+  ) : <Empty title="Nenhum produto registrado" detail="O ranking considera somente pedidos válidos." />;
 
   const renderEvents = () => data.events.length ? (
     <div className="space-y-3">
@@ -441,8 +474,9 @@ export default function Dashboard() {
           <div className="h-full w-full max-w-xl overflow-y-auto border-l border-white/10 bg-[#0d1424] p-5 sm:p-7" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-[.2em] text-cyan-300">Pedido</p><h2 className="mt-1 text-2xl font-bold text-white">#{selectedOrder.order_id}</h2></div><button onClick={() => setSelectedOrder(null)} className="rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button></div>
             <div className="mt-5 flex flex-wrap items-center gap-3"><StatusPill status={selectedOrder.status} label={selectedOrder.status_label} /><span className="text-sm text-slate-500">{safeDate(selectedOrder.sold_at)}</span></div>
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <Detail label="Valor" value={money.format(Number(selectedOrder.sale_value || 0))} />
+            {isCancelled(selectedOrder) && <div className="mt-5 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100"><strong>Pedido cancelado.</strong> O valor abaixo é apenas histórico e não entra no faturamento.</div>}
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Detail label={isCancelled(selectedOrder) ? "Valor cancelado" : "Valor"} value={money.format(Number(selectedOrder.sale_value || 0))} />
               <Detail label="Taxa de entrega" value={money.format(Number(selectedOrder.delivery_fee || 0))} />
               <Detail label="Cliente" value={selectedOrder.customer_name || "—"} />
               <Detail label="Telefone" value={maskPhone(selectedOrder.customer_phone)} />
@@ -459,23 +493,54 @@ export default function Dashboard() {
 
 function OrderTable({ orders, onSelect }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[780px] text-left text-sm">
-        <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500">
-          <tr><th className="px-5 py-4">Pedido</th><th className="px-5 py-4">Cliente</th><th className="px-5 py-4">Data</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Valor</th><th className="w-10" /></tr>
-        </thead>
-        <tbody>{orders.map((order) => (
-          <tr key={order.id} onClick={() => onSelect(order)} className="cursor-pointer border-b border-white/5 transition last:border-0 hover:bg-white/[0.035]">
-            <td className="px-5 py-4 font-mono font-semibold text-white">#{order.order_id}</td>
-            <td className="px-5 py-4"><p className="font-medium text-slate-200">{order.customer_name || "Cliente sem nome"}</p><p className="mt-0.5 text-xs text-slate-600">{maskPhone(order.customer_phone)}</p></td>
-            <td className="px-5 py-4 text-slate-400">{safeDate(order.sold_at)}</td>
-            <td className="px-5 py-4"><StatusPill status={order.status} label={order.status_label} /></td>
-            <td className="px-5 py-4 text-right font-bold text-emerald-300">{money.format(Number(order.sale_value || 0))}</td>
-            <td className="pr-4 text-slate-600"><ChevronRight className="h-4 w-4" /></td>
-          </tr>
-        ))}</tbody>
-      </table>
-    </div>
+    <>
+      <div className="divide-y divide-white/5 md:hidden">
+        {orders.map((order) => {
+          const cancelled = isCancelled(order);
+          return (
+            <button key={order.id} onClick={() => onSelect(order)} className={`w-full p-4 text-left transition active:bg-white/[0.05] ${cancelled ? "bg-rose-400/[0.025]" : ""}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-mono text-sm font-bold text-white">#{order.order_id}</p>
+                  <p className="mt-1 break-words text-sm font-medium text-slate-200">{order.customer_name || "Cliente sem nome"}</p>
+                </div>
+                <StatusPill status={order.status} label={order.status_label} />
+              </div>
+              <div className="mt-3 flex items-end justify-between gap-3">
+                <div className="min-w-0 text-xs leading-5 text-slate-500">
+                  <p>{safeDate(order.sold_at)}</p>
+                  <p>{maskPhone(order.customer_phone)}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className={`font-bold ${cancelled ? "text-rose-300 line-through" : "text-emerald-300"}`}>{money.format(Number(order.sale_value || 0))}</p>
+                  {cancelled && <p className="mt-0.5 text-[10px] uppercase tracking-wider text-rose-300/70">fora do total</p>}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[780px] text-left text-sm">
+          <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500">
+            <tr><th className="px-5 py-4">Pedido</th><th className="px-5 py-4">Cliente</th><th className="px-5 py-4">Data</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Valor</th><th className="w-10" /></tr>
+          </thead>
+          <tbody>{orders.map((order) => {
+            const cancelled = isCancelled(order);
+            return (
+              <tr key={order.id} onClick={() => onSelect(order)} className={`cursor-pointer border-b border-white/5 transition last:border-0 hover:bg-white/[0.035] ${cancelled ? "bg-rose-400/[0.025]" : ""}`}>
+                <td className="px-5 py-4 font-mono font-semibold text-white">#{order.order_id}</td>
+                <td className="px-5 py-4"><p className="font-medium text-slate-200">{order.customer_name || "Cliente sem nome"}</p><p className="mt-0.5 text-xs text-slate-600">{maskPhone(order.customer_phone)}</p></td>
+                <td className="px-5 py-4 text-slate-400">{safeDate(order.sold_at)}</td>
+                <td className="px-5 py-4"><StatusPill status={order.status} label={order.status_label} /></td>
+                <td className={`px-5 py-4 text-right font-bold ${cancelled ? "text-rose-300 line-through" : "text-emerald-300"}`}>{money.format(Number(order.sale_value || 0))}</td>
+                <td className="pr-4 text-slate-600"><ChevronRight className="h-4 w-4" /></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -486,5 +551,5 @@ function CodeRow({ label, value, onCopy = null }) {
   return <div className="flex items-center gap-2 rounded-lg border border-white/8 bg-black/20 px-3 py-2"><span className="text-cyan-300">{label}</span><span className="text-slate-600">=</span><span className="min-w-0 flex-1 truncate">{value}</span>{onCopy && <button onClick={() => onCopy(value)} className="text-slate-500 hover:text-white"><Copy className="h-3.5 w-3.5" /></button>}</div>;
 }
 function Detail({ label, value }) {
-  return <div className="rounded-xl border border-white/8 bg-white/[0.03] p-3"><p className="text-xs text-slate-600">{label}</p><p className="mt-1 truncate text-sm font-semibold text-slate-200">{value}</p></div>;
+  return <div className="min-w-0 rounded-xl border border-white/8 bg-white/[0.03] p-3"><p className="text-xs text-slate-600">{label}</p><p className="mt-1 break-words text-sm font-semibold text-slate-200">{value}</p></div>;
 }
