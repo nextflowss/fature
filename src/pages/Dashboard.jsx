@@ -453,7 +453,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
-        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
+        <div className="order-2 rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="mb-6 flex items-center justify-between">
             <div>
               <h2 className="font-semibold text-white">Receita líquida nos últimos 7 dias</h2>
@@ -480,7 +480,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <div className="order-1 rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="font-semibold text-white">Volume de pedidos por horário</h2>
