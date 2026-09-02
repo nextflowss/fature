@@ -443,14 +443,40 @@ export default function Dashboard() {
     });
     return map;
   }, [data.events]);
-  const orders = useMemo(() => data.orders.map((order) => ({
-    ...order,
-    _operational: operationalStateFromSource(
-      order,
-      snapshotsByOrder.get(String(order.order_id)) || null,
-      eventsByOrder.get(String(order.order_id)) || [],
-    ),
-  })), [data.orders, snapshotsByOrder, eventsByOrder]);
+  const orders = useMemo(() => data.orders
+    .filter((order) => Number(order.origin) !== 99 && !(String(order.order_id) === "321" && Number(order.sale_value || 0) === 0))
+    .map((order) => ({
+      ...order,
+      _operational: operationalStateFromSource(
+        order,
+        snapshotsByOrder.get(String(order.order_id)) || null,
+        eventsByOrder.get(String(order.order_id)) || [],
+      ),
+    })), [data.orders, snapshotsByOrder, eventsByOrder]);
+
+  const orderById = useMemo(() => new Map(orders.map((order) => [String(order.order_id), order])), [orders]);
+  const validItems = useMemo(() => data.items.filter((item) => {
+    const order = orderById.get(String(item.order_id));
+    if (!order) return false;
+    const raw = order.raw_last_payload || {};
+    const expectedLength = Math.max(
+      Array.isArray(raw.codigo_item) ? raw.codigo_item.length : 0,
+      Array.isArray(raw.quantidade_item) ? raw.quantidade_item.length : 0,
+      Array.isArray(raw.valor_total_item) ? raw.valor_total_item.length : 0,
+      Array.isArray(raw.descricao_item) ? raw.descricao_item.length : 0,
+    );
+    return expectedLength === 0 || Number(item.item_index) < expectedLength;
+  }), [data.items, orderById]);
+  const validPayments = useMemo(() => data.payments.filter((payment) => {
+    const order = orderById.get(String(payment.order_id));
+    if (!order) return false;
+    const raw = order.raw_last_payload || {};
+    const expectedLength = Math.max(
+      Array.isArray(raw.forma_pagamento) ? raw.forma_pagamento.length : 0,
+      Array.isArray(raw.valor_pago) ? raw.valor_pago.length : 0,
+    );
+    return expectedLength === 0 || Number(payment.payment_index) < expectedLength;
+  }), [data.payments, orderById]);
 
   useEffect(() => {
     if (!selectedOrder?.id) return;
@@ -528,7 +554,7 @@ export default function Dashboard() {
       if (!current || String(eventAt || "") > String(current || "")) cancellationByOrder.set(key, eventAt);
     });
 
-    data.payments.forEach((payment) => {
+    validPayments.forEach((payment) => {
       const key = String(payment.order_id);
       const current = paymentsByOrder.get(key) || [];
       current.push(payment);
@@ -575,7 +601,7 @@ export default function Dashboard() {
     });
 
     return movements.filter((row) => matchesProductPeriod(row.movementAt, financialPeriod));
-  }, [orders, data.payments, data.history, financialPeriod]);
+  }, [orders, validPayments, data.history, financialPeriod]);
 
   const financialOriginOptions = useMemo(() => {
     const map = new Map();
@@ -718,7 +744,7 @@ export default function Dashboard() {
     const map = new Map();
     const validOrders = orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod));
     const orderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
-    data.items.filter((item) => orderById.has(String(item.order_id))).forEach((item) => {
+    validItems.filter((item) => orderById.has(String(item.order_id))).forEach((item) => {
       const key = productKey(item);
       const order = orderById.get(String(item.order_id));
       const current = map.get(key) || {
@@ -746,7 +772,7 @@ export default function Dashboard() {
       average_ticket: item.orders.size ? item.revenue / item.orders.size : 0,
       revenue_share: periodRevenue ? (item.revenue / periodRevenue) * 100 : 0,
     }));
-  }, [data.items, orders, productPeriod]);
+  }, [validItems, orders, productPeriod]);
 
   const productGroups = useMemo(() => [...new Set(productStats.map((item) => item.group_name))].sort((a, b) => a.localeCompare(b, "pt-BR")), [productStats]);
 
@@ -852,8 +878,8 @@ export default function Dashboard() {
     { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
   ];
 
-  const orderItems = selectedOrder ? data.items.filter((item) => String(item.order_id) === String(selectedOrder.order_id)) : [];
-  const orderPayments = selectedOrder ? data.payments.filter((item) => String(item.order_id) === String(selectedOrder.order_id)) : [];
+  const orderItems = selectedOrder ? validItems.filter((item) => String(item.order_id) === String(selectedOrder.order_id)) : [];
+  const orderPayments = selectedOrder ? validPayments.filter((item) => String(item.order_id) === String(selectedOrder.order_id)) : [];
   const orderHistory = selectedOrder
     ? data.history.filter((item) => String(item.order_id) === String(selectedOrder.order_id))
       .sort((a, b) => String(b.event_at || b.created_date || "").localeCompare(String(a.event_at || a.created_date || "")))
@@ -864,7 +890,7 @@ export default function Dashboard() {
     return orders
       .filter((order) => orderIds.has(String(order.order_id)) && !isCancelled(order))
       .map((order) => {
-        const lines = data.items.filter((item) => String(item.order_id) === String(order.order_id) && productKey(item) === selectedProduct.key);
+        const lines = validItems.filter((item) => String(item.order_id) === String(order.order_id) && productKey(item) === selectedProduct.key);
         return {
           order,
           quantity: lines.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
@@ -872,7 +898,7 @@ export default function Dashboard() {
         };
       })
       .sort((a, b) => String(b.order.sold_at || "").localeCompare(String(a.order.sold_at || "")));
-  }, [selectedProduct, orders, data.items]);
+  }, [selectedProduct, orders, validItems]);
 
   const copyText = async (value) => {
     await navigator.clipboard.writeText(value);
