@@ -154,9 +154,10 @@ export default function Dashboard() {
   }, [data.orders]);
 
   const customerStats = useMemo(() => data.customers.map((customer) => {
-    const matches = data.orders.filter((order) => customer.phone && order.customer_phone === customer.phone);
+    const row = /** @type {any} */ (customer);
+    const matches = data.orders.filter((order) => row.phone && order.customer_phone === row.phone);
     return {
-      ...customer,
+      ...row,
       orders_count: matches.length,
       total_spent: matches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
     };
@@ -225,7 +226,7 @@ export default function Dashboard() {
                 <CartesianGrid stroke="#ffffff0d" vertical={false} />
                 <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} width={58} tickFormatter={(v) => `R$${v}`} />
-                <Tooltip formatter={(value) => money.format(value)} contentStyle={{ background: "#111827", border: "1px solid #ffffff18", borderRadius: 12 }} />
+                <Tooltip formatter={(value) => money.format(Number(value || 0))} contentStyle={{ background: "#111827", border: "1px solid #ffffff18", borderRadius: 12 }} />
                 <Area type="monotone" dataKey="vendas" stroke="#22d3ee" strokeWidth={2.5} fill="url(#salesFill)" />
               </AreaChart>
             </ResponsiveContainer>
@@ -472,7 +473,7 @@ function OrderTable({ orders, onSelect }) {
 function Step({ number, title, children }) {
   return <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5"><div className="flex items-center gap-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-cyan-300 to-fuchsia-400 text-sm font-black text-slate-950">{number}</span><h3 className="font-semibold text-white">{title}</h3></div><div className="pl-11">{children}</div></div>;
 }
-function CodeRow({ label, value, onCopy }) {
+function CodeRow({ label, value, onCopy = null }) {
   return <div className="flex items-center gap-2 rounded-lg border border-white/8 bg-black/20 px-3 py-2"><span className="text-cyan-300">{label}</span><span className="text-slate-600">=</span><span className="min-w-0 flex-1 truncate">{value}</span>{onCopy && <button onClick={() => onCopy(value)} className="text-slate-500 hover:text-white"><Copy className="h-3.5 w-3.5" /></button>}</div>;
 }
 function Detail({ label, value }) {
