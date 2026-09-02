@@ -7,6 +7,14 @@
         "admin",
         "user"
       ]
+    },
+    "organization_id": {
+      "type": "string",
+      "description": "Organization/tenant identifier used to scope Next Delivery data."
+    },
+    "store_id": {
+      "type": "integer",
+      "description": "InstaDelivery store identifier assigned to this user."
     }
   },
   "required": [
