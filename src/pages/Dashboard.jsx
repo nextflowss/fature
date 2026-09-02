@@ -836,7 +836,6 @@ export default function Dashboard() {
     orders: renderOrders,
     customers: renderCustomers,
     products: renderProducts,
-    events: renderEvents,
     integration: renderIntegration,
   };
 
