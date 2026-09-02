@@ -176,6 +176,18 @@ function Empty({ title, detail }) {
   );
 }
 
+function HourlyTooltip({ active, payload }) {
+  const row = payload?.[0]?.payload;
+  if (!active || !row) return null;
+  return (
+    <div className="rounded-xl border border-white/10 bg-[#111827] px-3 py-2 shadow-xl">
+      <p className="text-xs font-semibold text-white">{row.label}</p>
+      <p className="mt-1 text-xs text-fuchsia-200">{row.pedidos} pedido(s)</p>
+      <p className="mt-0.5 text-xs text-emerald-300">{money.format(Number(row.receita || 0))}</p>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const [section, setSection] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
