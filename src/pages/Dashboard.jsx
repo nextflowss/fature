@@ -111,8 +111,15 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
       const occurrences = latestFingerprint
         ? sortedEvents.filter((event) => Number(event.status) === 3 && event.idempotency_key === latestFingerprint).length
         : 1;
-      state = occurrences >= 2 ? "completed" : "ready";
-      reason = occurrences >= 2 ? "status 3 repetido em ocorrência posterior" : "primeira ocorrência do status 3";
+      const service = orderServiceType(order);
+      if (service === "pickup" || /balc[aã]o express/i.test(String(order.customer_name || ""))) {
+        state = "completed";
+        confidence = "inferred";
+        reason = "status 3 em venda de balcão/retirada; finalização inferida pela modalidade";
+      } else {
+        state = occurrences >= 2 ? "completed" : "ready";
+        reason = occurrences >= 2 ? "status 3 repetido em ocorrência posterior" : "primeira ocorrência do status 3";
+      }
     } else {
       state = "awaiting_confirmation";
       confidence = "uncertain";
@@ -141,7 +148,9 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
   }
 
   const type = orderServiceType(order);
-  let label = snapshot?.operational_label || operationalLabels[state] || orderStatusLabel(sourceStatus, order.status_label);
+  let label = snapshot?.operational_state === state && snapshot?.operational_label
+    ? snapshot.operational_label
+    : operationalLabels[state] || orderStatusLabel(sourceStatus, order.status_label);
   if (state === "completed") label = type === "delivery" ? "Entregue" : type === "pickup" ? "Retirado" : "Concluído";
   return { state, label, confidence, reason, sourceStatus, latestAt, rank: operationalRank[state] || 0 };
 };
