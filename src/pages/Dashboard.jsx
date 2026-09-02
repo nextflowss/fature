@@ -112,6 +112,9 @@ const originLabels = {
   "2": "PDV / lançamento manual",
   "99": "Teste / origem não mapeada",
 };
+const orderOriginKey = (order) => order?.marketplace_id
+  ? `marketplace:${order.marketplace_id}`
+  : `origin:${String(order?.origin ?? "unknown")}`;
 const orderOriginLabel = (order) => {
   if (order?.marketplace_id) return `Marketplace ${order.marketplace_id}`;
   const raw = String(order?.origin ?? "unknown");
