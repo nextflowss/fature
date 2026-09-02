@@ -1590,6 +1590,7 @@ export default function Dashboard() {
           <div className="next-delivery-drawer h-full border-l border-white/10 bg-[#0d1424]" onClick={(e) => e.stopPropagation()}>
             <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs uppercase tracking-[.2em] text-cyan-300">Pedido</p><h2 className="next-delivery-drawer__text mt-1 text-2xl font-bold text-white">#{selectedOrder.order_id}</h2></div><button aria-label="Fechar detalhes do pedido" onClick={() => setSelectedOrder(null)} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button></div>
             <div className="mt-5 flex min-w-0 max-w-full flex-wrap items-center gap-2"><StatusPill status={selectedOrder.status} label={selectedOrder.status_label} order={selectedOrder} /><ServicePill order={selectedOrder} /><span className="next-delivery-drawer__text text-sm text-slate-500">{safeDate(selectedOrder.sold_at)}</span></div>
+            {selectedOrder._operational && <div className={`mt-4 rounded-xl border p-3 text-xs leading-5 ${selectedOrder._operational.confidence === "uncertain" ? "border-amber-400/20 bg-amber-400/[0.06] text-amber-100/80" : selectedOrder._operational.confidence === "inferred" ? "border-violet-400/20 bg-violet-400/[0.06] text-violet-100/80" : "border-cyan-400/15 bg-cyan-400/[0.04] text-slate-400"}`}><strong className="text-slate-200">Confiança do status:</strong> {selectedOrder._operational.confidence === "confirmed" ? "confirmado pelo webhook" : selectedOrder._operational.confidence === "inferred" ? "inferido pela modalidade do pedido" : "sem confirmação final"}. <span className="text-slate-500">{selectedOrder._operational.reason}</span></div>}
             {isCancelled(selectedOrder) && <div className="mt-5 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100"><strong>Pedido cancelado.</strong> O valor abaixo é apenas histórico e não entra no faturamento.</div>}
             <div className="mt-6 grid min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
               <Detail label={isCancelled(selectedOrder) ? "Valor cancelado" : "Valor"} value={money.format(Number(selectedOrder.sale_value || 0))} />
@@ -1609,10 +1610,21 @@ export default function Dashboard() {
               </div>
               <div className="mt-3 space-y-2">
                 {orderHistory.length ? orderHistory.map((entry, index) => {
-                  const historicalOrder = { ...selectedOrder, _operational: null, status: entry.status, status_label: entry.status_label };
+                  const fallbackState = ({ 1: "received", 2: "preparing", 3: "ready", 4: "cancelled" })[Number(entry.status)] || "awaiting_confirmation";
+                  const historicalState = entry.operational_state || fallbackState;
+                  const historicalOrder = {
+                    ...selectedOrder,
+                    status: entry.status,
+                    status_label: entry.status_label,
+                    _operational: {
+                      state: historicalState,
+                      label: entry.operational_state ? (entry.status_label || operationalLabels[historicalState]) : operationalLabels[historicalState],
+                      confidence: entry.confidence || "confirmed",
+                    },
+                  };
                   return (
                     <div key={entry.id || `${entry.status}-${index}`} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3">
-                      <StatusPill status={entry.status} label={entry.status_label} order={historicalOrder} />
+                      <div className="min-w-0"><StatusPill status={entry.status} label={entry.status_label} order={historicalOrder} />{entry.confidence && <p className="mt-1 text-[10px] text-slate-600">{entry.confidence === "confirmed" ? "Confirmado" : entry.confidence === "inferred" ? "Inferido" : "Sem confirmação"}</p>}</div>
                       <span className="next-delivery-drawer__text text-right text-xs text-slate-500">{safeDate(entry.event_at || entry.created_date)}</span>
                     </div>
                   );
