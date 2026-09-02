@@ -14,7 +14,12 @@ const numeric = (value: unknown, fallback = 0) => {
 const integer = (value: unknown, fallback = 0) => Math.trunc(numeric(value, fallback));
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const phone = (value: unknown) => clean(value, 30).replace(/\D/g, "");
-const statusLabel = (status: number) => status === 4 ? "Cancelado" : `Status ${status}`;
+const statusLabel = (status: number) => ({
+  1: "Recebido",
+  2: "Em produção",
+  3: "Concluído",
+  4: "Cancelado",
+}[status] || `Status ${status}`);
 
 function isoDate(value: unknown) {
   const raw = clean(value, 80);
