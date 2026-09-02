@@ -440,7 +440,7 @@ export default function Dashboard() {
         <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(todayDeliveryFees)} helper="Somente pedidos válidos de hoje" color="cyan" />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.55fr_.85fr]">
+      <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
         <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="mb-6 flex items-center justify-between">
             <div>
@@ -468,25 +468,46 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
-          <h2 className="font-semibold text-white">Status da integração</h2>
-          <div className="mt-6 flex items-center gap-4 rounded-xl border border-white/8 bg-black/15 p-4">
-            <div className={`rounded-full p-2 ${connected ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"}`}>
-              {connected ? <CheckCircle2 className="h-5 w-5" /> : <Clock3 className="h-5 w-5" />}
-            </div>
+        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="font-semibold text-white">{connected ? "Webhook conectado" : "Aguardando pedido teste"}</p>
-              <p className="text-xs text-slate-500">{lastEvent ? `Último evento: ${safeDate(lastEvent.received_at)}` : "Nenhum evento recebido ainda"}</p>
+              <h2 className="font-semibold text-white">Volume de pedidos por horário</h2>
+              <p className="mt-1 text-sm text-slate-500">Hoje, em intervalos de 2 horas</p>
+            </div>
+            <Activity className="h-5 w-5 shrink-0 text-fuchsia-300" />
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="min-w-0 rounded-xl border border-fuchsia-400/15 bg-fuchsia-400/[0.06] p-3">
+              <p className="text-[11px] text-fuchsia-200/60">Maior pico</p>
+              <p className="mt-1 truncate text-sm font-bold text-white">{peakHour?.label || "Sem vendas"}</p>
+              <p className="mt-1 text-xs text-slate-500">{peakHour ? `${peakHour.pedidos} pedido(s)` : "—"}</p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.05] p-3">
+              <p className="text-[11px] text-cyan-200/60">Menor faixa ativa</p>
+              <p className="mt-1 truncate text-sm font-bold text-white">{quietHour?.label || "Sem vendas"}</p>
+              <p className="mt-1 text-xs text-slate-500">{quietHour ? `${quietHour.pedidos} pedido(s)` : "—"}</p>
             </div>
           </div>
-          <div className="mt-5 space-y-3 text-sm">
-            <div className="flex justify-between"><span className="text-slate-500">Negócio</span><span className="font-mono text-slate-200">135743</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Eventos processados</span><span className="text-slate-200">{data.events.filter((e) => e.processing_status === "processed").length}</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Erros</span><span className={data.events.some((e) => e.processing_status === "error") ? "text-rose-300" : "text-slate-200"}>{data.events.filter((e) => e.processing_status === "error").length}</span></div>
+
+          <div className="mt-4 h-64 sm:h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={hourlyData} margin={{ top: 8, right: 2, left: -28, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="hourlyBars" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#e879f9" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#22d3ee" stopOpacity={0.55} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="#ffffff0d" vertical={false} />
+                <XAxis dataKey="shortLabel" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 10 }} interval={0} />
+                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 10 }} />
+                <Tooltip content={<HourlyTooltip />} cursor={{ fill: "#ffffff08" }} />
+                <Bar dataKey="pedidos" fill="url(#hourlyBars)" radius={[5, 5, 0, 0]} maxBarSize={28} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <button onClick={() => setSection("integration")} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-200">
-            Configurar webhook <ChevronRight className="h-4 w-4" />
-          </button>
+          <p className="mt-1 text-center text-[11px] text-slate-600">Horários no fuso de Brasília · cancelados excluídos</p>
         </div>
       </div>
 
