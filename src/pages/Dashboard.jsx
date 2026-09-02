@@ -1520,7 +1520,7 @@ export default function Dashboard() {
               </div>
               <div className="mt-3 space-y-2">
                 {orderHistory.length ? orderHistory.map((entry, index) => {
-                  const historicalOrder = { ...selectedOrder, status: entry.status, status_label: entry.status_label };
+                  const historicalOrder = { ...selectedOrder, _operational: null, status: entry.status, status_label: entry.status_label };
                   return (
                     <div key={entry.id || `${entry.status}-${index}`} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3">
                       <StatusPill status={entry.status} label={entry.status_label} order={historicalOrder} />
