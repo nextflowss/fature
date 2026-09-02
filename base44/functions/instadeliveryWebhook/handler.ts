@@ -302,24 +302,39 @@ export async function handleRequest(req: Request) {
     }
 
     const receivedAt = new Date().toISOString();
+    const receivedMs = new Date(receivedAt).getTime();
     const inboundStoreId = integer(payload?.store_id);
     const orderId = clean(payload?.order_id, 120);
     const status = integer(payload?.status);
     const idempotencyKey = await sha256(`${inboundStoreId}|${orderId}|${status}|${rawBody}`);
     const previous = await entities.WebhookEvent.filter({
       organization_id: organizationId,
+      order_id: orderId,
+      status,
       idempotency_key: idempotencyKey,
-    }, "-created_date", 2).catch(() => []);
-    const existing = Array.isArray(previous) ? previous[0] : null;
+    }, "-received_at", 50).catch(() => []);
+    const sameFingerprintEvents = Array.isArray(previous) ? previous : [];
+    const latestSameFingerprint = sameFingerprintEvents[0] || null;
+    const latestSameMs = latestSameFingerprint?.received_at ? new Date(latestSameFingerprint.received_at).getTime() : 0;
+    const retryWindowMs = 12_000;
+    const isImmediateRetry = Boolean(
+      latestSameFingerprint
+      && Number.isFinite(latestSameMs)
+      && receivedMs - latestSameMs >= 0
+      && receivedMs - latestSameMs <= retryWindowMs
+      && ["received", "processed", "duplicate"].includes(latestSameFingerprint.processing_status)
+    );
 
-    if (existing?.processing_status === "processed" || existing?.processing_status === "duplicate") {
-      if (existing?.processing_status !== "duplicate") {
-        await entities.WebhookEvent.update(String(existing.id), { processing_status: "duplicate" }).catch(() => undefined);
-      }
-      return Response.json({ received: true, duplicate: true, order_id: orderId });
+    if (isImmediateRetry) {
+      return Response.json({ received: true, duplicate: true, retry: true, order_id: orderId });
     }
 
-    eventLog = existing || await entities.WebhookEvent.create({
+    // The InstaDelivery can legitimately emit the same numeric status more than once
+    // for later operational stages. We therefore only collapse immediate retries.
+    // A repeated identical event outside the retry window is a new source occurrence.
+    const sourceOccurrence = sameFingerprintEvents.filter((row: any) => row.processing_status !== "error").length + 1;
+
+    eventLog = await entities.WebhookEvent.create({
       organization_id: organizationId,
       store_id: inboundStoreId,
       order_id: orderId,
@@ -333,8 +348,16 @@ export async function handleRequest(req: Request) {
       error_message: "",
     });
 
-    const result = await normalizeOrder(base44, payload, eventLog, receivedAt, organizationId, expectedStoreId);
-    return Response.json({ received: true, processed: true, order_id: result.orderId, status: result.status });
+    const result = await normalizeOrder(base44, payload, eventLog, receivedAt, organizationId, expectedStoreId, sourceOccurrence);
+    return Response.json({
+      received: true,
+      processed: true,
+      order_id: result.orderId,
+      status: result.status,
+      operational_state: result.operational_state,
+      operational_label: result.operational_label,
+      source_occurrence: sourceOccurrence,
+    });
   } catch (error) {
     const status = error instanceof WebhookError ? error.status : 500;
     const code = error instanceof WebhookError ? error.code : "INTERNAL_ERROR";
