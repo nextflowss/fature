@@ -107,9 +107,24 @@ function isCancelled(order: any) {
   return Number(order?.status) === 4 || clean(order?.status_label, 120).toLowerCase().includes("cancel");
 }
 function statusLabel(status: unknown, label?: unknown) {
-  return Number(status) === 4 || clean(label, 120).toLowerCase().includes("cancel")
-    ? "Cancelado"
-    : clean(label, 120) || `Status ${status ?? "—"}`;
+  const known: Record<number, string> = {
+    1: "Recebido",
+    2: "Em produção",
+    3: "Concluído",
+    4: "Cancelado",
+  };
+  return known[Number(status)] || clean(label, 120) || `Status ${status ?? "—"}`;
+}
+function originLabel(origin: unknown, marketplaceId?: unknown) {
+  const marketplace = clean(marketplaceId, 160);
+  if (marketplace) return `Marketplace ${marketplace}`;
+  const code = Number(origin);
+  const known: Record<number, string> = {
+    1: "Cardápio online",
+    2: "PDV / lançamento manual",
+    99: "Teste / origem não mapeada",
+  };
+  return known[code] || (Number.isFinite(code) ? `Origem não mapeada (${code})` : "Origem não informada");
 }
 function publicOrder(order: any) {
   return {
@@ -125,6 +140,7 @@ function publicOrder(order: any) {
     customer_name: clean(order?.customer_name, 240),
     customer_phone: normalizedPhone(order?.customer_phone),
     origin: order?.origin ?? null,
+    origin_label: originLabel(order?.origin, order?.marketplace_id),
     delivery_responsible: order?.delivery_responsible ?? null,
     scheduled_for: clean(order?.scheduled_for, 240),
     city: clean(order?.city, 180),
