@@ -795,7 +795,11 @@ export default function Dashboard() {
   }, [orders, search, orderPeriod, serviceFilter, originFilter]);
 
   const filteredOrders = useMemo(() => {
-    const rows = orderScope.filter((order) => statusFilter === "all" || order._operational?.state === statusFilter);
+    const rows = orderScope.filter((order) => {
+      if (statusFilter === "all") return true;
+      if (statusFilter === "ready") return ["ready", "out_for_delivery"].includes(order._operational?.state);
+      return order._operational?.state === statusFilter;
+    });
     const sorters = {
       recent: (a, b) => String(b.sold_at || "").localeCompare(String(a.sold_at || "")),
       oldest: (a, b) => String(a.sold_at || "").localeCompare(String(b.sold_at || "")),
@@ -879,13 +883,19 @@ export default function Dashboard() {
         <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-white">Operação agora</h2><p className="mt-0.5 text-xs text-slate-500">Toque em um status para abrir os pedidos de hoje.</p></div><Activity className="h-4 w-4 text-cyan-300" /></div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
-            { value: "1", label: "Recebidos", count: todayReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
-            { value: "2", label: "Em produção", count: todayProductionOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
-            { value: "3", label: "Concluídos", count: todayCompletedOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
-            { value: "4", label: "Cancelados", count: todayCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
+            { value: "received", label: "Recebidos", count: todayReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
+            { value: "preparing", label: "Aceitos", count: todayPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
+            { value: "ready", label: "Prontos", count: todayReadyOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
+            { value: "completed", label: "Finalizados", count: todayCompletedOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
+            { value: "awaiting_confirmation", label: "Sem confirmação", count: todayAwaitingOrders.length, tone: "border-slate-400/15 bg-slate-400/[0.05] text-slate-300" },
+            { value: "cancelled", label: "Cancelados", count: todayCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
           ].map((item) => <button key={item.value} onClick={() => { setOrderPeriod("today"); setStatusFilter(item.value); setSection("orders"); }} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition hover:brightness-125 ${item.tone}`}><span className="truncate text-xs font-semibold">{item.label}</span><strong className="text-lg text-white">{item.count}</strong></button>)}
         </div>
-        {todayCancelledOrders.length > 0 && <p className="mt-3 text-xs text-rose-300/70">Cancelados hoje: {money.format(todayCancelledValue)} fora da receita.</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+          <span><strong className="text-slate-300">{todayOrders.length}</strong> pedido(s) no total</span>
+          {todayAwaitingOrders.length > 0 && <span className="text-amber-200/70">{todayAwaitingOrders.length} sem confirmação final do webhook</span>}
+          {todayCancelledOrders.length > 0 && <span className="text-rose-300/70">Cancelados: {money.format(todayCancelledValue)}</span>}
+        </div>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
@@ -1000,7 +1010,7 @@ export default function Dashboard() {
             <p className="text-xs text-slate-500">{filteredOrders.length} pedido(s) exibido(s)</p>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-5">
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4 xl:grid-cols-7">
             {orderStatusCards.map((card) => (
               <button key={card.value} onClick={() => setStatusFilter(card.value)} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${toneClasses[card.tone]} ${statusFilter === card.value ? "ring-2 ring-white/20" : "opacity-80"}`}>
                 <div className="flex items-start justify-between gap-2">
@@ -1010,6 +1020,10 @@ export default function Dashboard() {
                 <p className="mt-1 truncate text-[10px] text-slate-500">{card.helper}</p>
               </button>
             ))}
+          </div>
+
+          <div className="mt-3 rounded-xl border border-white/8 bg-black/10 px-3 py-2.5 text-[11px] leading-5 text-slate-500">
+            <span className="font-semibold text-slate-300">Confiança do status:</span> {orderSummary.confirmed} confirmado(s) diretamente pelo webhook · {orderSummary.inferred} finalização(ões) inferida(s) de balcão/retirada · {orderSummary.awaiting} sem confirmação final. Pedidos sem confirmação não entram como “em preparação” só porque um evento antigo ficou parado.
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.6fr_repeat(2,minmax(0,1fr))]">
