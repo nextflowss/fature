@@ -342,17 +342,18 @@ export default function Dashboard() {
     queryKey: ["flowcontrol-data"],
     queryFn: async () => {
       const previous = queryClientInstance.getQueryData(["flowcontrol-data"]) || {
-        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [],
+        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [],
       };
-      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history"];
+      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots"];
       const requests = [
         base44.entities.Store.list("-last_webhook_at", 10),
         base44.entities.InstaOrder.list("-sold_at", 1000),
         base44.entities.Customer.list("-last_order_at", 1000),
         base44.entities.OrderItem.list("-created_date", 5000),
         base44.entities.OrderPayment.list("-created_date", 5000),
-        base44.entities.WebhookEvent.list("-received_at", 300),
+        base44.entities.WebhookEvent.list("-received_at", 1000),
         base44.entities.OrderStatusHistory.list("-event_at", 2000),
+        base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000),
       ];
       const settled = await Promise.allSettled(requests);
       let fulfilled = 0;
@@ -409,6 +410,7 @@ export default function Dashboard() {
       base44.entities.OrderPayment.subscribe(invalidate),
       base44.entities.WebhookEvent.subscribe(invalidate),
       base44.entities.OrderStatusHistory.subscribe(invalidate),
+      base44.entities.OrderStateSnapshot.subscribe(invalidate),
     ];
 
     return () => {
@@ -418,24 +420,48 @@ export default function Dashboard() {
     };
   }, []);
 
-  const data = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [] };
+  const data = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [] };
+
+  const snapshotsByOrder = useMemo(() => new Map((data.snapshots || []).map((snapshot) => [String(snapshot.order_id), snapshot])), [data.snapshots]);
+  const eventsByOrder = useMemo(() => {
+    const map = new Map();
+    (data.events || []).forEach((event) => {
+      const key = String(event.order_id || "");
+      if (!key) return;
+      const current = map.get(key) || [];
+      current.push(event);
+      map.set(key, current);
+    });
+    return map;
+  }, [data.events]);
+  const orders = useMemo(() => data.orders.map((order) => ({
+    ...order,
+    _operational: operationalStateFromSource(
+      order,
+      snapshotsByOrder.get(String(order.order_id)) || null,
+      eventsByOrder.get(String(order.order_id)) || [],
+    ),
+  })), [data.orders, snapshotsByOrder, eventsByOrder]);
 
   useEffect(() => {
     if (!selectedOrder?.id) return;
-    const latestOrder = data.orders.find((order) => String(order.id) === String(selectedOrder.id));
+    const latestOrder = orders.find((order) => String(order.id) === String(selectedOrder.id));
     if (!latestOrder) return;
     const changed = latestOrder.updated_date !== selectedOrder.updated_date
       || latestOrder.last_event_at !== selectedOrder.last_event_at
-      || latestOrder.status !== selectedOrder.status;
+      || latestOrder.status !== selectedOrder.status
+      || latestOrder._operational?.state !== selectedOrder._operational?.state;
     if (changed) setSelectedOrder(latestOrder);
-  }, [data.orders, selectedOrder?.id, selectedOrder?.updated_date, selectedOrder?.last_event_at, selectedOrder?.status]);
+  }, [orders, selectedOrder?.id, selectedOrder?.updated_date, selectedOrder?.last_event_at, selectedOrder?.status, selectedOrder?._operational?.state]);
   const today = dayKey(new Date());
-  const todayOrders = data.orders.filter((order) => dayKey(order.sold_at) === today);
+  const todayOrders = orders.filter((order) => dayKey(order.sold_at) === today);
   const todayCancelledOrders = todayOrders.filter(isCancelled);
   const todayValidOrders = todayOrders.filter((order) => !isCancelled(order));
-  const todayReceivedOrders = todayOrders.filter((order) => Number(order.status) === 1);
-  const todayProductionOrders = todayOrders.filter((order) => Number(order.status) === 2);
-  const todayCompletedOrders = todayOrders.filter((order) => Number(order.status) === 3);
+  const todayReceivedOrders = todayOrders.filter((order) => order._operational?.state === "received");
+  const todayPreparingOrders = todayOrders.filter((order) => order._operational?.state === "preparing");
+  const todayReadyOrders = todayOrders.filter((order) => order._operational?.state === "ready" || order._operational?.state === "out_for_delivery");
+  const todayCompletedOrders = todayOrders.filter((order) => order._operational?.state === "completed");
+  const todayAwaitingOrders = todayOrders.filter((order) => order._operational?.state === "awaiting_confirmation");
   const todayRevenue = todayValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const todayCancelledValue = todayCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const todayDeliveryFees = todayValidOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
