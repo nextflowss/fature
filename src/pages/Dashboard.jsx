@@ -928,12 +928,12 @@ export default function Dashboard() {
               <div><h1 className="text-lg font-bold text-white">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">Operação espelhada do InstaDelivery</p></div>
             </div>
             <button onClick={() => dataQuery.refetch()} disabled={dataQuery.isFetching} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] disabled:opacity-50">
-              <RefreshCw className={`h-3.5 w-3.5 ${dataQuery.isFetching ? "animate-spin" : ""}`} />Atualizar
+              <RefreshCw className={`h-3.5 w-3.5 ${dataQuery.isFetching ? "animate-spin" : ""}`} />{dataQuery.isFetching ? "Sincronizando" : "Atualizar"}
             </button>
           </div>
         </header>
         <div className="mx-auto max-w-[1500px] p-4 sm:p-7">
-          {dataQuery.isLoading ? <Loading /> : dataQuery.isError ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." /> : sections[section]()}
+          {dataQuery.isLoading && !dataQuery.data ? <Loading /> : dataQuery.isError && !dataQuery.data ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." /> : sections[section]()}
         </div>
       </main>
 
