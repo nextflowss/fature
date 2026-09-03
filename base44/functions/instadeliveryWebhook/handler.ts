@@ -34,8 +34,14 @@ const stateRank: Record<string, number> = {
 function operationalFromSource(status: number, sourceOccurrence: number) {
   if (status === 1) return { state: "received", label: "Recebido", confidence: "confirmed", reason: "status 1 recebido do webhook" };
   if (status === 2) return { state: "preparing", label: "Aceito / em preparação", confidence: "confirmed", reason: "status 2 recebido do webhook" };
-  if (status === 3 && sourceOccurrence >= 2) return { state: "completed", label: "Concluído", confidence: "confirmed", reason: "segunda ocorrência válida do mesmo status 3" };
-  if (status === 3) return { state: "ready", label: "Pronto", confidence: "confirmed", reason: "primeira ocorrência válida do status 3" };
+  if (status === 3) return {
+    state: "ready",
+    label: "Pronto",
+    confidence: "confirmed",
+    reason: sourceOccurrence > 1
+      ? `status 3 recebido novamente (${sourceOccurrence}ª ocorrência); mantido como pronto porque repetição não comprova entrega`
+      : "status 3 recebido do webhook",
+  };
   if (status === 4) return { state: "cancelled", label: "Cancelado", confidence: "confirmed", reason: "status 4 recebido do webhook" };
   return { state: "awaiting_confirmation", label: `Status ${status}`, confidence: "uncertain", reason: "código de status ainda não mapeado" };
 }
