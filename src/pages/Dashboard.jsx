@@ -1686,7 +1686,7 @@ function OrderTable({ orders, onSelect }) {
                 </div>
                 <StatusPill status={order.status} label={order.status_label} order={order} />
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2"><ServicePill order={order} /><span className="text-[11px] text-slate-600">{orderOriginLabel(order)}</span></div>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><ServicePill order={order} /><span className="text-[11px] text-slate-600">{orderOriginLabel(order)}</span>{order._operational?.needsUpdate && <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300/80"><Clock3 className="h-3 w-3" />Aguardando atualização</span>}</div>
               <div className="mt-3 flex items-end justify-between gap-3">
                 <div className="min-w-0 text-xs leading-5 text-slate-500">
                   <p>{safeDate(order.sold_at)}</p>
@@ -1714,7 +1714,7 @@ function OrderTable({ orders, onSelect }) {
                 <td className="px-5 py-4"><p className="font-medium text-slate-200">{order.customer_name || "Cliente sem nome"}</p><p className="mt-0.5 text-xs text-slate-600">{maskPhone(order.customer_phone)}</p></td>
                 <td className="px-5 py-4"><ServicePill order={order} /><p className="mt-1 text-[11px] text-slate-600">{orderOriginLabel(order)}</p></td>
                 <td className="px-5 py-4 text-slate-400">{safeDate(order.sold_at)}</td>
-                <td className="px-5 py-4"><StatusPill status={order.status} label={order.status_label} order={order} /></td>
+                <td className="px-5 py-4"><StatusPill status={order.status} label={order.status_label} order={order} />{order._operational?.needsUpdate && <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300/75"><Clock3 className="h-3 w-3" />Aguardando atualização</p>}</td>
                 <td className={`px-5 py-4 text-right font-bold ${cancelled ? "text-rose-300 line-through" : "text-emerald-300"}`}>{money.format(Number(order.sale_value || 0))}</td>
                 <td className="pr-4 text-slate-600"><ChevronRight className="h-4 w-4" /></td>
               </tr>
