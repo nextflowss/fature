@@ -1154,24 +1154,24 @@ export default function Dashboard() {
 
           <label className="relative mt-4 block">
             <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pedido, cliente, telefone ou marketplace" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pedido, cliente, telefone ou marketplace" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
           </label>
 
           <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-            <select aria-label="Período dos pedidos" value={orderPeriod} onChange={(event) => setOrderPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <select aria-label="Período dos pedidos" value={orderPeriod} onChange={(event) => setOrderPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
-            <select aria-label="Tipo de atendimento" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <select aria-label="Tipo de atendimento" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               <option value="all">Delivery e retirada</option>
               <option value="delivery">Somente delivery</option>
               <option value="pickup">Somente retirada</option>
               <option value="unknown">Tipo não informado</option>
             </select>
-            <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               <option value="all">Todas as origens</option>
               {orderOriginOptions.map((origin) => <option key={origin.key} value={origin.key}>{origin.label}</option>)}
             </select>
-            <select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               <option value="recent">Mais recentes</option>
               <option value="oldest">Mais antigos</option>
               <option value="highest_value">Maior valor</option>
@@ -1224,17 +1224,17 @@ export default function Dashboard() {
         </div>
         <label className="relative block">
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
-          <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Buscar produto ou grupo" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
+          <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Buscar produto ou grupo" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
         </label>
         <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-          <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); setSelectedProduct(null); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); setSelectedProduct(null); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Todos os grupos</option>
             {productGroups.map((group) => <option key={group} value={group}>{group}</option>)}
           </select>
-          <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="quantity">Mais vendidos</option>
             <option value="revenue">Maior faturamento</option>
             <option value="ticket">Maior ticket médio</option>
@@ -1309,24 +1309,24 @@ export default function Dashboard() {
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-          <select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <select aria-label="Forma de pagamento no financeiro" value={financialMethod} onChange={(event) => setFinancialMethod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Forma de pagamento no financeiro" value={financialMethod} onChange={(event) => setFinancialMethod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Todas as formas de pagamento</option>
             {financialMethodOptions.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
           </select>
-          <select aria-label="Origem das vendas no financeiro" value={financialOrigin} onChange={(event) => { setFinancialOrigin(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Origem das vendas no financeiro" value={financialOrigin} onChange={(event) => { setFinancialOrigin(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Todas as origens</option>
             {financialOriginOptions.map((row) => <option key={row.key} value={row.key}>{row.label}</option>)}
           </select>
-          <select aria-label="Atendimento no financeiro" value={financialService} onChange={(event) => { setFinancialService(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Atendimento no financeiro" value={financialService} onChange={(event) => { setFinancialService(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Delivery e retirada</option>
             <option value="delivery">Somente delivery</option>
             <option value="pickup">Somente retirada</option>
             <option value="unknown">Atendimento não identificado</option>
           </select>
-          <select aria-label="Tipo de movimentação no financeiro" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Tipo de movimentação no financeiro" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Entradas e cancelamentos</option>
             <option value="entry">Somente entradas</option>
             <option value="cancelled">Somente cancelamentos</option>
@@ -1369,7 +1369,7 @@ export default function Dashboard() {
 
         {financialDetailsOpen && <>
           <div className="border-t border-white/8 p-4 sm:p-5">
-            <label className="relative block"><Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" /><input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, pagamento ou origem" className="w-full rounded-xl border border-white/10 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" /></label>
+            <label className="relative block"><Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" /><input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, pagamento ou origem" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" /></label>
             <p className="mt-3 text-xs text-slate-600">{filteredFinancialMovements.length} lançamento(s) encontrado(s)</p>
           </div>
 
