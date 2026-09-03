@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
-  CircleDollarSign, Clock3, Copy, Database, FileJson, LayoutDashboard, Menu, Package,
-  PlugZap, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck, Users,
-  WalletCards, X
+  CircleDollarSign, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
+  MessageCircle, Package, PlugZap, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck,
+  Users, WalletCards, X
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -127,23 +127,27 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
     }
   }
 
-  // O webhook não oferece uma confirmação inequívoca de todas as etapas finais.
-  // Estados abertos antigos não podem continuar inflando os contadores para sempre.
+  // Preserve o último estado realmente recebido. Quando o webhook para de avançar,
+  // sinalizamos a falta de atualização sem inventar um novo status operacional.
   const age = minutesSince(latestAt);
   const service = orderServiceType(order);
+  let needsUpdate = state === "awaiting_confirmation";
+  let attentionType = state === "awaiting_confirmation" ? "unknown_status" : null;
   if (state === "preparing") {
     const staleAfter = service === "pickup" || Number(order.origin) === 2 ? 10 : 45;
     if (age > staleAfter) {
-      state = "awaiting_confirmation";
-      confidence = "uncertain";
-      reason = `status aceito sem nova confirmação há mais de ${staleAfter} min`;
+      needsUpdate = true;
+      attentionType = "accepted_without_progress";
+      reason = `último status recebido: aceito / em preparação; sem novo evento do webhook há mais de ${staleAfter} min`;
     }
   } else if (state === "ready") {
     const staleAfter = service === "pickup" ? 10 : 30;
     if (age > staleAfter) {
-      state = "awaiting_confirmation";
-      confidence = "uncertain";
-      reason = `status pronto sem confirmação final há mais de ${staleAfter} min`;
+      needsUpdate = true;
+      attentionType = "ready_without_delivery";
+      reason = service === "delivery"
+        ? `último status recebido: pronto; o webhook ainda não confirmou a entrega após ${staleAfter} min`
+        : `último status recebido: pronto; sem novo evento do webhook há mais de ${staleAfter} min`;
     }
   }
 
@@ -152,7 +156,7 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
     ? snapshot.operational_label
     : operationalLabels[state] || orderStatusLabel(sourceStatus, order.status_label);
   if (state === "completed") label = type === "delivery" ? "Entregue" : type === "pickup" ? "Retirado" : "Concluído";
-  return { state, label, confidence, reason, sourceStatus, latestAt, rank: operationalRank[state] || 0 };
+  return { state, label, confidence, reason, sourceStatus, latestAt, rank: operationalRank[state] || 0, needsUpdate, attentionType, ageMinutes: age };
 };
 const orderStatusDisplay = (order) => order?._operational?.label || orderStatusLabel(order?.status, order?.status_label);
 const orderAddress = (order) => {
@@ -549,7 +553,7 @@ export default function Dashboard() {
       paymentMismatchOrders,
       ignoredStaleItems: Math.max(0, realStoredItems - validItems.length),
       ignoredStalePayments: Math.max(0, realStoredPayments - validPayments.length),
-      awaitingStatus: orders.filter((order) => order._operational?.state === "awaiting_confirmation").length,
+      needsUpdateStatus: orders.filter((order) => order._operational?.needsUpdate).length,
     };
   }, [orders, validItems, validPayments, data.items, data.payments, orderById]);
 
@@ -571,7 +575,9 @@ export default function Dashboard() {
   const todayPreparingOrders = todayOrders.filter((order) => order._operational?.state === "preparing");
   const todayReadyOrders = todayOrders.filter((order) => order._operational?.state === "ready" || order._operational?.state === "out_for_delivery");
   const todayCompletedOrders = todayOrders.filter((order) => order._operational?.state === "completed");
-  const todayAwaitingOrders = todayOrders.filter((order) => order._operational?.state === "awaiting_confirmation");
+  const todayNeedsUpdateOrders = todayOrders.filter((order) => order._operational?.needsUpdate);
+  const todayAcceptedWithoutProgress = todayNeedsUpdateOrders.filter((order) => order._operational?.attentionType === "accepted_without_progress");
+  const todayReadyWithoutDelivery = todayNeedsUpdateOrders.filter((order) => order._operational?.attentionType === "ready_without_delivery");
   const todayRevenue = todayValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const todayCancelledValue = todayCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const todayDeliveryFees = todayValidOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
@@ -899,6 +905,7 @@ export default function Dashboard() {
   const filteredOrders = useMemo(() => {
     const rows = orderScope.filter((order) => {
       if (statusFilter === "all") return true;
+      if (statusFilter === "needs_update") return Boolean(order._operational?.needsUpdate);
       if (statusFilter === "ready") return ["ready", "out_for_delivery"].includes(order._operational?.state);
       return order._operational?.state === statusFilter;
     });
@@ -926,7 +933,10 @@ export default function Dashboard() {
       preparing: orderScope.filter((order) => order._operational?.state === "preparing").length,
       ready: orderScope.filter((order) => ["ready", "out_for_delivery"].includes(order._operational?.state)).length,
       completed: orderScope.filter((order) => order._operational?.state === "completed").length,
-      awaiting: orderScope.filter((order) => order._operational?.state === "awaiting_confirmation").length,
+      needsUpdate: orderScope.filter((order) => order._operational?.needsUpdate).length,
+      acceptedWithoutProgress: orderScope.filter((order) => order._operational?.attentionType === "accepted_without_progress").length,
+      readyWithoutDelivery: orderScope.filter((order) => order._operational?.attentionType === "ready_without_delivery").length,
+      unknownStatus: orderScope.filter((order) => order._operational?.state === "awaiting_confirmation").length,
       confirmed: orderScope.filter((order) => order._operational?.confidence === "confirmed").length,
       inferred: orderScope.filter((order) => order._operational?.confidence === "inferred").length,
       cancelled: cancelled.length,
@@ -950,7 +960,6 @@ export default function Dashboard() {
     { value: "preparing", label: "Aceitos", helper: "Em preparação", count: orderSummary.preparing, tone: "cyan" },
     { value: "ready", label: "Prontos", helper: "Aguardando etapa final", count: orderSummary.ready, tone: "emerald" },
     { value: "completed", label: "Finalizados", helper: "Entregues ou retirados", count: orderSummary.completed, tone: "emerald" },
-    { value: "awaiting_confirmation", label: "Sem confirmação", helper: "Webhook sem etapa final", count: orderSummary.awaiting, tone: "slate" },
     { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
   ];
 
@@ -998,13 +1007,12 @@ export default function Dashboard() {
             { value: "preparing", label: "Aceitos", count: todayPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
             { value: "ready", label: "Prontos", count: todayReadyOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
             { value: "completed", label: "Finalizados", count: todayCompletedOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
-            { value: "awaiting_confirmation", label: "Sem confirmação", count: todayAwaitingOrders.length, tone: "border-slate-400/15 bg-slate-400/[0.05] text-slate-300" },
             { value: "cancelled", label: "Cancelados", count: todayCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
           ].map((item) => <button key={item.value} onClick={() => { setOrderPeriod("today"); setStatusFilter(item.value); setSection("orders"); }} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition hover:brightness-125 ${item.tone}`}><span className="truncate text-xs font-semibold">{item.label}</span><strong className="text-lg text-white">{item.count}</strong></button>)}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span><strong className="text-slate-300">{todayOrders.length}</strong> pedido(s) no total</span>
-          {todayAwaitingOrders.length > 0 && <span className="text-amber-200/70">{todayAwaitingOrders.length} sem confirmação final do webhook</span>}
+          {todayNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod("today"); setStatusFilter("needs_update"); setSection("orders"); }} className="font-semibold text-amber-300/80 hover:text-amber-200">{todayNeedsUpdateOrders.length} aguardando nova atualização</button>}
           {todayCancelledOrders.length > 0 && <span className="text-rose-300/70">Cancelados: {money.format(todayCancelledValue)}</span>}
         </div>
       </div>
@@ -1134,8 +1142,10 @@ export default function Dashboard() {
           </div>
 
           <div className="mt-3 rounded-xl border border-white/8 bg-black/10 px-3 py-2.5 text-[11px] leading-5 text-slate-500">
-            <span className="font-semibold text-slate-300">Confiança do status:</span> {orderSummary.confirmed} confirmado(s) diretamente pelo webhook · {orderSummary.inferred} finalização(ões) inferida(s) de balcão/retirada · {orderSummary.awaiting} sem confirmação final. Pedidos sem confirmação não entram como “em preparação” só porque um evento antigo ficou parado.
+            <span className="font-semibold text-slate-300">Leitura do fluxo:</span> {orderSummary.confirmed} status confirmado(s) pelo webhook · {orderSummary.inferred} finalização(ões) inferida(s) de balcão/retirada. O status exibido sempre preserva o último evento recebido.
           </div>
+
+          {orderSummary.needsUpdate > 0 && <button onClick={() => setStatusFilter("needs_update")} className={`mt-3 flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition ${statusFilter === "needs_update" ? "border-amber-300/35 bg-amber-300/[0.10] ring-2 ring-amber-300/10" : "border-amber-400/15 bg-amber-400/[0.05] hover:bg-amber-400/[0.08]"}`}><div><p className="text-xs font-semibold text-amber-200">Atualização pendente do webhook</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{orderSummary.acceptedWithoutProgress} aceito(s) sem avanço · {orderSummary.readyWithoutDelivery} pronto(s) sem confirmação de entrega{orderSummary.unknownStatus ? ` · ${orderSummary.unknownStatus} status não mapeado(s)` : ""}</p></div><strong className="shrink-0 text-lg text-amber-200">{orderSummary.needsUpdate}</strong></button>}
 
           <label className="relative mt-4 block">
             <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
@@ -1509,9 +1519,9 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#080d19] text-slate-200">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(34,211,238,.09),transparent_34%),radial-gradient(circle_at_95%_12%,rgba(217,70,239,.08),transparent_28%)]" />
-      <aside className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-white/8 bg-[#0a101e]/95 p-5 backdrop-blur-xl transition-transform lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-black text-slate-200">
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_10%_0%,rgba(34,211,238,.055),transparent_30%),radial-gradient(circle_at_95%_8%,rgba(217,70,239,.05),transparent_24%)]" />
+      <aside className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-white/8 bg-black/95 p-5 backdrop-blur-xl transition-transform lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 to-fuchsia-400 font-black text-slate-950">N</div><div><p className="font-bold tracking-tight text-white">Next Delivery</p><p className="text-xs text-slate-500">Control</p></div></div>
           <button className="lg:hidden" onClick={() => setMenuOpen(false)}><X className="h-5 w-5" /></button>
@@ -1530,7 +1540,7 @@ export default function Dashboard() {
 
       {menuOpen && <button aria-label="Fechar menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <main className="relative min-w-0 max-w-full lg:ml-72">
-        <header className="sticky top-0 z-20 border-b border-white/8 bg-[#080d19]/85 px-4 py-4 backdrop-blur-xl sm:px-7">
+        <header className="sticky top-0 z-20 border-b border-white/8 bg-black/90 px-4 py-4 backdrop-blur-xl sm:px-7">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between">
             <div className="flex items-center gap-3">
               <button className="rounded-lg p-2 hover:bg-white/5 lg:hidden" onClick={() => setMenuOpen(true)}><Menu className="h-5 w-5" /></button>
@@ -1544,14 +1554,23 @@ export default function Dashboard() {
         <div className="mx-auto max-w-[1500px] p-4 sm:p-7">
           {dataQuery.isLoading && !dataQuery.data ? <Loading /> : dataQuery.isError && !dataQuery.data ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." /> : sections[section]()}
         </div>
+        <footer className="mx-auto max-w-[1500px] px-4 pb-8 sm:px-7 sm:pb-10">
+          <div className="flex flex-col gap-3 border-t border-white/8 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+            <div><span className="font-semibold text-slate-300">Um produto Next</span><span className="mx-2 text-slate-700">•</span><span>Next Flows</span></div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <a href="https://instagram.com/nextflowss" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 transition hover:text-fuchsia-300"><Instagram className="h-3.5 w-3.5" />@nextflowss</a>
+              <a href="https://wa.me/5598991733625" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 transition hover:text-emerald-300"><MessageCircle className="h-3.5 w-3.5" />WhatsApp (98) 99173-3625</a>
+            </div>
+          </div>
+        </footer>
       </main>
 
       {selectedOrder && (
         <div className="next-delivery-overlay fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedOrder(null)}>
-          <div className="next-delivery-drawer h-full border-l border-white/10 bg-[#0d1424]" onClick={(e) => e.stopPropagation()}>
+          <div className="next-delivery-drawer h-full border-l border-white/10 bg-[#080808]" onClick={(e) => e.stopPropagation()}>
             <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs uppercase tracking-[.2em] text-cyan-300">Pedido</p><h2 className="next-delivery-drawer__text mt-1 text-2xl font-bold text-white">#{selectedOrder.order_id}</h2></div><button aria-label="Fechar detalhes do pedido" onClick={() => setSelectedOrder(null)} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button></div>
             <div className="mt-5 flex min-w-0 max-w-full flex-wrap items-center gap-2"><StatusPill status={selectedOrder.status} label={selectedOrder.status_label} order={selectedOrder} /><ServicePill order={selectedOrder} /><span className="next-delivery-drawer__text text-sm text-slate-500">{safeDate(selectedOrder.sold_at)}</span></div>
-            {selectedOrder._operational && <div className={`mt-4 rounded-xl border p-3 text-xs leading-5 ${selectedOrder._operational.confidence === "uncertain" ? "border-amber-400/20 bg-amber-400/[0.06] text-amber-100/80" : selectedOrder._operational.confidence === "inferred" ? "border-violet-400/20 bg-violet-400/[0.06] text-violet-100/80" : "border-cyan-400/15 bg-cyan-400/[0.04] text-slate-400"}`}><strong className="text-slate-200">Confiança do status:</strong> {selectedOrder._operational.confidence === "confirmed" ? "confirmado pelo webhook" : selectedOrder._operational.confidence === "inferred" ? "inferido pela modalidade do pedido" : "sem confirmação final"}. <span className="text-slate-500">{selectedOrder._operational.reason}</span></div>}
+            {selectedOrder._operational && <div className={`mt-4 rounded-xl border p-3 text-xs leading-5 ${selectedOrder._operational.needsUpdate ? "border-amber-400/20 bg-amber-400/[0.06] text-amber-100/80" : selectedOrder._operational.confidence === "inferred" ? "border-violet-400/20 bg-violet-400/[0.06] text-violet-100/80" : "border-cyan-400/15 bg-cyan-400/[0.04] text-slate-400"}`}><strong className="text-slate-200">Leitura do status:</strong> {selectedOrder._operational.confidence === "inferred" ? "finalização inferida pela modalidade" : "último status confirmado pelo webhook"}. {selectedOrder._operational.needsUpdate && <span className="font-semibold text-amber-200">Aguardando nova atualização. </span>}<span className="text-slate-500">{selectedOrder._operational.reason}</span></div>}
             {isCancelled(selectedOrder) && <div className="mt-5 rounded-xl border border-rose-400/20 bg-rose-400/[0.07] p-4 text-sm leading-6 text-rose-100"><strong>Pedido cancelado.</strong> O valor abaixo é apenas histórico e não entra no faturamento.</div>}
             <div className="mt-6 grid min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
               <Detail label={isCancelled(selectedOrder) ? "Valor cancelado" : "Valor"} value={money.format(Number(selectedOrder.sale_value || 0))} />
