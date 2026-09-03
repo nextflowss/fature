@@ -245,8 +245,8 @@ function StatusPill({ status, label, order = null }) {
   const tones = {
     received: "border-amber-400/25 bg-amber-400/10 text-amber-200",
     preparing: "border-cyan-400/25 bg-cyan-400/10 text-cyan-200",
-    ready: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
-    out_for_delivery: "border-violet-400/25 bg-violet-400/10 text-violet-200",
+    ready: "border-violet-400/25 bg-violet-400/10 text-violet-200",
+    out_for_delivery: "border-fuchsia-400/25 bg-fuchsia-400/10 text-fuchsia-200",
     completed: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
     cancelled: "border-rose-400/25 bg-rose-400/10 text-rose-200",
     awaiting_confirmation: "border-slate-400/20 bg-slate-400/10 text-slate-300",
@@ -254,8 +254,8 @@ function StatusPill({ status, label, order = null }) {
   const dots = {
     received: "bg-amber-300",
     preparing: "bg-cyan-300",
-    ready: "bg-emerald-300",
-    out_for_delivery: "bg-violet-300",
+    ready: "bg-violet-300",
+    out_for_delivery: "bg-fuchsia-300",
     completed: "bg-emerald-300",
     cancelled: "bg-rose-300",
     awaiting_confirmation: "bg-slate-400",
@@ -1013,7 +1013,7 @@ export default function Dashboard() {
           {[
             { value: "received", label: "Recebidos", count: todayReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
             { value: "preparing", label: "Aceitos", count: todayPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
-            { value: "ready", label: "Prontos", count: todayReadyOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
+            { value: "ready", label: "Prontos", count: todayReadyOrders.length, tone: "border-violet-400/15 bg-violet-400/[0.06] text-violet-200" },
             { value: "completed", label: "Finalizados", count: todayCompletedOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
             { value: "cancelled", label: "Cancelados", count: todayCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
           ].map((item) => <button key={item.value} onClick={() => { setOrderPeriod("today"); setStatusFilter(item.value); setSection("orders"); }} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition hover:brightness-125 ${item.tone}`}><span className="truncate text-xs font-semibold">{item.label}</span><strong className="text-lg text-white">{item.count}</strong></button>)}
