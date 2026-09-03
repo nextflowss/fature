@@ -321,7 +321,7 @@ function HourlyTooltip({ active, payload }) {
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
   return (
-    <div className="rounded-xl border border-white/10 bg-[#111827] px-3 py-2 shadow-xl">
+    <div className="rounded-xl border border-white/10 bg-black px-3 py-2 shadow-xl">
       <p className="text-xs font-semibold text-white">{row.label}</p>
       <p className="mt-1 text-xs text-fuchsia-200">{row.pedidos} pedido(s)</p>
       <p className="mt-0.5 text-xs text-emerald-300">{money.format(Number(row.receita || 0))}</p>
@@ -1040,7 +1040,7 @@ export default function Dashboard() {
                 <CartesianGrid stroke="#ffffff0d" vertical={false} />
                 <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} width={58} tickFormatter={(v) => `R$${v}`} />
-                <Tooltip formatter={(value) => money.format(Number(value || 0))} contentStyle={{ background: "#111827", border: "1px solid #ffffff18", borderRadius: 12 }} />
+                <Tooltip formatter={(value) => money.format(Number(value || 0))} contentStyle={{ background: "#000000", border: "1px solid #ffffff18", borderRadius: 12 }} />
                 <Area type="monotone" dataKey="vendas" stroke="#22d3ee" strokeWidth={2.5} fill="url(#salesFill)" />
               </AreaChart>
             </ResponsiveContainer>
@@ -1622,7 +1622,7 @@ export default function Dashboard() {
 
       {selectedProduct && (
         <div className="next-delivery-overlay fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedProduct(null)}>
-          <div className="next-delivery-drawer h-full border-l border-white/10 bg-[#0d1424]" onClick={(event) => event.stopPropagation()}>
+          <div className="next-delivery-drawer h-full border-l border-white/10 bg-black" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-xs uppercase tracking-[.2em] text-cyan-300">Histórico do produto</p>
