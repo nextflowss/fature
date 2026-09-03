@@ -1458,7 +1458,7 @@ export default function Dashboard() {
         <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
           <ProductFact label="Itens x venda" value={`${dataAudit.itemMatched}/${dataAudit.itemChecked}`} tone={dataAudit.itemMismatchOrders.length ? "violet" : "cyan"} />
           <ProductFact label="Pagamento x venda" value={`${dataAudit.paymentMatched}/${dataAudit.paymentChecked}`} tone={dataAudit.paymentMismatchOrders.length ? "violet" : "cyan"} />
-          <ProductFact label="Status sem confirmação" value={dataAudit.awaitingStatus} tone={dataAudit.awaitingStatus ? "violet" : "cyan"} />
+          <ProductFact label="Atualização pendente" value={dataAudit.needsUpdateStatus} tone={dataAudit.needsUpdateStatus ? "violet" : "cyan"} />
           <ProductFact label="Registros antigos ignorados" value={dataAudit.ignoredStaleItems + dataAudit.ignoredStalePayments} tone={dataAudit.ignoredStaleItems + dataAudit.ignoredStalePayments ? "violet" : "cyan"} />
         </div>
         {(dataAudit.itemMismatchOrders.length > 0 || dataAudit.paymentMismatchOrders.length > 0) && <p className="mt-3 text-xs leading-5 text-amber-200/70">Há pedido(s) em que o valor do último payload não fecha com os registros normalizados. Eles continuam visíveis, mas ficam sinalizados para conferência em vez de serem tratados como matemática confiável.</p>}
@@ -1605,7 +1605,7 @@ export default function Dashboard() {
                   };
                   return (
                     <div key={entry.id || `${entry.status}-${index}`} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3">
-                      <div className="min-w-0"><StatusPill status={entry.status} label={entry.status_label} order={historicalOrder} />{entry.confidence && <p className="mt-1 text-[10px] text-slate-600">{entry.confidence === "confirmed" ? "Confirmado" : entry.confidence === "inferred" ? "Inferido" : "Sem confirmação"}</p>}</div>
+                      <div className="min-w-0"><StatusPill status={entry.status} label={entry.status_label} order={historicalOrder} />{entry.confidence && <p className="mt-1 text-[10px] text-slate-600">{entry.confidence === "confirmed" ? "Confirmado" : entry.confidence === "inferred" ? "Inferido" : "Status não mapeado"}</p>}</div>
                       <span className="next-delivery-drawer__text text-right text-xs text-slate-500">{safeDate(entry.event_at || entry.created_date)}</span>
                     </div>
                   );
