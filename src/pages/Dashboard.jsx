@@ -966,7 +966,7 @@ export default function Dashboard() {
     { value: "all", label: "Todos", helper: "No período", count: orderSummary.total, tone: "slate" },
     { value: "received", label: "Recebidos", helper: "Ainda não aceitos", count: orderSummary.received, tone: "amber" },
     { value: "preparing", label: "Aceitos", helper: "Em preparação", count: orderSummary.preparing, tone: "cyan" },
-    { value: "ready", label: "Prontos", helper: "Aguardando etapa final", count: orderSummary.ready, tone: "emerald" },
+    { value: "ready", label: "Prontos", helper: "Aguardando etapa final", count: orderSummary.ready, tone: "violet" },
     { value: "completed", label: "Finalizados", helper: "Balcão/retirada concluídos", count: orderSummary.completed, tone: "emerald" },
     { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
   ];
@@ -1116,6 +1116,7 @@ export default function Dashboard() {
       slate: "border-white/10 bg-white/[0.035] text-slate-300",
       amber: "border-amber-400/20 bg-amber-400/[0.07] text-amber-200",
       cyan: "border-cyan-400/20 bg-cyan-400/[0.07] text-cyan-200",
+      violet: "border-violet-400/20 bg-violet-400/[0.07] text-violet-200",
       emerald: "border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-200",
       rose: "border-rose-400/20 bg-rose-400/[0.07] text-rose-200",
     };
