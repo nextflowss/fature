@@ -127,10 +127,15 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
     }
   }
 
-  // Preserve o último estado realmente recebido. Quando o webhook para de avançar,
-  // sinalizamos a falta de atualização sem inventar um novo status operacional.
+  // Preserve o último estado realmente recebido. Balcão/retirada pode ser finalizado
+  // por modalidade; delivery nunca vira "entregue" sem evidência adicional.
   const age = minutesSince(latestAt);
   const service = orderServiceType(order);
+  if (state === "ready" && service === "pickup") {
+    state = "completed";
+    confidence = "inferred";
+    reason = "status 3 em pedido de balcão/retirada; finalização inferida pela modalidade";
+  }
   let needsUpdate = state === "awaiting_confirmation";
   let attentionType = state === "awaiting_confirmation" ? "unknown_status" : null;
   if (state === "preparing") {
@@ -1520,7 +1525,6 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-black text-slate-200">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_10%_0%,rgba(34,211,238,.055),transparent_30%),radial-gradient(circle_at_95%_8%,rgba(217,70,239,.05),transparent_24%)]" />
       <aside className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-white/8 bg-black/95 p-5 backdrop-blur-xl transition-transform lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 to-fuchsia-400 font-black text-slate-950">N</div><div><p className="font-bold tracking-tight text-white">Next Delivery</p><p className="text-xs text-slate-500">Control</p></div></div>
@@ -1567,7 +1571,7 @@ export default function Dashboard() {
 
       {selectedOrder && (
         <div className="next-delivery-overlay fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedOrder(null)}>
-          <div className="next-delivery-drawer h-full border-l border-white/10 bg-[#080808]" onClick={(e) => e.stopPropagation()}>
+          <div className="next-delivery-drawer h-full border-l border-white/10 bg-black" onClick={(e) => e.stopPropagation()}>
             <div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs uppercase tracking-[.2em] text-cyan-300">Pedido</p><h2 className="next-delivery-drawer__text mt-1 text-2xl font-bold text-white">#{selectedOrder.order_id}</h2></div><button aria-label="Fechar detalhes do pedido" onClick={() => setSelectedOrder(null)} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button></div>
             <div className="mt-5 flex min-w-0 max-w-full flex-wrap items-center gap-2"><StatusPill status={selectedOrder.status} label={selectedOrder.status_label} order={selectedOrder} /><ServicePill order={selectedOrder} /><span className="next-delivery-drawer__text text-sm text-slate-500">{safeDate(selectedOrder.sold_at)}</span></div>
             {selectedOrder._operational && <div className={`mt-4 rounded-xl border p-3 text-xs leading-5 ${selectedOrder._operational.needsUpdate ? "border-amber-400/20 bg-amber-400/[0.06] text-amber-100/80" : selectedOrder._operational.confidence === "inferred" ? "border-violet-400/20 bg-violet-400/[0.06] text-violet-100/80" : "border-cyan-400/15 bg-cyan-400/[0.04] text-slate-400"}`}><strong className="text-slate-200">Leitura do status:</strong> {selectedOrder._operational.confidence === "inferred" ? "finalização inferida pela modalidade" : "último status confirmado pelo webhook"}. {selectedOrder._operational.needsUpdate && <span className="font-semibold text-amber-200">Aguardando nova atualização. </span>}<span className="text-slate-500">{selectedOrder._operational.reason}</span></div>}
