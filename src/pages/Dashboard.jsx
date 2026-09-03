@@ -287,13 +287,20 @@ function MetricCard({ icon: Icon, label, value, helper, color = "cyan" }) {
     green: "from-emerald-400/20 to-emerald-400/5 text-emerald-300 border-emerald-400/20",
     rose: "from-rose-400/20 to-rose-400/5 text-rose-300 border-rose-400/20",
   };
+  const valueColors = {
+    cyan: "text-cyan-100",
+    pink: "text-fuchsia-100",
+    violet: "text-violet-100",
+    green: "text-emerald-300",
+    rose: "text-rose-300",
+  };
   return (
     <div className="min-w-0 rounded-2xl border border-white/8 bg-white/[0.035] p-4 shadow-2xl shadow-black/10 sm:p-5">
       <div className={`mb-3 inline-flex rounded-xl border bg-gradient-to-br p-2.5 sm:mb-5 ${colors[color]}`}>
         <Icon className="h-5 w-5" />
       </div>
       <p className="text-sm text-slate-400">{label}</p>
-      <p className="mt-1 break-words text-xl font-bold tracking-tight text-white sm:text-2xl">{value}</p>
+      <p className={`mt-1 break-words text-xl font-bold tracking-tight sm:text-2xl ${valueColors[color] || "text-white"}`}>{value}</p>
       <p className="mt-2 text-xs leading-5 text-slate-500">{helper}</p>
     </div>
   );
@@ -960,7 +967,7 @@ export default function Dashboard() {
     { value: "received", label: "Recebidos", helper: "Ainda não aceitos", count: orderSummary.received, tone: "amber" },
     { value: "preparing", label: "Aceitos", helper: "Em preparação", count: orderSummary.preparing, tone: "cyan" },
     { value: "ready", label: "Prontos", helper: "Aguardando etapa final", count: orderSummary.ready, tone: "emerald" },
-    { value: "completed", label: "Finalizados", helper: "Entregues ou retirados", count: orderSummary.completed, tone: "emerald" },
+    { value: "completed", label: "Finalizados", helper: "Balcão/retirada concluídos", count: orderSummary.completed, tone: "emerald" },
     { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
   ];
 
