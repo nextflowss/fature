@@ -107,18 +107,14 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
     else if (sourceStatus === 2) state = "preparing";
     else if (sourceStatus === 4) state = "cancelled";
     else if (sourceStatus === 3) {
-      const latestFingerprint = latestEvent?.idempotency_key;
-      const occurrences = latestFingerprint
-        ? sortedEvents.filter((event) => Number(event.status) === 3 && event.idempotency_key === latestFingerprint).length
-        : 1;
       const service = orderServiceType(order);
       if (service === "pickup" || /balc[aã]o express/i.test(String(order.customer_name || ""))) {
         state = "completed";
         confidence = "inferred";
         reason = "status 3 em venda de balcão/retirada; finalização inferida pela modalidade";
       } else {
-        state = occurrences >= 2 ? "completed" : "ready";
-        reason = occurrences >= 2 ? "status 3 repetido em ocorrência posterior" : "primeira ocorrência do status 3";
+        state = "ready";
+        reason = "status 3 recebido do webhook; mantido como pronto porque repetição não comprova entrega";
       }
     } else {
       state = "awaiting_confirmation";
@@ -1006,7 +1002,7 @@ export default function Dashboard() {
 
       <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
         <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-white">Operação agora</h2><p className="mt-0.5 text-xs text-slate-500">Toque em um status para abrir os pedidos de hoje.</p></div><Activity className="h-4 w-4 text-cyan-300" /></div>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
           {[
             { value: "received", label: "Recebidos", count: todayReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
             { value: "preparing", label: "Aceitos", count: todayPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
@@ -1020,6 +1016,7 @@ export default function Dashboard() {
           {todayNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod("today"); setStatusFilter("needs_update"); setSection("orders"); }} className="font-semibold text-amber-300/80 hover:text-amber-200">{todayNeedsUpdateOrders.length} aguardando nova atualização</button>}
           {todayCancelledOrders.length > 0 && <span className="text-rose-300/70">Cancelados: {money.format(todayCancelledValue)}</span>}
         </div>
+        {todayNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod("today"); setStatusFilter("needs_update"); setSection("orders"); }} className="mt-3 flex w-full items-start justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.045] px-3 py-3 text-left transition hover:bg-amber-400/[0.07]"><div><p className="text-xs font-semibold text-amber-200">Atenção na atualização do fluxo</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{todayAcceptedWithoutProgress.length} aceito(s) sem novo avanço · {todayReadyWithoutDelivery.length} pronto(s) aguardando confirmação de entrega</p></div><strong className="shrink-0 text-lg text-amber-200">{todayNeedsUpdateOrders.length}</strong></button>}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
@@ -1134,7 +1131,7 @@ export default function Dashboard() {
             <p className="text-xs text-slate-500">{filteredOrders.length} pedido(s) exibido(s)</p>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4 xl:grid-cols-7">
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
             {orderStatusCards.map((card) => (
               <button key={card.value} onClick={() => setStatusFilter(card.value)} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${toneClasses[card.tone]} ${statusFilter === card.value ? "ring-2 ring-white/20" : "opacity-80"}`}>
                 <div className="flex items-start justify-between gap-2">
