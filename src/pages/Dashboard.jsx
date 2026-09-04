@@ -1309,13 +1309,6 @@ export default function Dashboard() {
 
   const renderProducts = () => (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <MetricCard icon={CircleDollarSign} label="Faturamento dos produtos" value={money.format(productSummary.revenue)} helper="Soma dos itens filtrados" color="green" />
-        <MetricCard icon={Package} label="Unidades vendidas" value={productSummary.quantity} helper={`${productSummary.products} produto(s) no resultado`} color="cyan" />
-        <MetricCard icon={BarChart3} label="Ticket médio do produto" value={money.format(productSummary.averageTicket)} helper="Média por produto em cada pedido" color="violet" />
-        <MetricCard icon={ShoppingBag} label="Produto campeão" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? `${productSummary.champion.quantity} unidade(s) vendida(s)` : "Sem vendas no período"} color="pink" />
-      </div>
-
       <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
         <div className="mb-4">
           <h2 className="font-semibold text-white">Análise de produtos</h2>
@@ -1342,6 +1335,15 @@ export default function Dashboard() {
             <option value="low_sales">Menos vendidos</option>
           </select>
         </div>
+        <DateRangeFields period={productPeriod} start={productStart} end={productEnd} onStart={setProductStart} onEnd={setProductEnd} />
+        {(productSearch || productPeriod !== "30d" || productGroup !== "all" || productSort !== "quantity") && <button onClick={() => { setProductSearch(""); setProductPeriod("30d"); setProductStart(defaultDate); setProductEnd(defaultDate); setProductGroup("all"); setProductSort("quantity"); setSelectedProduct(null); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <MetricCard icon={CircleDollarSign} label="Faturamento dos produtos" value={money.format(productSummary.revenue)} helper={`${periodDisplayLabel(productPeriod, productStart, productEnd)} · itens filtrados`} color="green" />
+        <MetricCard icon={Package} label="Unidades vendidas" value={productSummary.quantity} helper={`${productSummary.products} produto(s) no resultado`} color="cyan" />
+        <MetricCard icon={BarChart3} label="Ticket médio do produto" value={money.format(productSummary.averageTicket)} helper="Média por produto em cada pedido" color="violet" />
+        <MetricCard icon={ShoppingBag} label="Produto campeão" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? `${productSummary.champion.quantity} unidade(s) vendida(s)` : "Sem vendas no período"} color="pink" />
       </div>
 
       {filteredProductStats.length ? (
