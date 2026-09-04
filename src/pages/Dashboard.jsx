@@ -1309,7 +1309,7 @@ export default function Dashboard() {
           <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(orderSummary.revenue)} helper={`${periodDisplayLabel(orderPeriod, orderStart, orderEnd)} · cancelados excluídos`} color="green" />
           <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={orderSummary.valid} helper={`${orderSummary.total} recebido(s) no período`} color="cyan" />
           <MetricCard icon={Truck} label="Delivery" value={orderSummary.delivery} helper="Com endereço ou taxa de entrega" color="violet" />
-          <MetricCard icon={Store} label="Retirada balcão" value={orderSummary.pickup} helper={`${orderSummary.counter_express} Balcão Express${orderSummary.table ? ` · ${orderSummary.table} Mesa` : ""}`} color="pink" />
+          <MetricCard icon={Store} label="Retirada" value={orderSummary.pickup + orderSummary.counter_express} helper={`${orderSummary.pickup} Retirada balcão · ${orderSummary.counter_express} Balcão Express${orderSummary.table ? ` · ${orderSummary.table} Mesa` : ""}`} color="pink" />
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
