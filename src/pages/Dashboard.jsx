@@ -1060,38 +1060,51 @@ export default function Dashboard() {
 
   const renderOverview = () => (
     <div className="space-y-6">
+      <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div><h2 className="font-semibold text-white">Período do dashboard</h2><p className="mt-1 text-sm text-slate-500">Todos os cards e gráficos abaixo acompanham este período.</p></div>
+          <p className="text-xs font-semibold text-cyan-300">{overviewPeriodLabel}</p>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
+          <select aria-label="Período da visão geral" value={overviewPeriod} onChange={(event) => setOverviewPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </div>
+        <DateRangeFields period={overviewPeriod} start={overviewStart} end={overviewEnd} onStart={setOverviewStart} onEnd={setOverviewEnd} />
+      </div>
+
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <MetricCard icon={CircleDollarSign} label="Receita hoje" value={money.format(todayRevenue)} helper="Cancelados já excluídos" color="green" />
-        <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={todayValidOrders.length} helper={`${todayOrders.length} pedido(s) recebidos hoje`} color="cyan" />
-        <MetricCard icon={BarChart3} label="Ticket médio" value={money.format(averageTicket)} helper="Somente pedidos válidos" color="violet" />
-        <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(todayDeliveryFees)} helper="Pedidos válidos de hoje" color="pink" />
+        <MetricCard icon={CircleDollarSign} label="Receita" value={money.format(overviewRevenue)} helper={`${overviewPeriodLabel} · cancelados excluídos`} color="green" />
+        <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={overviewValidOrders.length} helper={`${overviewOrders.length} pedido(s) no período`} color="cyan" />
+        <MetricCard icon={BarChart3} label="Ticket médio" value={money.format(overviewAverageTicket)} helper="Somente pedidos válidos" color="violet" />
+        <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(overviewDeliveryFees)} helper={`Pedidos válidos · ${overviewPeriodLabel}`} color="pink" />
       </div>
 
       <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
-        <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-white">Operação agora</h2><p className="mt-0.5 text-xs text-slate-500">Toque em um status para abrir os pedidos de hoje.</p></div><Activity className="h-4 w-4 text-cyan-300" /></div>
+        <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-white">Operação no período</h2><p className="mt-0.5 text-xs text-slate-500">Toque em um status para abrir os pedidos de {overviewPeriodLabel.toLowerCase()}.</p></div><Activity className="h-4 w-4 text-cyan-300" /></div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
           {[
-            { value: "received", label: "Recebidos", count: todayReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
-            { value: "preparing", label: "Aceitos", count: todayPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
-            { value: "ready", label: "Prontos", count: todayReadyOrders.length, tone: "border-violet-400/15 bg-violet-400/[0.06] text-violet-200" },
-            { value: "completed", label: "Finalizados", count: todayCompletedOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
-            { value: "cancelled", label: "Cancelados", count: todayCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
-          ].map((item) => <button key={item.value} onClick={() => { setOrderPeriod("today"); setStatusFilter(item.value); setSection("orders"); }} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition hover:brightness-125 ${item.tone}`}><span className="truncate text-xs font-semibold">{item.label}</span><strong className="text-lg text-white">{item.count}</strong></button>)}
+            { value: "received", label: "Recebidos", count: overviewReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
+            { value: "preparing", label: "Aceitos", count: overviewPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
+            { value: "ready", label: "Prontos", count: overviewReadyOrders.length, tone: "border-violet-400/15 bg-violet-400/[0.06] text-violet-200" },
+            { value: "completed", label: "Finalizados", count: overviewCompletedOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
+            { value: "cancelled", label: "Cancelados", count: overviewCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
+          ].map((item) => <button key={item.value} onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter(item.value); setSection("orders"); }} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition hover:brightness-125 ${item.tone}`}><span className="truncate text-xs font-semibold">{item.label}</span><strong className="text-lg text-white">{item.count}</strong></button>)}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
-          <span><strong className="text-slate-300">{todayOrders.length}</strong> pedido(s) no total</span>
-          {todayNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod("today"); setStatusFilter("needs_update"); setSection("orders"); }} className="font-semibold text-amber-300/80 hover:text-amber-200">{todayNeedsUpdateOrders.length} aguardando nova atualização</button>}
-          {todayCancelledOrders.length > 0 && <span className="text-rose-300/70">Cancelados: {money.format(todayCancelledValue)}</span>}
+          <span><strong className="text-slate-300">{overviewOrders.length}</strong> pedido(s) no total</span>
+          {overviewNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter("needs_update"); setSection("orders"); }} className="font-semibold text-amber-300/80 hover:text-amber-200">{overviewNeedsUpdateOrders.length} aguardando nova atualização</button>}
+          {overviewCancelledOrders.length > 0 && <span className="text-rose-300/70">Cancelados: {money.format(overviewCancelledValue)}</span>}
         </div>
-        {todayNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod("today"); setStatusFilter("needs_update"); setSection("orders"); }} className="mt-3 flex w-full items-start justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.045] px-3 py-3 text-left transition hover:bg-amber-400/[0.07]"><div><p className="text-xs font-semibold text-amber-200">Atenção na atualização do fluxo</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{todayAcceptedWithoutProgress.length} aceito(s) sem novo avanço · {todayReadyWithoutDelivery.length} pronto(s) aguardando confirmação de entrega</p></div><strong className="shrink-0 text-lg text-amber-200">{todayNeedsUpdateOrders.length}</strong></button>}
+        {overviewNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter("needs_update"); setSection("orders"); }} className="mt-3 flex w-full items-start justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.045] px-3 py-3 text-left transition hover:bg-amber-400/[0.07]"><div><p className="text-xs font-semibold text-amber-200">Atenção na atualização do fluxo</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{overviewAcceptedWithoutProgress.length} aceito(s) sem novo avanço · {overviewReadyWithoutDelivery.length} pronto(s) aguardando confirmação de entrega</p></div><strong className="shrink-0 text-lg text-amber-200">{overviewNeedsUpdateOrders.length}</strong></button>}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
         <div className="order-2 rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-white">Receita líquida nos últimos 7 dias</h2>
-              <p className="mt-1 text-sm text-slate-500">Pedidos cancelados não entram no gráfico</p>
+              <h2 className="font-semibold text-white">Receita líquida por dia</h2>
+              <p className="mt-1 text-sm text-slate-500">{overviewPeriodLabel} · pedidos cancelados não entram</p>
             </div>
             <BarChart3 className="h-5 w-5 text-cyan-300" />
           </div>
@@ -1118,7 +1131,7 @@ export default function Dashboard() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="font-semibold text-white">Volume de pedidos por horário</h2>
-              <p className="mt-1 text-sm text-slate-500">Hoje, em intervalos de 1 hora</p>
+              <p className="mt-1 text-sm text-slate-500">{overviewPeriodLabel}, agrupado por hora</p>
             </div>
             <Activity className="h-5 w-5 shrink-0 text-fuchsia-300" />
           </div>
@@ -1162,8 +1175,8 @@ export default function Dashboard() {
           <div><h2 className="font-semibold text-white">Pedidos recentes</h2><p className="mt-1 text-sm text-slate-500">Últimos pedidos capturados</p></div>
           <button onClick={() => setSection("orders")} className="text-sm font-semibold text-cyan-300 hover:text-cyan-200">Ver todos</button>
         </div>
-        {orders.length ? (
-          <OrderTable orders={orders.slice(0, 6)} onSelect={setSelectedOrder} />
+        {overviewOrders.length ? (
+          <OrderTable orders={[...overviewOrders].sort((a, b) => String(b.sold_at || "").localeCompare(String(a.sold_at || ""))).slice(0, 6)} onSelect={setSelectedOrder} />
         ) : (
           <div className="p-5"><Empty title="Nenhum pedido recebido" detail="Configure o webhook e use o botão “Enviar pedido teste” no InstaDelivery." /></div>
         )}
