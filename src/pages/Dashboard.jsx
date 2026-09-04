@@ -1409,7 +1409,12 @@ export default function Dashboard() {
           <p className="text-xs text-slate-500">{financialSummary.entryOrders} pedido(s) com entrada</p>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
+        <label className="relative mt-4 block">
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
+          <input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, pagamento ou origem" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
+        </label>
+
+        <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
           <select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
@@ -1433,8 +1438,9 @@ export default function Dashboard() {
             <option value="cancelled">Somente cancelamentos</option>
           </select>
         </div>
+        <DateRangeFields period={financialPeriod} start={financialStart} end={financialEnd} onStart={setFinancialStart} onEnd={setFinancialEnd} />
 
-        {(financialMethod !== "all" || financialOrigin !== "all" || financialService !== "all" || financialMovement !== "all" || financialSearch) && <button onClick={() => { setFinancialMethod("all"); setFinancialOrigin("all"); setFinancialService("all"); setFinancialMovement("all"); setFinancialSearch(""); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+        {(financialPeriod !== "today" || financialMethod !== "all" || financialOrigin !== "all" || financialService !== "all" || financialMovement !== "all" || financialSearch) && <button onClick={() => { setFinancialPeriod("today"); setFinancialStart(defaultDate); setFinancialEnd(defaultDate); setFinancialMethod("all"); setFinancialOrigin("all"); setFinancialService("all"); setFinancialMovement("all"); setFinancialSearch(""); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -1469,10 +1475,7 @@ export default function Dashboard() {
         </button>
 
         {financialDetailsOpen && <>
-          <div className="border-t border-white/8 p-4 sm:p-5">
-            <label className="relative block"><Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" /><input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, pagamento ou origem" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" /></label>
-            <p className="mt-3 text-xs text-slate-600">{filteredFinancialMovements.length} lançamento(s) encontrado(s)</p>
-          </div>
+          <div className="border-t border-white/8 px-4 py-3 text-xs text-slate-600 sm:px-5">{filteredFinancialMovements.length} lançamento(s) encontrado(s)</div>
 
           {filteredFinancialMovements.length ? <>
           <div className="divide-y divide-white/5 md:hidden">
