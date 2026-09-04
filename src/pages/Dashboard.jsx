@@ -147,8 +147,18 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
     }
   }
 
-  // Preserve o último estado realmente recebido. Balcão/retirada pode ser finalizado
-  // por modalidade; delivery nunca vira "entregue" sem evidência adicional.
+  // O webhook do InstaDelivery mantém o último status operacional (Recebido/Aceito/Pronto/Cancelado)
+  // e não envia um código terminal separado para "Entregue". Quando o dia já encerrou, pedidos
+  // não cancelados são consolidados como finalizados; no dia atual preservamos o status ao vivo.
+  const orderDay = dayKey(order.sold_at);
+  const todayDay = dayKey(new Date());
+  const historicalClosed = Boolean(orderDay && todayDay && orderDay < todayDay);
+  if (historicalClosed && state !== "cancelled") {
+    state = "completed";
+    confidence = "inferred";
+    reason = "período encerrado: pedido não cancelado consolidado como finalizado; o webhook não envia o estado terminal Entregue";
+  }
+
   const age = minutesSince(latestAt);
   const service = orderServiceType(order);
   if (state === "ready" && service === "pickup") {
