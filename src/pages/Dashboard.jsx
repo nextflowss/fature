@@ -1268,24 +1268,44 @@ export default function Dashboard() {
     );
   };
 
-  const renderCustomers = () => customerStats.length ? (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {customerStats.map((customer) => (
-        <div key={customer.id} className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-400/10 font-bold text-fuchsia-300">{(customer.name || "?").slice(0, 1).toUpperCase()}</div>
-            <span className="text-right text-xs leading-5 text-slate-600">{customer.orders_count} válido(s){customer.cancelled_count ? <><br /><span className="text-rose-300/70">{customer.cancelled_count} cancelado(s)</span></> : null}</span>
-          </div>
-          <h3 className="mt-4 font-semibold text-white">{customer.name || "Cliente sem nome"}</h3>
-          <p className="mt-1 text-sm text-slate-400">{maskPhone(customer.phone)}</p>
-          <div className="mt-4 border-t border-white/8 pt-4 text-sm">
-            <div className="flex justify-between"><span className="text-slate-500">Total comprado</span><strong className="text-emerald-300">{money.format(customer.total_spent)}</strong></div>
-            <div className="mt-2 flex justify-between"><span className="text-slate-500">Último pedido</span><span className="text-slate-300">{safeDate(customer.last_order_at)}</span></div>
-          </div>
+  const renderCustomers = () => (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div><h2 className="font-semibold text-white">Filtros de clientes</h2><p className="mt-1 text-sm text-slate-500">Veja quem comprou no período escolhido.</p></div>
+          <p className="text-xs text-slate-500">{customerStats.length} cliente(s)</p>
         </div>
-      ))}
+        <label className="relative mt-4 block">
+          <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
+          <input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Buscar cliente ou telefone" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
+        </label>
+        <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
+          <select aria-label="Período dos clientes" value={customerPeriod} onChange={(event) => setCustomerPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </div>
+        <DateRangeFields period={customerPeriod} start={customerStart} end={customerEnd} onStart={setCustomerStart} onEnd={setCustomerEnd} />
+        {(customerSearch || customerPeriod !== "30d") && <button onClick={() => { setCustomerSearch(""); setCustomerPeriod("30d"); setCustomerStart(defaultDate); setCustomerEnd(defaultDate); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+      </div>
+
+      {customerStats.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {customerStats.map((customer) => (
+          <div key={customer.id} className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-400/10 font-bold text-fuchsia-300">{(customer.name || "?").slice(0, 1).toUpperCase()}</div>
+              <span className="text-right text-xs leading-5 text-slate-600">{customer.orders_count} válido(s){customer.cancelled_count ? <><br /><span className="text-rose-300/70">{customer.cancelled_count} cancelado(s)</span></> : null}</span>
+            </div>
+            <h3 className="mt-4 font-semibold text-white">{customer.name || "Cliente sem nome"}</h3>
+            <p className="mt-1 text-sm text-slate-400">{maskPhone(customer.phone)}</p>
+            <div className="mt-4 border-t border-white/8 pt-4 text-sm">
+              <div className="flex justify-between"><span className="text-slate-500">Total comprado</span><strong className="text-emerald-300">{money.format(customer.total_spent)}</strong></div>
+              <div className="mt-2 flex justify-between"><span className="text-slate-500">Último pedido</span><span className="text-slate-300">{safeDate(customer.last_order_at)}</span></div>
+            </div>
+          </div>
+        ))}
+      </div> : <Empty title="Nenhum cliente encontrado" detail="Altere o período ou a busca para visualizar outros clientes." />}
     </div>
-  ) : <Empty title="Nenhum cliente registrado" detail="Os clientes serão criados automaticamente a partir dos pedidos." />;
+  );
 
   const renderProducts = () => (
     <div className="space-y-5">
