@@ -648,23 +648,44 @@ export default function Dashboard() {
   const lastEvent = data.events[0];
   const connected = data.stores.some((store) => store.connection_status === "connected");
 
+  const overviewReferenceKey = useMemo(() => {
+    if (overviewPeriod === "yesterday") {
+      const date = new Date();
+      date.setDate(date.getDate() - 1);
+      return dayKey(date);
+    }
+    if (overviewPeriod === "custom") return overviewEnd || overviewStart || dayKey(new Date());
+    return dayKey(new Date());
+  }, [overviewPeriod, overviewStart, overviewEnd]);
+
   const chartData = useMemo(() => {
-    const byDay = new Map();
-    overviewValidOrders.forEach((order) => {
-      const key = dayKey(order.sold_at);
-      if (!key) return;
-      const current = byDay.get(key) || { key, vendas: 0, pedidos: 0 };
-      current.vendas += Number(order.sale_value || 0);
-      current.pedidos += 1;
-      byDay.set(key, current);
+    const referenceDate = new Date(`${overviewReferenceKey}T12:00:00-03:00`);
+    const referenceWeekday = referenceDate.getUTCDay();
+    const weekStart = new Date(referenceDate);
+    weekStart.setUTCDate(weekStart.getUTCDate() - referenceWeekday);
+    const weekdayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(weekStart);
+      date.setUTCDate(weekStart.getUTCDate() + index);
+      const key = dayKey(date);
+      const isAfterReference = key > overviewReferenceKey;
+      const dayOrders = orders.filter((order) => dayKey(order.sold_at) === key && !isCancelled(order));
+      return {
+        key,
+        label: weekdayLabels[index],
+        dateLabel: new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(date),
+        vendas: isAfterReference ? null : dayOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
+        pedidos: isAfterReference ? null : dayOrders.length,
+      };
     });
-    return [...byDay.values()]
-      .sort((a, b) => a.key.localeCompare(b.key))
-      .map((row) => ({
-        ...row,
-        label: new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(`${row.key}T12:00:00-03:00`)),
-      }));
-  }, [overviewValidOrders]);
+  }, [orders, overviewReferenceKey]);
+
+  const chartWeekLabel = useMemo(() => {
+    const first = chartData[0]?.dateLabel;
+    const last = chartData[6]?.dateLabel;
+    return first && last ? `${first} a ${last}` : overviewPeriodLabel;
+  }, [chartData, overviewPeriodLabel]);
 
   const hourlyData = useMemo(() => Array.from({ length: 24 }, (_, hour) => {
     const end = (hour + 1) % 24;
@@ -1103,8 +1124,8 @@ export default function Dashboard() {
         <div className="order-2 rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-white">Receita líquida por dia</h2>
-              <p className="mt-1 text-sm text-slate-500">{overviewPeriodLabel} · pedidos cancelados não entram</p>
+              <h2 className="font-semibold text-white">Receita líquida na semana</h2>
+              <p className="mt-1 text-sm text-slate-500">{chartWeekLabel} · domingo a sábado · cancelados não entram</p>
             </div>
             <BarChart3 className="h-5 w-5 text-cyan-300" />
           </div>
@@ -1118,7 +1139,7 @@ export default function Dashboard() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="#ffffff0d" vertical={false} />
-                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
+                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 11 }} interval={0} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} width={58} tickFormatter={(v) => `R$${v}`} />
                 <Tooltip formatter={(value) => money.format(Number(value || 0))} contentStyle={{ background: "#000000", border: "1px solid #ffffff18", borderRadius: 12 }} />
                 <Area type="monotone" dataKey="vendas" stroke="#22d3ee" strokeWidth={2.5} fill="url(#salesFill)" />
