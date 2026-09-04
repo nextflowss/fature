@@ -1173,7 +1173,7 @@ export default function Dashboard() {
       <div className="rounded-2xl border border-white/8 bg-white/[0.035]">
         <div className="flex items-center justify-between border-b border-white/8 p-5">
           <div><h2 className="font-semibold text-white">Pedidos recentes</h2><p className="mt-1 text-sm text-slate-500">Últimos pedidos capturados</p></div>
-          <button onClick={() => setSection("orders")} className="text-sm font-semibold text-cyan-300 hover:text-cyan-200">Ver todos</button>
+          <button onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter("all"); setSection("orders"); }} className="text-sm font-semibold text-cyan-300 hover:text-cyan-200">Ver todos</button>
         </div>
         {overviewOrders.length ? (
           <OrderTable orders={[...overviewOrders].sort((a, b) => String(b.sold_at || "").localeCompare(String(a.sold_at || ""))).slice(0, 6)} onSelect={setSelectedOrder} />
@@ -1734,7 +1734,7 @@ export default function Dashboard() {
               <div className="min-w-0">
                 <p className="text-xs uppercase tracking-[.2em] text-cyan-300">Histórico do produto</p>
                 <h2 className="mt-1 break-words text-2xl font-bold text-white">{selectedProduct.description}</h2>
-                <p className="mt-2 text-sm text-slate-500">{selectedProduct.group_name} · {productPeriodOptions.find((option) => option.value === productPeriod)?.label}</p>
+                <p className="mt-2 text-sm text-slate-500">{selectedProduct.group_name} · {periodDisplayLabel(productPeriod, productStart, productEnd)}</p>
               </div>
               <button onClick={() => setSelectedProduct(null)} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button>
             </div>
