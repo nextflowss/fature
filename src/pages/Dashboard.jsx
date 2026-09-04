@@ -1196,13 +1196,6 @@ export default function Dashboard() {
     const filtersActive = search || statusFilter !== "all" || orderPeriod !== "today" || serviceFilter !== "all" || originFilter !== "all" || orderSort !== "recent";
     return (
       <div className="space-y-5">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(orderSummary.revenue)} helper="Cancelados excluídos" color="green" />
-          <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={orderSummary.valid} helper={`${orderSummary.total} recebido(s) no período`} color="cyan" />
-          <MetricCard icon={Truck} label="Delivery" value={orderSummary.delivery} helper="Com endereço ou taxa de entrega" color="violet" />
-          <MetricCard icon={Store} label="Retirada" value={orderSummary.pickup} helper={orderSummary.unknown ? `${orderSummary.unknown} sem tipo informado` : "Pedidos de balcão"} color="pink" />
-        </div>
-
         <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -1211,24 +1204,6 @@ export default function Dashboard() {
             </div>
             <p className="text-xs text-slate-500">{filteredOrders.length} pedido(s) exibido(s)</p>
           </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
-            {orderStatusCards.map((card) => (
-              <button key={card.value} onClick={() => setStatusFilter(card.value)} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${toneClasses[card.tone]} ${statusFilter === card.value ? "ring-2 ring-white/20" : "opacity-80"}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <p className="truncate text-xs font-semibold">{card.label}</p>
-                  <strong className="text-lg leading-none text-white">{card.count}</strong>
-                </div>
-                <p className="mt-1 truncate text-[10px] text-slate-500">{card.helper}</p>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-3 rounded-xl border border-white/8 bg-black/10 px-3 py-2.5 text-[11px] leading-5 text-slate-500">
-            <span className="font-semibold text-slate-300">Leitura do fluxo:</span> {orderSummary.confirmed} status confirmado(s) pelo webhook · {orderSummary.inferred} finalização(ões) inferida(s) de balcão/retirada. O status exibido sempre preserva o último evento recebido.
-          </div>
-
-          {orderSummary.needsUpdate > 0 && <button onClick={() => setStatusFilter("needs_update")} className={`mt-3 flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition ${statusFilter === "needs_update" ? "border-amber-300/35 bg-amber-300/[0.10] ring-2 ring-amber-300/10" : "border-amber-400/15 bg-amber-400/[0.05] hover:bg-amber-400/[0.08]"}`}><div><p className="text-xs font-semibold text-amber-200">Atualização pendente do webhook</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{orderSummary.acceptedWithoutProgress} aceito(s) sem avanço · {orderSummary.readyWithoutDelivery} pronto(s) sem confirmação de entrega{orderSummary.unknownStatus ? ` · ${orderSummary.unknownStatus} status não mapeado(s)` : ""}</p></div><strong className="shrink-0 text-lg text-amber-200">{orderSummary.needsUpdate}</strong></button>}
 
           <label className="relative mt-4 block">
             <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
@@ -1256,8 +1231,34 @@ export default function Dashboard() {
               <option value="lowest_value">Menor valor</option>
             </select>
           </div>
+          <DateRangeFields period={orderPeriod} start={orderStart} end={orderEnd} onStart={setOrderStart} onEnd={setOrderEnd} />
 
-          {filtersActive && <button onClick={() => { setSearch(""); setStatusFilter("all"); setOrderPeriod("today"); setServiceFilter("all"); setOriginFilter("all"); setOrderSort("recent"); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
+            {orderStatusCards.map((card) => (
+              <button key={card.value} onClick={() => setStatusFilter(card.value)} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${toneClasses[card.tone]} ${statusFilter === card.value ? "ring-2 ring-white/20" : "opacity-80"}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="truncate text-xs font-semibold">{card.label}</p>
+                  <strong className="text-lg leading-none text-white">{card.count}</strong>
+                </div>
+                <p className="mt-1 truncate text-[10px] text-slate-500">{card.helper}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 rounded-xl border border-white/8 bg-black/10 px-3 py-2.5 text-[11px] leading-5 text-slate-500">
+            <span className="font-semibold text-slate-300">Leitura do fluxo:</span> {orderSummary.confirmed} status confirmado(s) pelo webhook · {orderSummary.inferred} finalização(ões) inferida(s) de balcão/retirada. O status exibido sempre preserva o último evento recebido.
+          </div>
+
+          {orderSummary.needsUpdate > 0 && <button onClick={() => setStatusFilter("needs_update")} className={`mt-3 flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition ${statusFilter === "needs_update" ? "border-amber-300/35 bg-amber-300/[0.10] ring-2 ring-amber-300/10" : "border-amber-400/15 bg-amber-400/[0.05] hover:bg-amber-400/[0.08]"}`}><div><p className="text-xs font-semibold text-amber-200">Atualização pendente do webhook</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{orderSummary.acceptedWithoutProgress} aceito(s) sem avanço · {orderSummary.readyWithoutDelivery} pronto(s) sem confirmação de entrega{orderSummary.unknownStatus ? ` · ${orderSummary.unknownStatus} status não mapeado(s)` : ""}</p></div><strong className="shrink-0 text-lg text-amber-200">{orderSummary.needsUpdate}</strong></button>}
+
+          {filtersActive && <button onClick={() => { setSearch(""); setStatusFilter("all"); setOrderPeriod("today"); setOrderStart(defaultDate); setOrderEnd(defaultDate); setServiceFilter("all"); setOriginFilter("all"); setOrderSort("recent"); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(orderSummary.revenue)} helper={`${periodDisplayLabel(orderPeriod, orderStart, orderEnd)} · cancelados excluídos`} color="green" />
+          <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={orderSummary.valid} helper={`${orderSummary.total} recebido(s) no período`} color="cyan" />
+          <MetricCard icon={Truck} label="Delivery" value={orderSummary.delivery} helper="Com endereço ou taxa de entrega" color="violet" />
+          <MetricCard icon={Store} label="Retirada" value={orderSummary.pickup} helper={orderSummary.unknown ? `${orderSummary.unknown} sem tipo informado` : "Pedidos de balcão"} color="pink" />
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
