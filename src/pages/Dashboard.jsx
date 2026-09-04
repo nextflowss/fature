@@ -76,7 +76,7 @@ const orderFulfillmentType = (order) => {
   if (origin === 2 && (/balc[aã]o\s*express/i.test(name) || phone === "11111111111")) return "counter_express";
   if (origin === 1) return "pickup";
   if (origin === 2 && (order?.scheduled_for || raw.agendamento || /retir|viagem/i.test(notes))) return "pickup";
-  if (origin === 2 && (name || phone)) return "pdv_unclassified";
+  if (origin === 2 && (name || phone)) return "pickup";
   return "unknown";
 };
 const orderFulfillmentLabel = (order) => ({
@@ -84,7 +84,6 @@ const orderFulfillmentLabel = (order) => ({
   pickup: "Retirada balcão",
   counter_express: "Balcão Express",
   table: "Mesa",
-  pdv_unclassified: "Retirada/Mesa · PDV não identificou",
   unknown: "Não identificado",
 }[orderFulfillmentType(order)] || "Não identificado");
 const orderServiceType = (order) => orderFulfillmentType(order) === "delivery"
@@ -331,7 +330,6 @@ function ServicePill({ order }) {
     pickup: "border-cyan-400/20 bg-cyan-400/10 text-cyan-200",
     counter_express: "border-fuchsia-400/20 bg-fuchsia-400/10 text-fuchsia-200",
     table: "border-amber-400/20 bg-amber-400/10 text-amber-200",
-    pdv_unclassified: "border-slate-300/20 bg-slate-300/[0.07] text-slate-300",
     unknown: "border-slate-400/20 bg-slate-400/10 text-slate-400",
   }[type];
   const Icon = type === "delivery" ? Truck : Store;
@@ -1043,7 +1041,7 @@ export default function Dashboard() {
       const type = orderFulfillmentType(order);
       acc[type] = (acc[type] || 0) + 1;
       return acc;
-    }, { delivery: 0, pickup: 0, counter_express: 0, table: 0, pdv_unclassified: 0, unknown: 0 });
+    }, { delivery: 0, pickup: 0, counter_express: 0, table: 0, unknown: 0 });
     return {
       total: orderScope.length,
       valid: valid.length,
@@ -1271,7 +1269,6 @@ export default function Dashboard() {
               <option value="pickup">Retirada balcão</option>
               <option value="counter_express">Balcão Express</option>
               <option value="table">Mesa</option>
-              <option value="pdv_unclassified">Retirada/Mesa · PDV não identificou</option>
               <option value="unknown">Não identificado</option>
             </select>
             <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
@@ -1312,7 +1309,7 @@ export default function Dashboard() {
           <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(orderSummary.revenue)} helper={`${periodDisplayLabel(orderPeriod, orderStart, orderEnd)} · cancelados excluídos`} color="green" />
           <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={orderSummary.valid} helper={`${orderSummary.total} recebido(s) no período`} color="cyan" />
           <MetricCard icon={Truck} label="Delivery" value={orderSummary.delivery} helper="Com endereço ou taxa de entrega" color="violet" />
-          <MetricCard icon={Store} label="Retirada balcão" value={orderSummary.pickup} helper={`${orderSummary.counter_express} Balcão Express · ${orderSummary.pdv_unclassified} PDV sem modalidade`} color="pink" />
+          <MetricCard icon={Store} label="Retirada balcão" value={orderSummary.pickup} helper={`${orderSummary.counter_express} Balcão Express${orderSummary.table ? ` · ${orderSummary.table} Mesa` : ""}`} color="pink" />
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
@@ -1495,7 +1492,7 @@ export default function Dashboard() {
           </select>
         </div>
         <DateRangeFields period={financialPeriod} start={financialStart} end={financialEnd} onStart={setFinancialStart} onEnd={setFinancialEnd} />
-        <p className="mt-3 text-[11px] leading-5 text-slate-500"><strong className="text-slate-300">Origem</strong> = onde o pedido foi lançado (Cardápio online ou PDV). <strong className="text-slate-300">Modalidade</strong> = Delivery, Retirada balcão, Balcão Express ou Mesa. O webhook atual não envia um campo de Mesa; casos de PDV sem sinal suficiente ficam identificados como “Retirada/Mesa · PDV não identificou”.</p>
+        <p className="mt-3 text-[11px] leading-5 text-slate-500"><strong className="text-slate-300">Origem</strong> = onde o pedido foi lançado (Cardápio online ou PDV). <strong className="text-slate-300">Modalidade</strong> = Delivery, Retirada balcão, Balcão Express ou Mesa. No PDV, pedido identificado sem endereço/taxa e que não seja Balcão Express é tratado como Retirada balcão; Mesa só é usada quando houver marcador explícito.</p>
 
         {(financialPeriod !== "today" || financialMethod !== "all" || financialOrigin !== "all" || financialService !== "all" || financialMovement !== "all" || financialSearch) && <button onClick={() => { setFinancialPeriod("today"); setFinancialStart(defaultDate); setFinancialEnd(defaultDate); setFinancialMethod("all"); setFinancialOrigin("all"); setFinancialService("all"); setFinancialMovement("all"); setFinancialSearch(""); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
