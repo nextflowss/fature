@@ -648,44 +648,22 @@ export default function Dashboard() {
   const lastEvent = data.events[0];
   const connected = data.stores.some((store) => store.connection_status === "connected");
 
-  const overviewReferenceKey = useMemo(() => {
-    if (overviewPeriod === "yesterday") {
-      const date = new Date();
-      date.setDate(date.getDate() - 1);
-      return dayKey(date);
-    }
-    if (overviewPeriod === "custom") return overviewEnd || overviewStart || dayKey(new Date());
-    return dayKey(new Date());
-  }, [overviewPeriod, overviewStart, overviewEnd]);
-
   const chartData = useMemo(() => {
-    const referenceDate = new Date(`${overviewReferenceKey}T12:00:00-03:00`);
-    const referenceWeekday = referenceDate.getUTCDay();
-    const weekStart = new Date(referenceDate);
-    weekStart.setUTCDate(weekStart.getUTCDate() - referenceWeekday);
-    const weekdayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-
-    return Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(weekStart);
-      date.setUTCDate(weekStart.getUTCDate() + index);
+    const rows = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const date = new Date();
+      date.setDate(date.getDate() - offset);
       const key = dayKey(date);
-      const isAfterReference = key > overviewReferenceKey;
-      const dayOrders = orders.filter((order) => dayKey(order.sold_at) === key && !isCancelled(order));
-      return {
+      const dayOrders = orders.filter((item) => dayKey(item.sold_at) === key && !isCancelled(item));
+      rows.push({
         key,
-        label: weekdayLabels[index],
-        dateLabel: new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(date),
-        vendas: isAfterReference ? null : dayOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
-        pedidos: isAfterReference ? null : dayOrders.length,
-      };
-    });
-  }, [orders, overviewReferenceKey]);
-
-  const chartWeekLabel = useMemo(() => {
-    const first = chartData[0]?.dateLabel;
-    const last = chartData[6]?.dateLabel;
-    return first && last ? `${first} a ${last}` : overviewPeriodLabel;
-  }, [chartData, overviewPeriodLabel]);
+        label: new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(date).replace(".", ""),
+        vendas: dayOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
+        pedidos: dayOrders.length,
+      });
+    }
+    return rows;
+  }, [orders]);
 
   const hourlyData = useMemo(() => Array.from({ length: 24 }, (_, hour) => {
     const end = (hour + 1) % 24;
@@ -1124,8 +1102,8 @@ export default function Dashboard() {
         <div className="order-2 rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-white">Receita líquida na semana</h2>
-              <p className="mt-1 text-sm text-slate-500">{chartWeekLabel} · domingo a sábado · cancelados não entram</p>
+              <h2 className="font-semibold text-white">Receita líquida nos últimos 7 dias</h2>
+              <p className="mt-1 text-sm text-slate-500">Pedidos cancelados não entram no gráfico</p>
             </div>
             <BarChart3 className="h-5 w-5 text-cyan-300" />
           </div>
@@ -1139,7 +1117,7 @@ export default function Dashboard() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="#ffffff0d" vertical={false} />
-                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 11 }} interval={0} />
+                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} width={58} tickFormatter={(v) => `R$${v}`} />
                 <Tooltip formatter={(value) => money.format(Number(value || 0))} contentStyle={{ background: "#000000", border: "1px solid #ffffff18", borderRadius: 12 }} />
                 <Area type="monotone" dataKey="vendas" stroke="#22d3ee" strokeWidth={2.5} fill="url(#salesFill)" />
