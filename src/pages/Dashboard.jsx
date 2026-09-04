@@ -792,10 +792,24 @@ export default function Dashboard() {
       .sort((a, b) => b.net - a.net || a.label.localeCompare(b.label, "pt-BR"));
   }, [financialOperationalRows]);
 
-  const financialScopeRows = useMemo(() => financialOperationalRows.filter((row) => {
-    const code = row.methodCode || "unknown";
-    return financialMethod === "all" || code === financialMethod;
-  }), [financialOperationalRows, financialMethod]);
+  const financialScopeRows = useMemo(() => {
+    const term = financialSearch.toLowerCase().trim();
+    return financialOperationalRows.filter((row) => {
+      const code = row.methodCode || "unknown";
+      const matchesMethod = financialMethod === "all" || code === financialMethod;
+      const matchesMovement = financialMovement === "all" || row.type === financialMovement;
+      const matchesSearch = !term || [
+        row.order.order_id,
+        row.order.customer_name,
+        row.order.customer_phone,
+        row.order.marketplace_id,
+        row.order.origin,
+        paymentMethodLabel(code),
+        orderChannelLabel(row.order),
+      ].some((value) => String(value ?? "").toLowerCase().includes(term));
+      return matchesMethod && matchesMovement && matchesSearch;
+    });
+  }, [financialOperationalRows, financialMethod, financialMovement, financialSearch]);
 
   const financialSummary = useMemo(() => {
     const entryRows = financialScopeRows.filter((row) => row.type === "entry");
@@ -853,22 +867,8 @@ export default function Dashboard() {
       .sort((a, b) => b.net - a.net || b.orders - a.orders);
   }, [financialScopeRows]);
 
-  const filteredFinancialMovements = useMemo(() => {
-    const term = financialSearch.toLowerCase().trim();
-    return financialScopeRows.filter((row) => {
-      const code = row.methodCode || "unknown";
-      const matchesMovement = financialMovement === "all" || row.type === financialMovement;
-      const matchesSearch = !term || [
-        row.order.order_id,
-        row.order.customer_name,
-        row.order.marketplace_id,
-        row.order.origin,
-        paymentMethodLabel(code),
-        orderChannelLabel(row.order),
-      ].some((value) => String(value ?? "").toLowerCase().includes(term));
-      return matchesMovement && matchesSearch;
-    }).sort((a, b) => String(b.movementAt || "").localeCompare(String(a.movementAt || "")));
-  }, [financialScopeRows, financialMovement, financialSearch]);
+  const filteredFinancialMovements = useMemo(() => [...financialScopeRows]
+    .sort((a, b) => String(b.movementAt || "").localeCompare(String(a.movementAt || ""))), [financialScopeRows]);
 
   const customerStats = useMemo(() => {
     const term = customerSearch.toLowerCase().trim();
