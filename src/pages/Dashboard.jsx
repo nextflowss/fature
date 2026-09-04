@@ -54,20 +54,43 @@ const orderStatusLabel = (status, label) => {
   const known = { 1: "Recebido", 2: "Aceito / em preparação", 3: "Pronto", 4: "Cancelado" };
   return known[Number(status)] || label || `Status ${status ?? "—"}`;
 };
-const orderServiceType = (order) => {
+const orderHasDeliveryAddress = (order) => {
   const raw = order?.raw_last_payload || {};
-  const hasAddress = Boolean(
+  return Boolean(
     raw.logradouro_destinatario || raw.bairro_destinatario || raw.cep_destinatario
-    || raw.endereco_destinatario || raw.address
+    || raw.endereco_destinatario || raw.address || Number(order?.delivery_fee || 0) > 0
   );
-  if (hasAddress || Number(order?.delivery_fee || 0) > 0) return "delivery";
-  if (/balc[aã]o/i.test(String(order?.customer_name || ""))) return "pickup";
+};
+const orderFulfillmentType = (order) => {
+  const raw = order?.raw_last_payload || {};
+  const origin = Number(order?.origin);
+  const name = String(order?.customer_name || raw.nome_destinatario || "").trim();
+  const phone = String(order?.customer_phone || raw.telefone_destinatario || "").replace(/\D/g, "");
+  const notes = String(order?.notes || raw.observacoes_venda || "");
+  const explicitTable = Boolean(
+    raw.mesa || raw.numero_mesa || raw.id_mesa || raw.mesa_id || raw.comanda
+    || /(^|\b)mesa\s*\d*\b/i.test(`${name} ${notes}`)
+  );
+  if (explicitTable) return "table";
+  if (orderHasDeliveryAddress(order)) return "delivery";
+  if (origin === 2 && (/balc[aã]o\s*express/i.test(name) || phone === "11111111111")) return "counter_express";
+  if (origin === 1) return "pickup";
+  if (origin === 2 && (name || phone)) return "pickup";
   return "unknown";
 };
-const orderServiceLabel = (order) => {
-  const type = orderServiceType(order);
-  return type === "delivery" ? "Delivery" : type === "pickup" ? "Retirada" : "Não informado";
-};
+const orderFulfillmentLabel = (order) => ({
+  delivery: "Delivery",
+  pickup: "Retirada balcão",
+  counter_express: "Balcão Express",
+  table: "Mesa",
+  unknown: "Não identificado",
+}[orderFulfillmentType(order)] || "Não identificado");
+const orderServiceType = (order) => orderFulfillmentType(order) === "delivery"
+  ? "delivery"
+  : ["pickup", "counter_express", "table"].includes(orderFulfillmentType(order))
+    ? "pickup"
+    : "unknown";
+const orderServiceLabel = (order) => orderFulfillmentLabel(order);
 const operationalLabels = {
   received: "Recebido",
   preparing: "Aceito / em preparação",
@@ -294,14 +317,16 @@ function StatusPill({ status, label, order = null }) {
 }
 
 function ServicePill({ order }) {
-  const type = orderServiceType(order);
-  const classes = type === "delivery"
-    ? "border-violet-400/20 bg-violet-400/10 text-violet-200"
-    : type === "pickup"
-      ? "border-fuchsia-400/20 bg-fuchsia-400/10 text-fuchsia-200"
-      : "border-slate-400/20 bg-slate-400/10 text-slate-400";
+  const type = orderFulfillmentType(order);
+  const classes = {
+    delivery: "border-violet-400/20 bg-violet-400/10 text-violet-200",
+    pickup: "border-cyan-400/20 bg-cyan-400/10 text-cyan-200",
+    counter_express: "border-fuchsia-400/20 bg-fuchsia-400/10 text-fuchsia-200",
+    table: "border-amber-400/20 bg-amber-400/10 text-amber-200",
+    unknown: "border-slate-400/20 bg-slate-400/10 text-slate-400",
+  }[type];
   const Icon = type === "delivery" ? Truck : Store;
-  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${classes}`}><Icon className="h-3 w-3" />{orderServiceLabel(order)}</span>;
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${classes}`}><Icon className="h-3 w-3" />{orderFulfillmentLabel(order)}</span>;
 }
 
 function MetricCard({ icon: Icon, label, value, helper, color = "cyan" }) {
@@ -705,18 +730,35 @@ export default function Dashboard() {
 
     const movements = orders.flatMap((order) => {
       const payments = paymentsByOrder.get(String(order.order_id)) || [];
-      const paymentRows = payments.length ? payments.map((payment) => ({
-        payment,
-        methodCode: String(payment.method_code || ""),
-        amount: Number(payment.amount || 0),
-        change: Number(payment.change_value || 0),
-        baseKey: payment.id || `${order.id}-${payment.payment_index}`,
-      })) : [{
+      const raw = order.raw_last_payload || {};
+      const rawMethods = Array.isArray(raw.forma_pagamento) ? raw.forma_pagamento : (Array.isArray(order.payment_methods) ? order.payment_methods : []);
+      const rawAmounts = Array.isArray(raw.valor_pago) ? raw.valor_pago : [];
+      const normalizedByIndex = new Map(payments.map((payment) => [Number(payment.payment_index), payment]));
+      const sourceLength = Math.max(payments.length, rawMethods.length, rawAmounts.length);
+      const paymentRows = sourceLength > 0 ? Array.from({ length: sourceLength }, (_, index) => {
+        const payment = normalizedByIndex.get(index) || null;
+        const methodCode = String(payment?.method_code || rawMethods[index] || "");
+        const rawAmount = Number(rawAmounts[index]);
+        const amount = payment
+          ? Number(payment.amount || 0)
+          : Number.isFinite(rawAmount)
+            ? rawAmount
+            : sourceLength === 1 ? Number(order.sale_value || 0) : 0;
+        return {
+          payment,
+          methodCode,
+          amount,
+          change: payment ? Number(payment.change_value || 0) : Number(order.change_value || raw.valor_troco || 0),
+          baseKey: payment?.id || `payload-${order.id}-${index}`,
+          recoveredFromPayload: !payment && Boolean(methodCode),
+        };
+      }) : [{
         payment: null,
         methodCode: "",
         amount: Number(order.sale_value || 0),
         change: Number(order.change_value || 0),
         baseKey: `fallback-${order.id}`,
+        recoveredFromPayload: false,
       }];
 
       const entryRows = paymentRows.map((row) => ({
@@ -756,7 +798,7 @@ export default function Dashboard() {
 
   const financialOperationalRows = useMemo(() => financialPaymentRows.filter((row) => {
     const matchesOrigin = financialOrigin === "all" || orderOriginKey(row.order) === financialOrigin;
-    const matchesService = financialService === "all" || orderServiceType(row.order) === financialService;
+    const matchesService = financialService === "all" || orderFulfillmentType(row.order) === financialService;
     return matchesOrigin && matchesService;
   }), [financialPaymentRows, financialOrigin, financialService]);
 
@@ -854,8 +896,8 @@ export default function Dashboard() {
   const financialServiceStats = useMemo(() => {
     const map = new Map();
     financialScopeRows.forEach((row) => {
-      const type = orderServiceType(row.order);
-      const label = type === "delivery" ? "Delivery" : type === "pickup" ? "Retirada" : "Não identificado";
+      const type = orderFulfillmentType(row.order);
+      const label = orderFulfillmentLabel(row.order);
       const current = map.get(type) || { type, label, orderIds: new Set(), net: 0 };
       current.orderIds.add(String(row.order.order_id));
       current.net += row.type === "cancelled" ? -row.amount : row.amount;
@@ -963,7 +1005,7 @@ export default function Dashboard() {
       const matchesSearch = !term || [order.order_id, order.customer_name, order.customer_phone, order.marketplace_id]
         .some((value) => String(value || "").toLowerCase().includes(term));
       const matchesPeriod = matchesProductPeriod(order.sold_at, orderPeriod, orderStart, orderEnd);
-      const matchesService = serviceFilter === "all" || orderServiceType(order) === serviceFilter;
+      const matchesService = serviceFilter === "all" || orderFulfillmentType(order) === serviceFilter;
       const matchesOrigin = originFilter === "all" || orderOriginKey(order) === originFilter;
       return matchesSearch && matchesPeriod && matchesService && matchesOrigin;
     });
@@ -1213,11 +1255,13 @@ export default function Dashboard() {
             <select aria-label="Período dos pedidos" value={orderPeriod} onChange={(event) => setOrderPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
-            <select aria-label="Tipo de atendimento" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-              <option value="all">Delivery e retirada</option>
-              <option value="delivery">Somente delivery</option>
-              <option value="pickup">Somente retirada</option>
-              <option value="unknown">Tipo não informado</option>
+            <select aria-label="Modalidade do pedido" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+              <option value="all">Todas as modalidades</option>
+              <option value="delivery">Delivery</option>
+              <option value="pickup">Retirada balcão</option>
+              <option value="counter_express">Balcão Express</option>
+              <option value="table">Mesa</option>
+              <option value="unknown">Não identificado</option>
             </select>
             <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               <option value="all">Todas as origens</option>
@@ -1425,11 +1469,13 @@ export default function Dashboard() {
             <option value="all">Todas as origens</option>
             {financialOriginOptions.map((row) => <option key={row.key} value={row.key}>{row.label}</option>)}
           </select>
-          <select aria-label="Atendimento no financeiro" value={financialService} onChange={(event) => { setFinancialService(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            <option value="all">Delivery e retirada</option>
-            <option value="delivery">Somente delivery</option>
-            <option value="pickup">Somente retirada</option>
-            <option value="unknown">Atendimento não identificado</option>
+          <select aria-label="Modalidade no financeiro" value={financialService} onChange={(event) => { setFinancialService(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <option value="all">Todas as modalidades</option>
+            <option value="delivery">Delivery</option>
+            <option value="pickup">Retirada balcão</option>
+            <option value="counter_express">Balcão Express</option>
+            <option value="table">Mesa</option>
+            <option value="unknown">Não identificado</option>
           </select>
           <select aria-label="Tipo de movimentação no financeiro" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Entradas e cancelamentos</option>
