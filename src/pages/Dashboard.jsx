@@ -349,6 +349,22 @@ function Empty({ title, detail }) {
   );
 }
 
+function DateRangeFields({ period, start, end, onStart, onEnd }) {
+  if (period !== "custom") return null;
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-2.5 md:max-w-xl">
+      <label className="min-w-0">
+        <span className="mb-1.5 block text-[11px] font-semibold text-slate-500">Data inicial</span>
+        <input type="date" value={start} onChange={(event) => onStart(event.target.value)} className="w-full min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40" />
+      </label>
+      <label className="min-w-0">
+        <span className="mb-1.5 block text-[11px] font-semibold text-slate-500">Data final</span>
+        <input type="date" value={end} onChange={(event) => onEnd(event.target.value)} className="w-full min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40" />
+      </label>
+    </div>
+  );
+}
+
 function HourlyTooltip({ active, payload }) {
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
