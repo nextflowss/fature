@@ -727,8 +727,8 @@ export default function Dashboard() {
       return [...entryRows, ...cancellationRows];
     });
 
-    return movements.filter((row) => matchesProductPeriod(row.movementAt, financialPeriod));
-  }, [orders, validPayments, data.history, financialPeriod]);
+    return movements.filter((row) => matchesProductPeriod(row.movementAt, financialPeriod, financialStart, financialEnd));
+  }, [orders, validPayments, data.history, financialPeriod, financialStart, financialEnd]);
 
   const financialOriginOptions = useMemo(() => {
     const map = new Map();
@@ -854,23 +854,29 @@ export default function Dashboard() {
     }).sort((a, b) => String(b.movementAt || "").localeCompare(String(a.movementAt || "")));
   }, [financialScopeRows, financialMovement, financialSearch]);
 
-  const customerStats = useMemo(() => data.customers.map((customer) => {
-    const row = /** @type {any} */ (customer);
-    const matches = orders.filter((order) => row.phone && order.customer_phone === row.phone);
-    const validMatches = matches.filter((order) => !isCancelled(order));
-    const cancelledMatches = matches.filter(isCancelled);
-    return {
-      ...row,
-      orders_count: validMatches.length,
-      cancelled_count: cancelledMatches.length,
-      total_spent: validMatches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
-    };
-  }).filter((customer) => customer.orders_count + customer.cancelled_count > 0)
-    .sort((a, b) => b.total_spent - a.total_spent), [data.customers, orders]);
+  const customerStats = useMemo(() => {
+    const term = customerSearch.toLowerCase().trim();
+    return data.customers.map((customer) => {
+      const row = /** @type {any} */ (customer);
+      const matches = orders.filter((order) => row.phone && order.customer_phone === row.phone && matchesProductPeriod(order.sold_at, customerPeriod, customerStart, customerEnd));
+      const validMatches = matches.filter((order) => !isCancelled(order));
+      const cancelledMatches = matches.filter(isCancelled);
+      return {
+        ...row,
+        orders_count: validMatches.length,
+        cancelled_count: cancelledMatches.length,
+        total_spent: validMatches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
+        last_order_at: matches.reduce((latest, order) => !latest || String(order.sold_at || "") > String(latest) ? order.sold_at : latest, null),
+      };
+    }).filter((customer) => {
+      if (customer.orders_count + customer.cancelled_count <= 0) return false;
+      return !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term));
+    }).sort((a, b) => b.total_spent - a.total_spent);
+  }, [data.customers, orders, customerPeriod, customerStart, customerEnd, customerSearch]);
 
   const productStats = useMemo(() => {
     const map = new Map();
-    const validOrders = orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod));
+    const validOrders = orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod, productStart, productEnd));
     const orderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
     validItems.filter((item) => orderById.has(String(item.order_id))).forEach((item) => {
       const key = productKey(item);
@@ -900,7 +906,7 @@ export default function Dashboard() {
       average_ticket: item.orders.size ? item.revenue / item.orders.size : 0,
       revenue_share: periodRevenue ? (item.revenue / periodRevenue) * 100 : 0,
     }));
-  }, [validItems, orders, productPeriod]);
+  }, [validItems, orders, productPeriod, productStart, productEnd]);
 
   const productGroups = useMemo(() => [...new Set(productStats.map((item) => item.group_name))].sort((a, b) => a.localeCompare(b, "pt-BR")), [productStats]);
 
@@ -941,12 +947,12 @@ export default function Dashboard() {
     return orders.filter((order) => {
       const matchesSearch = !term || [order.order_id, order.customer_name, order.customer_phone, order.marketplace_id]
         .some((value) => String(value || "").toLowerCase().includes(term));
-      const matchesPeriod = matchesProductPeriod(order.sold_at, orderPeriod);
+      const matchesPeriod = matchesProductPeriod(order.sold_at, orderPeriod, orderStart, orderEnd);
       const matchesService = serviceFilter === "all" || orderServiceType(order) === serviceFilter;
       const matchesOrigin = originFilter === "all" || orderOriginKey(order) === originFilter;
       return matchesSearch && matchesPeriod && matchesService && matchesOrigin;
     });
-  }, [orders, search, orderPeriod, serviceFilter, originFilter]);
+  }, [orders, search, orderPeriod, orderStart, orderEnd, serviceFilter, originFilter]);
 
   const filteredOrders = useMemo(() => {
     const rows = orderScope.filter((order) => {
