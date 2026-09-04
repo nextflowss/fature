@@ -96,8 +96,8 @@ const operationalLabels = {
   received: "Recebido",
   preparing: "Aceito / em preparação",
   ready: "Pronto",
-  out_for_delivery: "Saiu para entrega",
-  completed: "Concluído",
+  out_for_delivery: "Pronto",
+  completed: "Pronto",
   cancelled: "Cancelado",
   awaiting_confirmation: "Aguardando confirmação",
 };
@@ -129,64 +129,29 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
   if (!state) {
     if (sourceStatus === 1) state = "received";
     else if (sourceStatus === 2) state = "preparing";
+    else if (sourceStatus === 3) state = "ready";
     else if (sourceStatus === 4) state = "cancelled";
-    else if (sourceStatus === 3) {
-      const service = orderServiceType(order);
-      if (service === "pickup" || /balc[aã]o express/i.test(String(order.customer_name || ""))) {
-        state = "completed";
-        confidence = "inferred";
-        reason = "status 3 em venda de balcão/retirada; finalização inferida pela modalidade";
-      } else {
-        state = "ready";
-        reason = "status 3 recebido do webhook; mantido como pronto porque repetição não comprova entrega";
-      }
-    } else {
+    else {
       state = "awaiting_confirmation";
       confidence = "uncertain";
       reason = "código de status não mapeado";
     }
   }
 
-  // Preserve sempre o último estado recebido pelo webhook; não inferir finalização por data.
-  const age = minutesSince(latestAt);
-  const service = orderServiceType(order);
-  if (state === "ready" && service === "pickup") {
-    state = "completed";
-    confidence = "inferred";
-    reason = "status 3 em pedido de balcão/retirada; finalização inferida pela modalidade";
-  }
-  let needsUpdate = state === "awaiting_confirmation";
-  let attentionType = state === "awaiting_confirmation" ? "unknown_status" : null;
-  if (state === "preparing") {
-    const staleAfter = service === "pickup" || Number(order.origin) === 2 ? 10 : 45;
-    if (age > staleAfter) {
-      needsUpdate = true;
-      attentionType = "accepted_without_progress";
-      reason = `último status recebido: aceito / em preparação; sem novo evento do webhook há mais de ${staleAfter} min`;
-    }
-  } else if (state === "ready") {
-    const staleAfter = service === "pickup" ? 10 : 30;
-    if (age > staleAfter) {
-      needsUpdate = true;
-      attentionType = "ready_without_delivery";
-      reason = service === "delivery"
-        ? `último status recebido: pronto; o webhook ainda não confirmou a entrega após ${staleAfter} min`
-        : `último status recebido: pronto; sem novo evento do webhook há mais de ${staleAfter} min`;
-    }
+  // O Next Delivery trabalha com quatro estados visíveis. Estados finais antigos
+  // (completed/out_for_delivery) são consolidados em "Pronto".
+  if (["completed", "out_for_delivery"].includes(state)) state = "ready";
+  if (sourceStatus === 3) {
+    state = "ready";
+    confidence = "confirmed";
+    reason = "status 3 recebido do webhook; no Next Delivery, Pronto é o estado final";
   }
 
-  const type = orderServiceType(order);
-  const fulfillment = orderFulfillmentType(order);
-  let label = snapshot?.operational_state === state && snapshot?.operational_label
-    ? snapshot.operational_label
-    : operationalLabels[state] || orderStatusLabel(sourceStatus, order.status_label);
-  if (state === "completed") {
-    label = type === "delivery" ? "Entregue"
-      : fulfillment === "table" ? "Concluído"
-        : fulfillment === "counter_express" ? "Finalizado"
-          : type === "pickup" ? "Retirado" : "Concluído";
-  }
-  return { state, label, confidence, reason, sourceStatus, latestAt, rank: operationalRank[state] || 0, needsUpdate, attentionType, ageMinutes: age };
+  const age = minutesSince(latestAt);
+  const needsUpdate = state === "awaiting_confirmation";
+  const attentionType = state === "awaiting_confirmation" ? "unknown_status" : null;
+  const label = operationalLabels[state] || orderStatusLabel(sourceStatus, order.status_label);
+  return { state, label, confidence, reason, sourceStatus, latestAt, rank: operationalRank[state] || 0, needsUpdate, attentionType, ageMinutes: age }; 
 };
 const orderStatusDisplay = (order) => order?._operational?.label || orderStatusLabel(order?.status, order?.status_label);
 const orderAddress = (order) => {
@@ -295,22 +260,19 @@ const nav = [
 ];
 
 function StatusPill({ status, label, order = null }) {
-  const state = order?._operational?.state || ({ 1: "received", 2: "preparing", 3: "ready", 4: "cancelled" }[Number(status)] ?? "awaiting_confirmation");
+  const rawState = order?._operational?.state || ({ 1: "received", 2: "preparing", 3: "ready", 4: "cancelled" }[Number(status)] ?? "awaiting_confirmation");
+  const state = ["completed", "out_for_delivery"].includes(rawState) ? "ready" : rawState;
   const tones = {
     received: "border-amber-400/25 bg-amber-400/10 text-amber-200",
     preparing: "border-cyan-400/25 bg-cyan-400/10 text-cyan-200",
-    ready: "border-violet-400/25 bg-violet-400/10 text-violet-200",
-    out_for_delivery: "border-fuchsia-400/25 bg-fuchsia-400/10 text-fuchsia-200",
-    completed: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
+    ready: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
     cancelled: "border-rose-400/25 bg-rose-400/10 text-rose-200",
     awaiting_confirmation: "border-slate-400/20 bg-slate-400/10 text-slate-300",
   };
   const dots = {
     received: "bg-amber-300",
     preparing: "bg-cyan-300",
-    ready: "bg-violet-300",
-    out_for_delivery: "bg-fuchsia-300",
-    completed: "bg-emerald-300",
+    ready: "bg-emerald-300",
     cancelled: "bg-rose-300",
     awaiting_confirmation: "bg-slate-400",
   };
@@ -667,11 +629,7 @@ export default function Dashboard() {
   const overviewValidOrders = overviewOrders.filter((order) => !isCancelled(order));
   const overviewReceivedOrders = overviewOrders.filter((order) => order._operational?.state === "received");
   const overviewPreparingOrders = overviewOrders.filter((order) => order._operational?.state === "preparing");
-  const overviewReadyOrders = overviewOrders.filter((order) => order._operational?.state === "ready" || order._operational?.state === "out_for_delivery");
-  const overviewCompletedOrders = overviewOrders.filter((order) => order._operational?.state === "completed");
-  const overviewNeedsUpdateOrders = overviewOrders.filter((order) => order._operational?.needsUpdate);
-  const overviewAcceptedWithoutProgress = overviewNeedsUpdateOrders.filter((order) => order._operational?.attentionType === "accepted_without_progress");
-  const overviewReadyWithoutDelivery = overviewNeedsUpdateOrders.filter((order) => order._operational?.attentionType === "ready_without_delivery");
+  const overviewReadyOrders = overviewOrders.filter((order) => ["ready", "out_for_delivery", "completed"].includes(order._operational?.state));
   const overviewRevenue = overviewValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const overviewCancelledValue = overviewCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
   const overviewDeliveryFees = overviewValidOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
@@ -1020,8 +978,7 @@ export default function Dashboard() {
   const filteredOrders = useMemo(() => {
     const rows = orderScope.filter((order) => {
       if (statusFilter === "all") return true;
-      if (statusFilter === "needs_update") return Boolean(order._operational?.needsUpdate);
-      if (statusFilter === "ready") return ["ready", "out_for_delivery"].includes(order._operational?.state);
+      if (statusFilter === "ready") return ["ready", "out_for_delivery", "completed"].includes(order._operational?.state);
       return order._operational?.state === statusFilter;
     });
     const sorters = {
@@ -1047,11 +1004,7 @@ export default function Dashboard() {
       revenue: valid.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
       received: orderScope.filter((order) => order._operational?.state === "received").length,
       preparing: orderScope.filter((order) => order._operational?.state === "preparing").length,
-      ready: orderScope.filter((order) => ["ready", "out_for_delivery"].includes(order._operational?.state)).length,
-      completed: orderScope.filter((order) => order._operational?.state === "completed").length,
-      needsUpdate: orderScope.filter((order) => order._operational?.needsUpdate).length,
-      acceptedWithoutProgress: orderScope.filter((order) => order._operational?.attentionType === "accepted_without_progress").length,
-      readyWithoutDelivery: orderScope.filter((order) => order._operational?.attentionType === "ready_without_delivery").length,
+      ready: orderScope.filter((order) => ["ready", "out_for_delivery", "completed"].includes(order._operational?.state)).length,
       unknownStatus: orderScope.filter((order) => order._operational?.state === "awaiting_confirmation").length,
       confirmed: orderScope.filter((order) => order._operational?.confidence === "confirmed").length,
       inferred: orderScope.filter((order) => order._operational?.confidence === "inferred").length,
@@ -1074,8 +1027,7 @@ export default function Dashboard() {
     { value: "all", label: "Todos", helper: "No período", count: orderSummary.total, tone: "slate" },
     { value: "received", label: "Recebidos", helper: "Ainda não aceitos", count: orderSummary.received, tone: "amber" },
     { value: "preparing", label: "Aceitos", helper: "Em preparação", count: orderSummary.preparing, tone: "cyan" },
-    { value: "ready", label: "Prontos", helper: "Aguardando etapa final", count: orderSummary.ready, tone: "violet" },
-    { value: "completed", label: "Finalizados", helper: "Modalidades concluídas", count: orderSummary.completed, tone: "emerald" },
+    { value: "ready", label: "Prontos", helper: "Finalizados / concluídos", count: orderSummary.ready, tone: "emerald" },
     { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
   ];
 
@@ -1130,21 +1082,18 @@ export default function Dashboard() {
 
       <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
         <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-white">Operação no período</h2><p className="mt-0.5 text-xs text-slate-500">Toque em um status para abrir os pedidos de {overviewPeriodLabel.toLowerCase()}.</p></div><Activity className="h-4 w-4 text-cyan-300" /></div>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
             { value: "received", label: "Recebidos", count: overviewReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
             { value: "preparing", label: "Aceitos", count: overviewPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
-            { value: "ready", label: "Prontos", count: overviewReadyOrders.length, tone: "border-violet-400/15 bg-violet-400/[0.06] text-violet-200" },
-            { value: "completed", label: "Finalizados", count: overviewCompletedOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
+            { value: "ready", label: "Prontos", count: overviewReadyOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
             { value: "cancelled", label: "Cancelados", count: overviewCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
           ].map((item) => <button key={item.value} onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter(item.value); setSection("orders"); }} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition hover:brightness-125 ${item.tone}`}><span className="truncate text-xs font-semibold">{item.label}</span><strong className="text-lg text-white">{item.count}</strong></button>)}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span><strong className="text-slate-300">{overviewOrders.length}</strong> pedido(s) no total</span>
-          {overviewNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter("needs_update"); setSection("orders"); }} className="font-semibold text-amber-300/80 hover:text-amber-200">{overviewNeedsUpdateOrders.length} aguardando nova atualização</button>}
           {overviewCancelledOrders.length > 0 && <span className="text-rose-300/70">Cancelados: {money.format(overviewCancelledValue)}</span>}
         </div>
-        {overviewNeedsUpdateOrders.length > 0 && <button onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter("needs_update"); setSection("orders"); }} className="mt-3 flex w-full items-start justify-between gap-3 rounded-xl border border-amber-400/15 bg-amber-400/[0.045] px-3 py-3 text-left transition hover:bg-amber-400/[0.07]"><div><p className="text-xs font-semibold text-amber-200">Atenção na atualização do fluxo</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{overviewAcceptedWithoutProgress.length} aceito(s) sem novo avanço · {overviewReadyWithoutDelivery.length} pronto(s) aguardando confirmação de entrega</p></div><strong className="shrink-0 text-lg text-amber-200">{overviewNeedsUpdateOrders.length}</strong></button>}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
@@ -1296,10 +1245,8 @@ export default function Dashboard() {
           </div>
 
           <div className="mt-3 rounded-xl border border-white/8 bg-black/10 px-3 py-2.5 text-[11px] leading-5 text-slate-500">
-            <span className="font-semibold text-slate-300">Leitura do fluxo:</span> {orderSummary.confirmed} status confirmado(s) pelo webhook · {orderSummary.inferred} finalização(ões) inferida(s) quando a modalidade permite. O status exibido sempre preserva o último evento recebido.
+            <span className="font-semibold text-slate-300">Fluxo do webhook:</span> Recebido → Aceito → Pronto. No Next Delivery, <strong className="text-emerald-300">Pronto é o estado final</strong>. Cancelados ficam separados.
           </div>
-
-          {orderSummary.needsUpdate > 0 && <button onClick={() => setStatusFilter("needs_update")} className={`mt-3 flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition ${statusFilter === "needs_update" ? "border-amber-300/35 bg-amber-300/[0.10] ring-2 ring-amber-300/10" : "border-amber-400/15 bg-amber-400/[0.05] hover:bg-amber-400/[0.08]"}`}><div><p className="text-xs font-semibold text-amber-200">Atualização pendente do webhook</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{orderSummary.acceptedWithoutProgress} aceito(s) sem avanço · {orderSummary.readyWithoutDelivery} pronto(s) sem confirmação de entrega{orderSummary.unknownStatus ? ` · ${orderSummary.unknownStatus} status não mapeado(s)` : ""}</p></div><strong className="shrink-0 text-lg text-amber-200">{orderSummary.needsUpdate}</strong></button>}
 
           {filtersActive && <button onClick={() => { setSearch(""); setStatusFilter("all"); setOrderPeriod("today"); setOrderStart(defaultDate); setOrderEnd(defaultDate); setServiceFilter("all"); setOriginFilter("all"); setOrderSort("recent"); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
         </div>
