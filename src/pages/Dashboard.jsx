@@ -120,31 +120,28 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
     .filter((event) => String(event.order_id) === String(order.order_id) && event.processing_status !== "error")
     .sort((a, b) => String(a.received_at || "").localeCompare(String(b.received_at || "")));
   const latestEvent = sortedEvents[sortedEvents.length - 1] || null;
-  const sourceStatus = Number(snapshot?.source_status ?? latestEvent?.status ?? order.status);
-  const latestAt = snapshot?.last_source_event_at || latestEvent?.received_at || order.last_event_at || order.sold_at;
-  let state = snapshot?.operational_state || null;
-  let confidence = snapshot?.confidence || "confirmed";
-  let reason = snapshot?.reason || "último estado recebido do webhook";
+  const rawPayloadStatus = Number(order?.raw_last_payload?.status);
+  const sourceStatus = Number(
+    latestEvent?.status
+    ?? (Number.isFinite(rawPayloadStatus) ? rawPayloadStatus : undefined)
+    ?? order.status
+    ?? snapshot?.source_status
+  );
+  const latestAt = latestEvent?.received_at || order.last_event_at || snapshot?.last_source_event_at || order.sold_at;
+  let state = null;
+  let confidence = "confirmed";
+  let reason = "último status recebido diretamente do webhook";
 
-  if (!state) {
-    if (sourceStatus === 1) state = "received";
-    else if (sourceStatus === 2) state = "preparing";
-    else if (sourceStatus === 3) state = "ready";
-    else if (sourceStatus === 4) state = "cancelled";
-    else {
-      state = "awaiting_confirmation";
-      confidence = "uncertain";
-      reason = "código de status não mapeado";
-    }
-  }
-
-  // O Next Delivery trabalha com quatro estados visíveis. Estados finais antigos
-  // (completed/out_for_delivery) são consolidados em "Pronto".
-  if (["completed", "out_for_delivery"].includes(state)) state = "ready";
-  if (sourceStatus === 3) {
+  if (sourceStatus === 1) state = "received";
+  else if (sourceStatus === 2) state = "preparing";
+  else if (sourceStatus === 3) {
     state = "ready";
-    confidence = "confirmed";
     reason = "status 3 recebido do webhook; no Next Delivery, Pronto é o estado final";
+  } else if (sourceStatus === 4) state = "cancelled";
+  else {
+    state = "awaiting_confirmation";
+    confidence = "uncertain";
+    reason = "código de status não mapeado";
   }
 
   const age = minutesSince(latestAt);
