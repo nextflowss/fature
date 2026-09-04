@@ -212,23 +212,48 @@ const orderChannelLabel = (order) => orderOriginLabel(order);
 
 const productPeriodOptions = [
   { value: "today", label: "Hoje" },
+  { value: "yesterday", label: "Ontem" },
   { value: "7d", label: "Últimos 7 dias" },
   { value: "30d", label: "Últimos 30 dias" },
   { value: "month", label: "Mês atual" },
+  { value: "custom", label: "Período personalizado" },
   { value: "all", label: "Todo o histórico" },
 ];
 const productKey = (item) => item.item_id || item.external_item_code || item.description || `item-${item.id}`;
-const matchesProductPeriod = (value, period) => {
+const matchesProductPeriod = (value, period, customStart = "", customEnd = "") => {
   if (period === "all") return true;
   const key = dayKey(value);
   const current = dayKey(new Date());
   if (!key) return false;
   if (period === "today") return key === current;
+  if (period === "yesterday") {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    return key === dayKey(yesterday);
+  }
   if (period === "month") return key.slice(0, 7) === current.slice(0, 7);
+  if (period === "custom") {
+    if (!customStart && !customEnd) return false;
+    const first = customStart || customEnd;
+    const last = customEnd || customStart;
+    const start = first <= last ? first : last;
+    const end = first <= last ? last : first;
+    return key >= start && key <= end;
+  }
   const days = period === "7d" ? 7 : 30;
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - (days - 1));
   return key >= dayKey(cutoff) && key <= current;
+};
+const formatInputDate = (value) => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+  const [year, month, day] = value.split("-");
+  return `${day}/${month}/${year}`;
+};
+const periodDisplayLabel = (period, customStart = "", customEnd = "") => {
+  if (period !== "custom") return productPeriodOptions.find((option) => option.value === period)?.label || "Período";
+  if (customStart && customEnd) return customStart === customEnd ? formatInputDate(customStart) : `${formatInputDate(customStart)} a ${formatInputDate(customEnd)}`;
+  return formatInputDate(customStart || customEnd) || "Período personalizado";
 };
 
 const nav = [
