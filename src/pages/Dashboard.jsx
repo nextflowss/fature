@@ -362,21 +362,35 @@ function HourlyTooltip({ active, payload }) {
 }
 
 export default function Dashboard() {
+  const defaultDate = dayKey(new Date());
   const [section, setSection] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [overviewPeriod, setOverviewPeriod] = useState("today");
+  const [overviewStart, setOverviewStart] = useState(defaultDate);
+  const [overviewEnd, setOverviewEnd] = useState(defaultDate);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [orderPeriod, setOrderPeriod] = useState("today");
+  const [orderStart, setOrderStart] = useState(defaultDate);
+  const [orderEnd, setOrderEnd] = useState(defaultDate);
   const [serviceFilter, setServiceFilter] = useState("all");
   const [originFilter, setOriginFilter] = useState("all");
   const [orderSort, setOrderSort] = useState("recent");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [productPeriod, setProductPeriod] = useState("30d");
+  const [productStart, setProductStart] = useState(defaultDate);
+  const [productEnd, setProductEnd] = useState(defaultDate);
   const [productGroup, setProductGroup] = useState("all");
   const [productSort, setProductSort] = useState("quantity");
   const [productSearch, setProductSearch] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [customerPeriod, setCustomerPeriod] = useState("30d");
+  const [customerStart, setCustomerStart] = useState(defaultDate);
+  const [customerEnd, setCustomerEnd] = useState(defaultDate);
+  const [customerSearch, setCustomerSearch] = useState("");
   const [financialPeriod, setFinancialPeriod] = useState("today");
+  const [financialStart, setFinancialStart] = useState(defaultDate);
+  const [financialEnd, setFinancialEnd] = useState(defaultDate);
   const [financialMethod, setFinancialMethod] = useState("all");
   const [financialMovement, setFinancialMovement] = useState("all");
   const [financialOrigin, setFinancialOrigin] = useState("all");
