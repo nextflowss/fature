@@ -614,53 +614,52 @@ export default function Dashboard() {
       || latestOrder._operational?.state !== selectedOrder._operational?.state;
     if (changed) setSelectedOrder(latestOrder);
   }, [orders, selectedOrder?.id, selectedOrder?.updated_date, selectedOrder?.last_event_at, selectedOrder?.status, selectedOrder?._operational?.state]);
-  const today = dayKey(new Date());
-  const todayOrders = orders.filter((order) => dayKey(order.sold_at) === today);
-  const todayCancelledOrders = todayOrders.filter(isCancelled);
-  const todayValidOrders = todayOrders.filter((order) => !isCancelled(order));
-  const todayReceivedOrders = todayOrders.filter((order) => order._operational?.state === "received");
-  const todayPreparingOrders = todayOrders.filter((order) => order._operational?.state === "preparing");
-  const todayReadyOrders = todayOrders.filter((order) => order._operational?.state === "ready" || order._operational?.state === "out_for_delivery");
-  const todayCompletedOrders = todayOrders.filter((order) => order._operational?.state === "completed");
-  const todayNeedsUpdateOrders = todayOrders.filter((order) => order._operational?.needsUpdate);
-  const todayAcceptedWithoutProgress = todayNeedsUpdateOrders.filter((order) => order._operational?.attentionType === "accepted_without_progress");
-  const todayReadyWithoutDelivery = todayNeedsUpdateOrders.filter((order) => order._operational?.attentionType === "ready_without_delivery");
-  const todayRevenue = todayValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
-  const todayCancelledValue = todayCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
-  const todayDeliveryFees = todayValidOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
-  const averageTicket = todayValidOrders.length ? todayRevenue / todayValidOrders.length : 0;
+  const overviewPeriodLabel = periodDisplayLabel(overviewPeriod, overviewStart, overviewEnd);
+  const overviewOrders = useMemo(() => orders.filter((order) => matchesProductPeriod(order.sold_at, overviewPeriod, overviewStart, overviewEnd)), [orders, overviewPeriod, overviewStart, overviewEnd]);
+  const overviewCancelledOrders = overviewOrders.filter(isCancelled);
+  const overviewValidOrders = overviewOrders.filter((order) => !isCancelled(order));
+  const overviewReceivedOrders = overviewOrders.filter((order) => order._operational?.state === "received");
+  const overviewPreparingOrders = overviewOrders.filter((order) => order._operational?.state === "preparing");
+  const overviewReadyOrders = overviewOrders.filter((order) => order._operational?.state === "ready" || order._operational?.state === "out_for_delivery");
+  const overviewCompletedOrders = overviewOrders.filter((order) => order._operational?.state === "completed");
+  const overviewNeedsUpdateOrders = overviewOrders.filter((order) => order._operational?.needsUpdate);
+  const overviewAcceptedWithoutProgress = overviewNeedsUpdateOrders.filter((order) => order._operational?.attentionType === "accepted_without_progress");
+  const overviewReadyWithoutDelivery = overviewNeedsUpdateOrders.filter((order) => order._operational?.attentionType === "ready_without_delivery");
+  const overviewRevenue = overviewValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
+  const overviewCancelledValue = overviewCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
+  const overviewDeliveryFees = overviewValidOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
+  const overviewAverageTicket = overviewValidOrders.length ? overviewRevenue / overviewValidOrders.length : 0;
   const lastEvent = data.events[0];
   const connected = data.stores.some((store) => store.connection_status === "connected");
 
   const chartData = useMemo(() => {
-    const rows = [];
-    for (let offset = 6; offset >= 0; offset -= 1) {
-      const date = new Date();
-      date.setDate(date.getDate() - offset);
-      const key = dayKey(date);
-      const dayOrders = orders.filter((item) => dayKey(item.sold_at) === key && !isCancelled(item));
-      rows.push({
-        key,
-        label: new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(date).replace(".", ""),
-        vendas: dayOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
-        pedidos: dayOrders.length,
-      });
-    }
-    return rows;
-  }, [orders]);
+    const byDay = new Map();
+    overviewValidOrders.forEach((order) => {
+      const key = dayKey(order.sold_at);
+      if (!key) return;
+      const current = byDay.get(key) || { key, vendas: 0, pedidos: 0 };
+      current.vendas += Number(order.sale_value || 0);
+      current.pedidos += 1;
+      byDay.set(key, current);
+    });
+    return [...byDay.values()]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((row) => ({
+        ...row,
+        label: new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(`${row.key}T12:00:00-03:00`)),
+      }));
+  }, [overviewValidOrders]);
 
   const hourlyData = useMemo(() => Array.from({ length: 24 }, (_, hour) => {
     const end = (hour + 1) % 24;
-    const hourOrders = orders.filter((order) => (
-      dayKey(order.sold_at) === today && !isCancelled(order) && hourKey(order.sold_at) === hour
-    ));
+    const hourOrders = overviewValidOrders.filter((order) => hourKey(order.sold_at) === hour);
     return {
       label: `${String(hour).padStart(2, "0")}h–${String(end).padStart(2, "0")}h`,
       shortLabel: String(hour).padStart(2, "0"),
       pedidos: hourOrders.length,
       receita: hourOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
     };
-  }), [orders, today]);
+  }), [overviewValidOrders]);
 
   const activeHourlyData = hourlyData.filter((row) => row.pedidos > 0);
   const peakHour = activeHourlyData.length
