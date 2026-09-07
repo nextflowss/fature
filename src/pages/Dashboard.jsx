@@ -1925,7 +1925,10 @@ export default function Dashboard() {
   const renderGoals = () => {
     const nowKey = dayKey(new Date());
     const monthKey = nowKey.slice(0, 7);
-    const goal = (data.goals || []).find((row) => row.month === monthKey) || { target_revenue: 35000, target_orders: 1500, target_margin_pct: 50, target_max_cancel_pct: 3 };
+    const goal = [...(data.goals || [])]
+      .filter((row) => row.month === monthKey && (!row.organization_id || row.organization_id === selectedOrganization))
+      .sort((a, b) => new Date(b.updated_date || b.created_date || 0) - new Date(a.updated_date || a.created_date || 0))[0]
+      || { target_revenue: 35000, target_orders: 1500, target_margin_pct: 50, target_max_cancel_pct: 3 };
     const monthOrders = orders.filter((order) => dayKey(order.sold_at).startsWith(monthKey));
     const valid = monthOrders.filter((order) => Number(order.status) !== 4);
     const cancelled = monthOrders.filter((order) => Number(order.status) === 4);
