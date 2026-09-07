@@ -1,4 +1,6 @@
 {
+  "type": "object",
+  "name": "OrderItem",
   "properties": {
     "description": {
       "type": "string"
@@ -49,17 +51,10 @@
         "role": "admin"
       }
     },
-    "delete": {
-      "user_condition": {
-        "role": "admin"
-      }
-    },
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {
@@ -72,8 +67,11 @@
       "user_condition": {
         "role": "admin"
       }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
-  },
-  "type": "object",
-  "name": "OrderItem"
+  }
 }
