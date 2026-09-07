@@ -4,7 +4,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
   CircleDollarSign, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, Plus, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck,
-  UserPlus, Users, WalletCards, X
+  UserPlus, Users, WalletCards, LogOut, X
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -12,6 +12,7 @@ import {
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/AuthContext";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
@@ -412,6 +413,7 @@ export default function Dashboard() {
   const [payableEditForm, setPayableEditForm] = useState(null);
   const [payableForm, setPayableForm] = useState({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
   const [activeOrganization, setActiveOrganization] = useState("");
+  const { logout } = useAuth();
 
   const accessQuery = useQuery({
     queryKey: ["delivery-access"],
@@ -430,9 +432,10 @@ export default function Dashboard() {
   }, [activeOrganization, selectedOrganization]);
 
   const dataQuery = useQuery({
-    queryKey: ["flowcontrol-data"],
+    queryKey: ["flowcontrol-data", selectedOrganization],
+    enabled: Boolean(selectedOrganization) && !accessQuery.isLoading,
     queryFn: async () => {
-      const previous = queryClientInstance.getQueryData(["flowcontrol-data"]) || {
+      const previous = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]) || {
         stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [],
       };
       const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots", "payables"];
@@ -488,10 +491,10 @@ export default function Dashboard() {
     const invalidate = () => {
       window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(() => {
-        queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"], refetchType: "active" });
+        queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization], refetchType: "active" });
         window.clearTimeout(settleTimer);
         settleTimer = window.setTimeout(() => {
-          queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"], refetchType: "active" });
+          queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization], refetchType: "active" });
         }, 900);
       }, 120);
     };
@@ -1913,8 +1916,14 @@ export default function Dashboard() {
             </button>
           ))}
         </nav>
-        <div className="absolute bottom-5 left-5 right-5 rounded-xl border border-white/8 bg-white/[0.03] p-3">
-          <div className="flex items-center gap-2 text-xs"><span className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-300" : "bg-amber-300"}`} /><span className="text-slate-400">{connected ? "InstaDelivery conectado" : "Aguardando configuração"}</span></div>
+        <div className="absolute bottom-5 left-5 right-5 space-y-2">
+          <div className="rounded-xl border border-white/8 bg-white/[0.03] p-3">
+            <div className="flex items-center gap-2 text-xs"><span className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-300" : "bg-amber-300"}`} /><span className="text-slate-400">{connected ? "InstaDelivery conectado" : "Aguardando configuração"}</span></div>
+            {currentUser?.email && <p className="mt-2 truncate text-[11px] text-slate-600">{currentUser.email}</p>}
+          </div>
+          <button onClick={() => logout(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-rose-400/20 hover:bg-rose-400/10 hover:text-rose-200">
+            <LogOut className="h-4 w-4" /> Sair da conta
+          </button>
         </div>
       </aside>
 
