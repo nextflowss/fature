@@ -406,6 +406,7 @@ export default function Dashboard() {
   const [financialDetailsOpen, setFinancialDetailsOpen] = useState(false);
   const [payablesOpen, setPayablesOpen] = useState(true);
   const [payableFormOpen, setPayableFormOpen] = useState(false);
+  const [payableUpdatingIds, setPayableUpdatingIds] = useState(() => new Set());
   const [payableForm, setPayableForm] = useState({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
   const [activeOrganization, setActiveOrganization] = useState("");
 
@@ -906,9 +907,36 @@ export default function Dashboard() {
   };
 
   const togglePayablePaid = async (row) => {
+    if (payableUpdatingIds.has(row.id)) return;
     const paid = row.status === "paid";
-    await base44.entities.Payable.update(row.id, { status: paid ? "pending" : "paid", paid_at: paid ? null : new Date().toISOString() });
-    queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
+    const nextStatus = paid ? "pending" : "paid";
+    const nextPaidAt = paid ? null : new Date().toISOString();
+    const previousData = queryClientInstance.getQueryData(["flowcontrol-data"]);
+
+    setPayableUpdatingIds((current) => new Set(current).add(row.id));
+    queryClientInstance.setQueryData(["flowcontrol-data"], (current) => {
+      if (!current?.payables) return current;
+      return {
+        ...current,
+        payables: current.payables.map((item) => item.id === row.id ? { ...item, status: nextStatus, paid_at: nextPaidAt } : item),
+      };
+    });
+
+    try {
+      await base44.entities.Payable.update(row.id, { status: nextStatus, paid_at: nextPaidAt });
+      toast.success(nextStatus === "paid" ? "Conta marcada como paga." : "Conta reaberta como pendente.");
+      queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
+    } catch (error) {
+      if (previousData) queryClientInstance.setQueryData(["flowcontrol-data"], previousData);
+      toast.error("Não foi possível atualizar essa conta.");
+      console.error("payable_status_update_failed", error);
+    } finally {
+      setPayableUpdatingIds((current) => {
+        const next = new Set(current);
+        next.delete(row.id);
+        return next;
+      });
+    }
   };
 
   useEffect(() => {
