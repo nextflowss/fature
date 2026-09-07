@@ -1943,6 +1943,17 @@ export default function Dashboard() {
         </footer>
       </main>
 
+      {payableRefundTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setPayableRefundTarget(null)}>
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-300/20 bg-amber-300/10 text-amber-200"><RefreshCw className="h-5 w-5" /></div>
+            <h3 className="mt-4 text-lg font-bold text-white">Estornar pagamento?</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-400">A despesa <strong className="text-slate-200">{payableRefundTarget.description}</strong> voltará para pendente. Depois disso você poderá editar o valor ou outros dados e marcar como paga novamente.</p>
+            <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => setPayableRefundTarget(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300">Cancelar</button><button type="button" onClick={async () => { const row = payableRefundTarget; setPayableRefundTarget(null); await togglePayablePaid(row, true); }} className="rounded-xl border border-amber-300/30 bg-amber-300/15 px-4 py-2.5 text-sm font-bold text-amber-100">Sim, estornar</button></div>
+          </div>
+        </div>
+      )}
+
       {selectedOrder && (
         <div className="next-delivery-overlay fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-sm" onClick={() => setSelectedOrder(null)}>
           <div className="next-delivery-drawer h-full border-l border-white/10 bg-black" onClick={(e) => e.stopPropagation()}>
