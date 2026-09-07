@@ -889,6 +889,9 @@ export default function Dashboard() {
   const paidPayableTotal = useMemo(() => paidPayableRows.reduce((sum, row) => sum + Number(row.amount || 0), 0), [paidPayableRows]);
   const pendingPayableTotal = useMemo(() => pendingPayableRows.reduce((sum, row) => sum + Number(row.amount || 0), 0), [pendingPayableRows]);
   const payableTotal = paidPayableTotal + pendingPayableTotal;
+  // Valor efetivo das vendas: entradas, menos cancelamentos e menos taxas de entrega.
+  // A receita líquida acima continua preservada como entradas menos cancelamentos.
+  const realOrderBalance = financialSummary.net - financialSummary.deliveryFees;
   const approximateProfit = financialSummary.net - paidPayableTotal;
   const approximateMargin = financialSummary.net > 0 ? (approximateProfit / financialSummary.net) * 100 : 0;
   const projectedResult = financialSummary.net - payableTotal;
@@ -1744,7 +1747,7 @@ export default function Dashboard() {
         <MetricCard icon={ArrowUpRight} label="Entradas" value={money.format(financialSummary.gross)} helper={`${financialSummary.entryOrders} pedido(s) no filtro`} color="cyan" />
         <MetricCard icon={ArrowDownRight} label="Cancelamentos" value={money.format(financialSummary.cancelled)} helper={`${financialSummary.cancelledOrders} pedido(s) cancelado(s)`} color="rose" />
         <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(financialSummary.deliveryFees)} helper="Pedidos com entrada no período" color="violet" />
-        <MetricCard icon={ReceiptText} label="Contas cadastradas" value={payableRows.length} helper="Pagas e pendentes no período" color="pink" />
+        <MetricCard icon={CircleDollarSign} label="Saldo real dos pedidos" value={money.format(realOrderBalance)} helper="Entradas − cancelamentos − taxas de entrega" color="green" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
