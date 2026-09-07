@@ -1687,9 +1687,9 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(financialSummary.net)} helper="Entradas menos cancelamentos" color="green" />
         <MetricCard icon={WalletCards} label="Despesas pagas" value={money.format(paidPayableTotal)} helper={`${paidPayableRows.length} conta(s) paga(s) no período`} color="rose" />
-        <MetricCard icon={WalletCards} label="Despesas previstas" value={money.format(pendingPayableTotal)} helper={`${pendingPayableRows.length} conta(s) em aberto`} color="amber" />
         <MetricCard icon={ArrowUpRight} label="Lucro aproximado" value={money.format(approximateProfit)} helper="Receita líquida menos despesas já pagas" color={approximateProfit >= 0 ? "cyan" : "rose"} />
         <MetricCard icon={BarChart3} label="Margem aproximada" value={`${approximateMargin.toFixed(1).replace(".", ",")}%`} helper="Calculada somente sobre despesas pagas" color="violet" />
+        <MetricCard icon={WalletCards} label="Despesas previstas" value={money.format(pendingPayableTotal)} helper={`${pendingPayableRows.length} conta(s) em aberto`} color="amber" />
         <MetricCard icon={ArrowUpRight} label="Resultado projetado" value={money.format(projectedResult)} helper="Se todas as contas em aberto forem pagas" color={projectedResult >= 0 ? "cyan" : "rose"} />
       </div>
 
