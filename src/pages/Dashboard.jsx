@@ -4,7 +4,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
   CircleDollarSign, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck,
-  Users, WalletCards, X
+  UserPlus, Users, WalletCards, X
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -1335,8 +1335,8 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard icon={Users} label="Clientes" value={customerInsights.total} helper="Compraram no período" color="cyan" />
         <MetricCard icon={RefreshCw} label="Recorrentes" value={customerInsights.recurring} helper="2 ou mais pedidos" color="pink" />
-        <MetricCard icon={UserPlus} label="Novos clientes" value={customerInsights.newCustomers} helper="Primeira compra no período" color="purple" />
-        <MetricCard icon={DollarSign} label="Média por cliente" value={money.format(customerInsights.averagePerCustomer)} helper={`Ticket médio ${money.format(customerInsights.averageTicket)}`} color="green" />
+        <MetricCard icon={UserPlus} label="Novos clientes" value={customerInsights.newCustomers} helper="Primeira compra no período" color="violet" />
+        <MetricCard icon={CircleDollarSign} label="Média por cliente" value={money.format(customerInsights.averagePerCustomer)} helper={`Ticket médio ${money.format(customerInsights.averageTicket)}`} color="green" />
       </div>
 
       {(customerInsights.topOrders || customerInsights.topValue) && <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
