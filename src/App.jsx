@@ -6,10 +6,11 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Dashboard from '@/pages/Dashboard';
+import Login from '@/pages/Login';
 import { Toaster as SonnerToaster } from 'sonner';
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+  const { isAuthenticated, isLoadingAuth, isLoadingPublicSettings, authError } = useAuth();
 
   // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
@@ -20,20 +21,23 @@ const AuthenticatedApp = () => {
     );
   }
 
-  // Handle authentication errors
-  if (authError) {
-    if (authError.type === 'user_not_registered') {
-      return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required') {
-      // Redirect to login automatically
-      navigateToLogin();
-      return null;
-    }
+  // Users without a company association must not see an empty/zero dashboard.
+  if (authError?.type === 'user_not_registered' || authError?.type === 'tenant_not_registered') {
+    return <UserNotRegisteredError />;
   }
 
-  // Render the main app
+  // Keep an explicit login screen instead of silently redirecting every route.
+  if (!isAuthenticated || authError?.type === 'auth_required') {
+    return (
+      <Routes>
+        <Route path="*" element={<Login />} />
+      </Routes>
+    );
+  }
+
   return (
     <Routes>
+      <Route path="/login" element={<Dashboard />} />
       <Route path="*" element={<Dashboard />} />
     </Routes>
   );
