@@ -407,6 +407,9 @@ export default function Dashboard() {
   const [payablesOpen, setPayablesOpen] = useState(true);
   const [payableFormOpen, setPayableFormOpen] = useState(false);
   const [payableUpdatingIds, setPayableUpdatingIds] = useState(() => new Set());
+  const [payableRefundTarget, setPayableRefundTarget] = useState(null);
+  const [payableEditingId, setPayableEditingId] = useState(null);
+  const [payableEditForm, setPayableEditForm] = useState(null);
   const [payableForm, setPayableForm] = useState({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
   const [activeOrganization, setActiveOrganization] = useState("");
 
@@ -906,9 +909,13 @@ export default function Dashboard() {
     toast.success("Conta a pagar registrada.");
   };
 
-  const togglePayablePaid = async (row) => {
+  const togglePayablePaid = async (row, forceRefund = false) => {
     if (payableUpdatingIds.has(row.id)) return;
     const paid = row.status === "paid";
+    if (paid && !forceRefund) {
+      setPayableRefundTarget(row);
+      return;
+    }
     const nextStatus = paid ? "pending" : "paid";
     const nextPaidAt = paid ? null : new Date().toISOString();
     const previousData = queryClientInstance.getQueryData(["flowcontrol-data"]);
@@ -924,7 +931,7 @@ export default function Dashboard() {
 
     try {
       await base44.entities.Payable.update(row.id, { status: nextStatus, paid_at: nextPaidAt });
-      toast.success(nextStatus === "paid" ? "Conta marcada como paga." : "Conta reaberta como pendente.");
+      toast.success(nextStatus === "paid" ? "Conta marcada como paga." : "Pagamento estornado. A conta voltou para pendente.");
       queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
     } catch (error) {
       if (previousData) queryClientInstance.setQueryData(["flowcontrol-data"], previousData);
@@ -936,6 +943,59 @@ export default function Dashboard() {
         next.delete(row.id);
         return next;
       });
+    }
+  };
+
+  const startPayableEdit = (row) => {
+    if (row.status === "paid") {
+      toast.info("Estorne o pagamento antes de editar esta despesa.");
+      return;
+    }
+    setPayableEditingId(row.id);
+    setPayableEditForm({
+      description: row.description || "",
+      category: row.category || "Despesa fixa",
+      supplier: row.supplier || "",
+      amount: String(row.amount ?? ""),
+      due_date: row.due_date || defaultDate,
+      recurrence: row.recurrence || "once",
+      amount_mode: row.amount_mode || "fixed",
+      notes: row.notes || "",
+    });
+  };
+
+  const savePayableEdit = async (row) => {
+    if (!payableEditForm) return;
+    const amount = Number(String(payableEditForm.amount).replace(",", "."));
+    if (!payableEditForm.description.trim() || !Number.isFinite(amount) || amount <= 0 || !payableEditForm.due_date) {
+      toast.error("Preencha descrição, valor e vencimento.");
+      return;
+    }
+    const recurrenceDay = Number(payableEditForm.due_date.slice(8, 10));
+    const patch = {
+      description: payableEditForm.description.trim(),
+      category: payableEditForm.category,
+      supplier: payableEditForm.supplier.trim(),
+      amount,
+      due_date: payableEditForm.due_date,
+      competence_month: payableEditForm.due_date.slice(0, 7),
+      recurrence: payableEditForm.recurrence,
+      recurrence_day: recurrenceDay,
+      amount_mode: payableEditForm.amount_mode,
+      notes: payableEditForm.notes.trim(),
+    };
+    const previousData = queryClientInstance.getQueryData(["flowcontrol-data"]);
+    queryClientInstance.setQueryData(["flowcontrol-data"], (current) => !current?.payables ? current : ({ ...current, payables: current.payables.map((item) => item.id === row.id ? { ...item, ...patch } : item) }));
+    try {
+      await base44.entities.Payable.update(row.id, patch);
+      setPayableEditingId(null);
+      setPayableEditForm(null);
+      toast.success("Despesa atualizada.");
+      queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
+    } catch (error) {
+      if (previousData) queryClientInstance.setQueryData(["flowcontrol-data"], previousData);
+      toast.error("Não foi possível salvar a despesa.");
+      console.error("payable_edit_failed", error);
     }
   };
 
