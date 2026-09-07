@@ -4,7 +4,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
   CircleDollarSign, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, Plus, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck,
-  UserPlus, Users, WalletCards, LogOut, X
+  UserPlus, Users, WalletCards, LogOut, X, Target
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -252,6 +252,7 @@ const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
   { id: "finance", label: "Financeiro", icon: WalletCards },
+  { id: "goals", label: "Metas", icon: Target },
   { id: "products", label: "Produtos", icon: Package },
   { id: "customers", label: "Clientes", icon: Users },
   { id: "integration", label: "Integração", icon: PlugZap },
@@ -437,9 +438,9 @@ export default function Dashboard() {
     enabled: Boolean(selectedOrganization) && !accessQuery.isLoading,
     queryFn: async () => {
       const previous = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]) || {
-        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [],
+        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [],
       };
-      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots", "payables"];
+      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots", "payables", "goals"];
       const requests = [
         base44.entities.Store.list("-last_webhook_at", 10),
         base44.entities.InstaOrder.list("-sold_at", 1000),
@@ -450,6 +451,7 @@ export default function Dashboard() {
         base44.entities.OrderStatusHistory.list("-event_at", 2000),
         base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000),
         base44.entities.Payable.list("-due_date", 1000),
+        base44.entities.OperationGoal.list("-month", 24),
       ];
       const settled = await Promise.allSettled(requests);
       let fulfilled = 0;
@@ -1918,12 +1920,50 @@ export default function Dashboard() {
     </div>
   );
 
+  const renderGoals = () => {
+    const nowKey = dayKey(new Date());
+    const monthKey = nowKey.slice(0, 7);
+    const goal = (data.goals || []).find((row) => row.month === monthKey) || { target_revenue: 35000, target_orders: 1500, target_margin_pct: 50, target_max_cancel_pct: 3 };
+    const monthOrders = orders.filter((order) => dayKey(order.sold_at).startsWith(monthKey));
+    const valid = monthOrders.filter((order) => Number(order.status) !== 4);
+    const cancelled = monthOrders.filter((order) => Number(order.status) === 4);
+    const revenue = valid.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
+    const fees = valid.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
+    const expenses = (data.payables || []).filter((row) => String(row.due_date || "").startsWith(monthKey)).reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    const targetRevenue = Number(goal.target_revenue || 0);
+    const targetOrders = Number(goal.target_orders || 0);
+    const targetMargin = Number(goal.target_margin_pct || 0);
+    const revenuePct = targetRevenue > 0 ? Math.min(100, revenue / targetRevenue * 100) : 0;
+    const orderPct = targetOrders > 0 ? Math.min(100, valid.length / targetOrders * 100) : 0;
+    const ticket = valid.length ? revenue / valid.length : 0;
+    const targetTicket = targetOrders ? targetRevenue / targetOrders : 0;
+    const daysInMonth = new Date(Number(monthKey.slice(0,4)), Number(monthKey.slice(5,7)), 0).getDate();
+    const dayOfMonth = Number(nowKey.slice(8,10));
+    const remainingDays = Math.max(1, daysInMonth - dayOfMonth + 1);
+    const revenueLeft = Math.max(0, targetRevenue - revenue);
+    const ordersLeft = Math.max(0, targetOrders - valid.length);
+    const dailyRevenueNeeded = revenueLeft / remainingDays;
+    const dailyOrdersNeeded = Math.ceil(ordersLeft / remainingDays);
+    const projectedProfit = targetRevenue - expenses - fees;
+    const projectedMargin = targetRevenue > 0 ? projectedProfit / targetRevenue * 100 : 0;
+    const cancelPct = monthOrders.length ? cancelled.length / monthOrders.length * 100 : 0;
+    const progress = (label, pct, value, target) => <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-4"><div className="flex items-center justify-between gap-3"><span className="text-sm text-slate-400">{label}</span><strong className="text-white">{pct.toFixed(1)}%</strong></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-xs text-slate-500">{value} de {target}</p></div>;
+    return <div className="space-y-5">
+      <section className="rounded-3xl border border-white/10 bg-white/[0.025] p-5 sm:p-6"><div className="flex items-start gap-3"><div className="rounded-2xl bg-cyan-400/10 p-3 text-cyan-300"><Target className="h-6 w-6" /></div><div><h2 className="text-xl font-bold text-white">Meta da operação</h2><p className="mt-1 text-sm text-slate-500">Acompanhe o mês em tempo real e saiba o ritmo necessário para atingir a meta.</p></div></div><div className="mt-5 grid gap-3 sm:grid-cols-2">{progress("Faturamento", revenuePct, money.format(revenue), money.format(targetRevenue))}{progress("Pedidos", orderPct, `${valid.length} pedidos`, `${targetOrders} pedidos`)}</div></section>
+      <div className="grid grid-cols-2 gap-3"><MetricCard icon={CircleDollarSign} label="Meta de faturamento" value={money.format(targetRevenue)} helper={`${money.format(dailyRevenueNeeded)}/dia para chegar lá`} color="green" /><MetricCard icon={ShoppingBag} label="Meta de pedidos" value={targetOrders} helper={`${dailyOrdersNeeded} pedido(s)/dia necessários`} color="cyan" /><MetricCard icon={ReceiptText} label="Ticket atual" value={money.format(ticket)} helper={`Ticket da meta: ${money.format(targetTicket)}`} color="violet" /><MetricCard icon={Target} label="Margem-alvo" value={`${targetMargin.toFixed(0)}%`} helper={`Projeção atual da meta: ${projectedMargin.toFixed(1)}%`} color="pink" /></div>
+      <section className="rounded-3xl border border-white/10 bg-white/[0.025] p-5"><h3 className="font-semibold text-white">Ritmo para bater a meta</h3><div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-slate-500">Falta faturar</p><p className="mt-1 font-bold text-white">{money.format(revenueLeft)}</p></div><div><p className="text-slate-500">Faltam pedidos</p><p className="mt-1 font-bold text-white">{ordersLeft}</p></div><div><p className="text-slate-500">Cancelamentos</p><p className="mt-1 font-bold text-white">{cancelPct.toFixed(1)}%</p><p className="text-xs text-slate-600">limite: {Number(goal.target_max_cancel_pct || 3).toFixed(0)}%</p></div><div><p className="text-slate-500">Taxas acumuladas</p><p className="mt-1 font-bold text-white">{money.format(fees)}</p></div></div></section>
+      <section className="rounded-3xl border border-white/10 bg-white/[0.025] p-5"><h3 className="font-semibold text-white">Resultado projetado</h3><p className="mt-2 text-sm text-slate-500">Considera a meta de faturamento menos as despesas cadastradas no mês e as taxas de entrega já observadas. Insumos e custos ainda não cadastrados podem reduzir o resultado real.</p><div className="mt-4 grid grid-cols-2 gap-3"><MetricCard icon={WalletCards} label="Despesas cadastradas" value={money.format(expenses)} helper="Pagas e previstas no mês" color="rose" /><MetricCard icon={ArrowUpRight} label="Lucro projetado" value={money.format(projectedProfit)} helper={`${projectedMargin.toFixed(1)}% sobre a meta`} color="green" /></div></section>
+      <p className="px-1 text-xs leading-5 text-slate-600">Meta gerencial, não resultado contábil. A margem de 50% é um objetivo inicial editável e deve ser refinada quando CMV, insumos, impostos e demais custos estiverem cadastrados.</p>
+    </div>;
+  };
+
   const sections = {
     overview: renderOverview,
     orders: renderOrders,
     customers: renderCustomers,
     products: renderProducts,
     finance: renderFinance,
+    goals: renderGoals,
     integration: renderIntegration,
   };
 
