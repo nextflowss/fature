@@ -409,6 +409,7 @@ export default function Dashboard() {
   const [payableFormOpen, setPayableFormOpen] = useState(false);
   const [payableUpdatingIds, setPayableUpdatingIds] = useState(() => new Set());
   const [payableRefundTarget, setPayableRefundTarget] = useState(null);
+  const [payableDeleteTarget, setPayableDeleteTarget] = useState(null);
   const [payableEditingId, setPayableEditingId] = useState(null);
   const [payableEditForm, setPayableEditForm] = useState(null);
   const [payableForm, setPayableForm] = useState({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
@@ -970,6 +971,27 @@ export default function Dashboard() {
       amount_mode: row.amount_mode || "fixed",
       notes: row.notes || "",
     });
+  };
+
+  const deletePayableOccurrence = async (row) => {
+    if (row.status === "paid") {
+      toast.info("Estorne o pagamento antes de excluir este lançamento.");
+      return;
+    }
+    const previousData = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]);
+    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (current) => !current?.payables ? current : ({ ...current, payables: current.payables.map((item) => item.id === row.id ? { ...item, status: "cancelled" } : item) }));
+    try {
+      await base44.entities.Payable.update(row.id, { status: "cancelled", notes: `${row.notes || ""}${row.notes ? "\n" : ""}Lançamento excluído manualmente em ${new Date().toISOString()}` });
+      setPayableDeleteTarget(null);
+      setPayableEditingId(null);
+      setPayableEditForm(null);
+      toast.success("Lançamento excluído.");
+      queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] });
+    } catch (error) {
+      if (previousData) queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], previousData);
+      toast.error("Não foi possível excluir o lançamento.");
+      console.error("payable_delete_failed", error);
+    }
   };
 
   const savePayableEdit = async (row) => {
