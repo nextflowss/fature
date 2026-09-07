@@ -1831,9 +1831,14 @@ export default function Dashboard() {
               <button className="rounded-lg p-2 hover:bg-white/5 lg:hidden" onClick={() => setMenuOpen(true)}><Menu className="h-5 w-5" /></button>
               <div><h1 className="text-lg font-bold text-white">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">Operação espelhada do InstaDelivery</p></div>
             </div>
-            <button onClick={() => dataQuery.refetch()} disabled={dataQuery.isFetching} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] disabled:opacity-50">
-              <RefreshCw className={`h-3.5 w-3.5 ${dataQuery.isFetching ? "animate-spin" : ""}`} />{dataQuery.isFetching ? "Sincronizando" : "Atualizar"}
-            </button>
+            <div className="flex items-center gap-2">
+              {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:max-w-[220px]">
+                {availableTenants.map((tenant) => <option key={tenant.organization_id} value={tenant.organization_id}>{tenant.name}</option>)}
+              </select>}
+              <button onClick={() => dataQuery.refetch()} disabled={dataQuery.isFetching} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] disabled:opacity-50">
+                <RefreshCw className={`h-3.5 w-3.5 ${dataQuery.isFetching ? "animate-spin" : ""}`} /><span className="hidden sm:inline">{dataQuery.isFetching ? "Sincronizando" : "Atualizar"}</span>
+              </button>
+            </div>
           </div>
         </header>
         <div className="mx-auto max-w-[1500px] p-4 sm:p-7">
