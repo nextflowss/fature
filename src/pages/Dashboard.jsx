@@ -880,9 +880,14 @@ export default function Dashboard() {
   const payableRows = useMemo(() => (data.payables || []).filter((row) =>
     row.status !== "cancelled" && matchesProductPeriod(row.due_date, financialPeriod, financialStart, financialEnd)
   ), [data.payables, financialPeriod, financialStart, financialEnd]);
-  const payableTotal = useMemo(() => payableRows.reduce((sum, row) => sum + Number(row.amount || 0), 0), [payableRows]);
-  const approximateProfit = financialSummary.net - payableTotal;
+  const paidPayableRows = useMemo(() => payableRows.filter((row) => row.status === "paid"), [payableRows]);
+  const pendingPayableRows = useMemo(() => payableRows.filter((row) => row.status === "pending"), [payableRows]);
+  const paidPayableTotal = useMemo(() => paidPayableRows.reduce((sum, row) => sum + Number(row.amount || 0), 0), [paidPayableRows]);
+  const pendingPayableTotal = useMemo(() => pendingPayableRows.reduce((sum, row) => sum + Number(row.amount || 0), 0), [pendingPayableRows]);
+  const payableTotal = paidPayableTotal + pendingPayableTotal;
+  const approximateProfit = financialSummary.net - paidPayableTotal;
   const approximateMargin = financialSummary.net > 0 ? (approximateProfit / financialSummary.net) * 100 : 0;
+  const projectedResult = financialSummary.net - payableTotal;
 
   const savePayable = async (event) => {
     event.preventDefault();
