@@ -405,7 +405,7 @@ export default function Dashboard() {
   const [financialService, setFinancialService] = useState("all");
   const [financialSearch, setFinancialSearch] = useState("");
   const [financialDetailsOpen, setFinancialDetailsOpen] = useState(false);
-  const [payablesOpen, setPayablesOpen] = useState(true);
+  const [payablesOpen, setPayablesOpen] = useState(false);
   const [payableFormOpen, setPayableFormOpen] = useState(false);
   const [payableUpdatingIds, setPayableUpdatingIds] = useState(() => new Set());
   const [payableRefundTarget, setPayableRefundTarget] = useState(null);
