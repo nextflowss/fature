@@ -79,11 +79,16 @@ export const AuthProvider = ({ children }) => {
 
   const checkUserAuth = async () => {
     try {
-      // Registered users of this single-store Next Delivery app are authorized by
-      // role-based read rules on the operational entities. Do not depend on custom
-      // organization fields in the user record to release dashboard data.
       setIsLoadingAuth(true);
-      const currentUser = await base44.auth.me();
+      let currentUser = await base44.auth.me();
+      // On every authenticated session, resolve the company from the Google account.
+      // The backend uses service role only to assign the tenant already authorized
+      // in TenantMembership; the browser never chooses its own organization_id.
+      if (currentUser?.role !== 'admin') {
+        const access = await base44.functions.invoke('ensureDeliveryAccess', {});
+        if (access?.data?.ok === false) throw new Error(access.data.error || 'TENANT_ACCESS_FAILED');
+        currentUser = await base44.auth.me();
+      }
 
       setUser(currentUser);
       setIsAuthenticated(true);
