@@ -1589,10 +1589,42 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <MetricCard icon={CircleDollarSign} label="Saldo operacional" value={money.format(financialSummary.net)} helper="Entradas menos cancelamentos" color="green" />
+        <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(financialSummary.net)} helper="Entradas menos cancelamentos" color="green" />
+        <MetricCard icon={WalletCards} label="Despesas registradas" value={money.format(payableTotal)} helper={`${payableRows.length} conta(s) no período`} color="rose" />
+        <MetricCard icon={ArrowUpRight} label="Lucro aproximado" value={money.format(approximateProfit)} helper="Receita líquida menos despesas registradas" color={approximateProfit >= 0 ? "cyan" : "rose"} />
+        <MetricCard icon={BarChart3} label="Margem aproximada" value={`${approximateMargin.toFixed(1).replace(".", ",")}%`} helper="Estimativa; não é resultado contábil" color="violet" />
+      </div>
+
+      <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+        <div className="flex items-center justify-between gap-3 p-4 sm:p-5">
+          <button onClick={() => setPayablesOpen((value) => !value)} className="min-w-0 text-left">
+            <h2 className="font-semibold text-white">Contas a pagar</h2>
+            <p className="mt-1 text-sm text-slate-500">Despesas únicas e recorrentes usadas no cálculo do lucro aproximado.</p>
+          </button>
+          <button onClick={() => { setPayablesOpen(true); setPayableFormOpen((value) => !value); }} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-200"><Plus className="h-4 w-4" />Nova conta</button>
+        </div>
+        {payablesOpen && <div className="border-t border-white/8">
+          {payableFormOpen && <form onSubmit={savePayable} className="grid gap-3 border-b border-white/8 p-4 sm:grid-cols-2 sm:p-5">
+            <input value={payableForm.description} onChange={(e) => setPayableForm((v) => ({ ...v, description: e.target.value }))} placeholder="Descrição da despesa" className="rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
+            <input value={payableForm.supplier} onChange={(e) => setPayableForm((v) => ({ ...v, supplier: e.target.value }))} placeholder="Fornecedor (opcional)" className="rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
+            <input inputMode="decimal" value={payableForm.amount} onChange={(e) => setPayableForm((v) => ({ ...v, amount: e.target.value }))} placeholder="Valor (R$)" className="rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
+            <input type="date" value={payableForm.due_date} onChange={(e) => setPayableForm((v) => ({ ...v, due_date: e.target.value }))} className="rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
+            <select value={payableForm.category} onChange={(e) => setPayableForm((v) => ({ ...v, category: e.target.value }))} className="rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none"><option>Despesa fixa</option><option>Fornecedor</option><option>Aluguel</option><option>Energia</option><option>Internet</option><option>Folha / pessoal</option><option>Marketing</option><option>Impostos</option><option>Equipamentos</option><option>Outros</option></select>
+            <select value={payableForm.recurrence} onChange={(e) => setPayableForm((v) => ({ ...v, recurrence: e.target.value }))} className="rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none"><option value="monthly">Recorrente todo mês</option><option value="once">Conta única</option></select>
+            <textarea value={payableForm.notes} onChange={(e) => setPayableForm((v) => ({ ...v, notes: e.target.value }))} placeholder="Observação (opcional)" className="min-h-20 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none sm:col-span-2" />
+            <div className="flex gap-2 sm:col-span-2"><button type="submit" className="rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-black">Salvar conta</button><button type="button" onClick={() => setPayableFormOpen(false)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-slate-300">Cancelar</button></div>
+          </form>}
+          <div className="divide-y divide-white/5">
+            {payableRows.length ? payableRows.map((row) => <div key={row.id} className="flex items-center justify-between gap-3 p-4 sm:p-5"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold text-white">{row.description}</p><span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-slate-400">{row.recurrence === "monthly" ? "Mensal" : "Única"}</span></div><p className="mt-1 text-xs text-slate-500">{row.category || "Despesa"}{row.supplier ? ` · ${row.supplier}` : ""} · vence {formatInputDate(row.due_date)}</p></div><div className="shrink-0 text-right"><strong className="text-rose-300">− {money.format(Number(row.amount || 0))}</strong><button onClick={() => togglePayablePaid(row)} className={`mt-1 block w-full text-right text-[11px] font-semibold ${row.status === "paid" ? "text-emerald-300" : "text-amber-300"}`}>{row.status === "paid" ? "Pago ✓" : "Marcar pago"}</button></div></div>) : <p className="p-4 text-sm text-slate-500 sm:p-5">Nenhuma despesa registrada neste período.</p>}
+          </div>
+        </div>}
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <MetricCard icon={ArrowUpRight} label="Entradas" value={money.format(financialSummary.gross)} helper={`${financialSummary.entryOrders} pedido(s) no filtro`} color="cyan" />
         <MetricCard icon={ArrowDownRight} label="Cancelamentos" value={money.format(financialSummary.cancelled)} helper={`${financialSummary.cancelledOrders} pedido(s) cancelado(s)`} color="rose" />
         <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(financialSummary.deliveryFees)} helper="Pedidos com entrada no período" color="violet" />
+        <MetricCard icon={ReceiptText} label="Contas cadastradas" value={payableRows.length} helper="Pagas e pendentes no período" color="pink" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
