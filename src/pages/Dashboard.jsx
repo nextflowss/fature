@@ -414,6 +414,9 @@ export default function Dashboard() {
   const [payableEditingId, setPayableEditingId] = useState(null);
   const [payableEditForm, setPayableEditForm] = useState(null);
   const [payableForm, setPayableForm] = useState({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
+  const [goalEditOpen, setGoalEditOpen] = useState(false);
+  const [goalSaving, setGoalSaving] = useState(false);
+  const [goalDraft, setGoalDraft] = useState({ target_revenue: "", target_orders: "", target_margin_pct: "50", target_max_cancel_pct: "3" });
   const [activeOrganization, setActiveOrganization] = useState("");
   const { logout } = useAuth();
 
@@ -1948,8 +1951,43 @@ export default function Dashboard() {
     const projectedMargin = targetRevenue > 0 ? projectedProfit / targetRevenue * 100 : 0;
     const cancelPct = monthOrders.length ? cancelled.length / monthOrders.length * 100 : 0;
     const progress = (label, pct, value, target) => <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-4"><div className="flex items-center justify-between gap-3"><span className="text-sm text-slate-400">{label}</span><strong className="text-white">{pct.toFixed(1)}%</strong></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-xs text-slate-500">{value} de {target}</p></div>;
+    const openGoalEditor = () => {
+      setGoalDraft({
+        target_revenue: String(goal.target_revenue ?? 35000),
+        target_orders: String(goal.target_orders ?? 1500),
+        target_margin_pct: String(goal.target_margin_pct ?? 50),
+        target_max_cancel_pct: String(goal.target_max_cancel_pct ?? 3),
+      });
+      setGoalEditOpen(true);
+    };
+    const saveGoal = async (event) => {
+      event.preventDefault();
+      const patch = {
+        target_revenue: Number(String(goalDraft.target_revenue).replace(",", ".")),
+        target_orders: Math.round(Number(goalDraft.target_orders)),
+        target_margin_pct: Number(String(goalDraft.target_margin_pct).replace(",", ".")),
+        target_max_cancel_pct: Number(String(goalDraft.target_max_cancel_pct).replace(",", ".")),
+      };
+      if (!Number.isFinite(patch.target_revenue) || patch.target_revenue <= 0 || !Number.isFinite(patch.target_orders) || patch.target_orders <= 0 || !Number.isFinite(patch.target_margin_pct) || patch.target_margin_pct < 0 || patch.target_margin_pct > 100 || !Number.isFinite(patch.target_max_cancel_pct) || patch.target_max_cancel_pct < 0 || patch.target_max_cancel_pct > 100) {
+        toast.error("Confira os valores da meta.");
+        return;
+      }
+      setGoalSaving(true);
+      try {
+        if (goal.id) await base44.entities.OperationGoal.update(goal.id, patch);
+        else await base44.entities.OperationGoal.create({ organization_id: selectedOrganization, month: monthKey, ...patch });
+        setGoalEditOpen(false);
+        toast.success("Meta atualizada.");
+        queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] });
+      } catch (error) {
+        toast.error("Não foi possível salvar a meta.");
+        console.error("goal_save_failed", error);
+      } finally {
+        setGoalSaving(false);
+      }
+    };
     return <div className="space-y-5">
-      <section className="rounded-3xl border border-white/10 bg-white/[0.025] p-5 sm:p-6"><div className="flex items-start gap-3"><div className="rounded-2xl bg-cyan-400/10 p-3 text-cyan-300"><Target className="h-6 w-6" /></div><div><h2 className="text-xl font-bold text-white">Meta da operação</h2><p className="mt-1 text-sm text-slate-500">Acompanhe o mês em tempo real e saiba o ritmo necessário para atingir a meta.</p></div></div><div className="mt-5 grid gap-3 sm:grid-cols-2">{progress("Faturamento", revenuePct, money.format(revenue), money.format(targetRevenue))}{progress("Pedidos", orderPct, `${valid.length} pedidos`, `${targetOrders} pedidos`)}</div></section>
+      <section className="rounded-3xl border border-white/10 bg-white/[0.025] p-5 sm:p-6"><div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><div className="rounded-2xl bg-cyan-400/10 p-3 text-cyan-300"><Target className="h-6 w-6" /></div><div><h2 className="text-xl font-bold text-white">Meta da operação</h2><p className="mt-1 text-sm text-slate-500">Acompanhe o mês em tempo real e saiba o ritmo necessário para atingir a meta.</p></div></div><button type="button" onClick={openGoalEditor} className="shrink-0 rounded-xl border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-200 transition hover:bg-cyan-400/15">Editar meta</button></div>{goalEditOpen && <form onSubmit={saveGoal} className="mt-5 grid gap-3 rounded-2xl border border-white/10 bg-black/30 p-4 sm:grid-cols-2"><label className="text-xs text-slate-500">Meta de faturamento (R$)<input inputMode="decimal" value={goalDraft.target_revenue} onChange={(e) => setGoalDraft((v) => ({ ...v, target_revenue: e.target.value }))} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" /></label><label className="text-xs text-slate-500">Meta de pedidos<input inputMode="numeric" value={goalDraft.target_orders} onChange={(e) => setGoalDraft((v) => ({ ...v, target_orders: e.target.value }))} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" /></label><label className="text-xs text-slate-500">Margem-alvo (%)<input inputMode="decimal" value={goalDraft.target_margin_pct} onChange={(e) => setGoalDraft((v) => ({ ...v, target_margin_pct: e.target.value }))} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" /></label><label className="text-xs text-slate-500">Limite de cancelamentos (%)<input inputMode="decimal" value={goalDraft.target_max_cancel_pct} onChange={(e) => setGoalDraft((v) => ({ ...v, target_max_cancel_pct: e.target.value }))} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" /></label><div className="flex gap-2 sm:col-span-2"><button type="submit" disabled={goalSaving} className="rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-60">{goalSaving ? "Salvando..." : "Salvar meta"}</button><button type="button" onClick={() => setGoalEditOpen(false)} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-slate-300">Cancelar</button></div></form>}<div className="mt-5 grid gap-3 sm:grid-cols-2">{progress("Faturamento", revenuePct, money.format(revenue), money.format(targetRevenue))}{progress("Pedidos", orderPct, `${valid.length} pedidos`, `${targetOrders} pedidos`)}</div></section>
       <div className="grid grid-cols-2 gap-3"><MetricCard icon={CircleDollarSign} label="Meta de faturamento" value={money.format(targetRevenue)} helper={`${money.format(dailyRevenueNeeded)}/dia para chegar lá`} color="green" /><MetricCard icon={ShoppingBag} label="Meta de pedidos" value={targetOrders} helper={`${dailyOrdersNeeded} pedido(s)/dia necessários`} color="cyan" /><MetricCard icon={ReceiptText} label="Ticket atual" value={money.format(ticket)} helper={`Ticket da meta: ${money.format(targetTicket)}`} color="violet" /><MetricCard icon={Target} label="Margem-alvo" value={`${targetMargin.toFixed(0)}%`} helper={`Projeção atual da meta: ${projectedMargin.toFixed(1)}%`} color="pink" /></div>
       <section className="rounded-3xl border border-white/10 bg-white/[0.025] p-5"><h3 className="font-semibold text-white">Ritmo para bater a meta</h3><div className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><p className="text-slate-500">Falta faturar</p><p className="mt-1 font-bold text-white">{money.format(revenueLeft)}</p></div><div><p className="text-slate-500">Faltam pedidos</p><p className="mt-1 font-bold text-white">{ordersLeft}</p></div><div><p className="text-slate-500">Cancelamentos</p><p className="mt-1 font-bold text-white">{cancelPct.toFixed(1)}%</p><p className="text-xs text-slate-600">limite: {Number(goal.target_max_cancel_pct || 3).toFixed(0)}%</p></div><div><p className="text-slate-500">Taxas acumuladas</p><p className="mt-1 font-bold text-white">{money.format(fees)}</p></div></div></section>
       <section className="rounded-3xl border border-white/10 bg-white/[0.025] p-5"><h3 className="font-semibold text-white">Resultado projetado</h3><p className="mt-2 text-sm text-slate-500">Considera a meta de faturamento menos as despesas cadastradas no mês e as taxas de entrega já observadas. Insumos e custos ainda não cadastrados podem reduzir o resultado real.</p><div className="mt-4 grid grid-cols-2 gap-3"><MetricCard icon={WalletCards} label="Despesas cadastradas" value={money.format(expenses)} helper="Pagas e previstas no mês" color="rose" /><MetricCard icon={ArrowUpRight} label="Lucro projetado" value={money.format(projectedProfit)} helper={`${projectedMargin.toFixed(1)}% sobre a meta`} color="green" /></div></section>
