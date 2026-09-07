@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
   CircleDollarSign, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
-  MessageCircle, Package, PlugZap, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck,
+  MessageCircle, Package, PlugZap, Plus, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck,
   UserPlus, Users, WalletCards, X
 } from "lucide-react";
 import {
@@ -404,14 +404,34 @@ export default function Dashboard() {
   const [financialService, setFinancialService] = useState("all");
   const [financialSearch, setFinancialSearch] = useState("");
   const [financialDetailsOpen, setFinancialDetailsOpen] = useState(false);
+  const [payablesOpen, setPayablesOpen] = useState(true);
+  const [payableFormOpen, setPayableFormOpen] = useState(false);
+  const [payableForm, setPayableForm] = useState({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
+  const [activeOrganization, setActiveOrganization] = useState("");
+
+  const accessQuery = useQuery({
+    queryKey: ["delivery-access"],
+    queryFn: async () => {
+      const [user, tenants] = await Promise.all([base44.auth.me(), base44.entities.Tenant.list("name", 100)]);
+      return { user, tenants: Array.isArray(tenants) ? tenants : [] };
+    },
+    staleTime: 30000,
+  });
+  const currentUser = accessQuery.data?.user;
+  const availableTenants = accessQuery.data?.tenants || [];
+  const selectedOrganization = activeOrganization || currentUser?.organization_id || availableTenants[0]?.organization_id || "";
+
+  useEffect(() => {
+    if (!activeOrganization && selectedOrganization) setActiveOrganization(selectedOrganization);
+  }, [activeOrganization, selectedOrganization]);
 
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data"],
     queryFn: async () => {
       const previous = queryClientInstance.getQueryData(["flowcontrol-data"]) || {
-        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [],
+        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [],
       };
-      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots"];
+      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots", "payables"];
       const requests = [
         base44.entities.Store.list("-last_webhook_at", 10),
         base44.entities.InstaOrder.list("-sold_at", 1000),
@@ -421,6 +441,7 @@ export default function Dashboard() {
         base44.entities.WebhookEvent.list("-received_at", 1000),
         base44.entities.OrderStatusHistory.list("-event_at", 2000),
         base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000),
+        base44.entities.Payable.list("-due_date", 1000),
       ];
       const settled = await Promise.allSettled(requests);
       let fulfilled = 0;
@@ -480,6 +501,7 @@ export default function Dashboard() {
       base44.entities.WebhookEvent.subscribe(invalidate),
       base44.entities.OrderStatusHistory.subscribe(invalidate),
       base44.entities.OrderStateSnapshot.subscribe(invalidate),
+      base44.entities.Payable.subscribe(invalidate),
     ];
 
     return () => {
@@ -489,7 +511,13 @@ export default function Dashboard() {
     };
   }, []);
 
-  const data = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [] };
+  const rawData = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [] };
+  const scopeRows = (rows = []) => selectedOrganization ? rows.filter((row) => row.organization_id === selectedOrganization) : rows;
+  const data = {
+    stores: scopeRows(rawData.stores), orders: scopeRows(rawData.orders), customers: scopeRows(rawData.customers),
+    items: scopeRows(rawData.items), payments: scopeRows(rawData.payments), events: scopeRows(rawData.events),
+    history: scopeRows(rawData.history), snapshots: scopeRows(rawData.snapshots), payables: scopeRows(rawData.payables),
+  };
 
   const snapshotsByOrder = useMemo(() => new Map((data.snapshots || []).map((snapshot) => [String(snapshot.order_id), snapshot])), [data.snapshots]);
   const eventsByOrder = useMemo(() => {
