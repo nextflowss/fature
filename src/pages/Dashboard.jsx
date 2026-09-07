@@ -913,7 +913,7 @@ export default function Dashboard() {
     });
     setPayableForm({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
     setPayableFormOpen(false);
-    queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
+    queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] });
     toast.success("Conta a pagar registrada.");
   };
 
@@ -926,10 +926,10 @@ export default function Dashboard() {
     }
     const nextStatus = paid ? "pending" : "paid";
     const nextPaidAt = paid ? null : new Date().toISOString();
-    const previousData = queryClientInstance.getQueryData(["flowcontrol-data"]);
+    const previousData = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]);
 
     setPayableUpdatingIds((current) => new Set(current).add(row.id));
-    queryClientInstance.setQueryData(["flowcontrol-data"], (current) => {
+    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (current) => {
       if (!current?.payables) return current;
       return {
         ...current,
@@ -940,9 +940,9 @@ export default function Dashboard() {
     try {
       await base44.entities.Payable.update(row.id, { status: nextStatus, paid_at: nextPaidAt });
       toast.success(nextStatus === "paid" ? "Conta marcada como paga." : "Pagamento estornado. A conta voltou para pendente.");
-      queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
+      queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] });
     } catch (error) {
-      if (previousData) queryClientInstance.setQueryData(["flowcontrol-data"], previousData);
+      if (previousData) queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], previousData);
       toast.error("Não foi possível atualizar essa conta.");
       console.error("payable_status_update_failed", error);
     } finally {
@@ -992,16 +992,16 @@ export default function Dashboard() {
       amount_mode: payableEditForm.amount_mode,
       notes: payableEditForm.notes.trim(),
     };
-    const previousData = queryClientInstance.getQueryData(["flowcontrol-data"]);
-    queryClientInstance.setQueryData(["flowcontrol-data"], (current) => !current?.payables ? current : ({ ...current, payables: current.payables.map((item) => item.id === row.id ? { ...item, ...patch } : item) }));
+    const previousData = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]);
+    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (current) => !current?.payables ? current : ({ ...current, payables: current.payables.map((item) => item.id === row.id ? { ...item, ...patch } : item) }));
     try {
       await base44.entities.Payable.update(row.id, patch);
       setPayableEditingId(null);
       setPayableEditForm(null);
       toast.success("Despesa atualizada.");
-      queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
+      queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] });
     } catch (error) {
-      if (previousData) queryClientInstance.setQueryData(["flowcontrol-data"], previousData);
+      if (previousData) queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], previousData);
       toast.error("Não foi possível salvar a despesa.");
       console.error("payable_edit_failed", error);
     }
@@ -1020,7 +1020,7 @@ export default function Dashboard() {
       const day = Math.min(Number(row.recurrence_day || 1), new Date(Number(currentMonth.slice(0, 4)), Number(currentMonth.slice(5, 7)), 0).getDate());
       const due = `${currentMonth}-${String(day).padStart(2, "0")}`;
       return base44.entities.Payable.create({ ...Object.fromEntries(Object.entries(row).filter(([key]) => !["id","created_date","updated_date","created_by_id","is_sample","paid_at"].includes(key))), due_date: due, competence_month: currentMonth, occurrence_key: `${row.series_key}:${currentMonth}`, status: "pending" });
-    })).then(() => queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] })).catch((error) => console.warn("Não foi possível gerar recorrência mensal", error));
+    })).then(() => queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] })).catch((error) => console.warn("Não foi possível gerar recorrência mensal", error));
   }, [selectedOrganization, data.payables, defaultDate]);
 
   const financialChannels = useMemo(() => {
