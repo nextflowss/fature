@@ -1313,8 +1313,8 @@ export default function Dashboard() {
     <div className="space-y-5">
       <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div><h2 className="font-semibold text-white">Filtros de clientes</h2><p className="mt-1 text-sm text-slate-500">Veja quem comprou no período escolhido.</p></div>
-          <p className="text-xs text-slate-500">{customerStats.length} cliente(s)</p>
+          <div><h2 className="font-semibold text-white">Filtros de clientes</h2><p className="mt-1 text-sm text-slate-500">Veja quem comprou e compare o relacionamento no período.</p></div>
+          <p className="text-xs text-slate-500">{customerInsights.total} cliente(s) real(is)</p>
         </div>
         <label className="relative mt-4 block">
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
@@ -1324,22 +1324,41 @@ export default function Dashboard() {
           <select aria-label="Período dos clientes" value={customerPeriod} onChange={(event) => setCustomerPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
+          <select aria-label="Ordenar clientes" value={customerSort} onChange={(event) => setCustomerSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+            <option value="orders_desc">Mais pedidos</option><option value="orders_asc">Menos pedidos</option><option value="value_desc">Maior valor comprado</option><option value="value_asc">Menor valor comprado</option><option value="recent">Mais recentes</option>
+          </select>
         </div>
         <DateRangeFields period={customerPeriod} start={customerStart} end={customerEnd} onStart={setCustomerStart} onEnd={setCustomerEnd} />
-        {(customerSearch || customerPeriod !== "30d") && <button onClick={() => { setCustomerSearch(""); setCustomerPeriod("30d"); setCustomerStart(defaultDate); setCustomerEnd(defaultDate); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+        {(customerSearch || customerPeriod !== "30d" || customerSort !== "orders_desc") && <button onClick={() => { setCustomerSearch(""); setCustomerPeriod("30d"); setCustomerSort("orders_desc"); setCustomerStart(defaultDate); setCustomerEnd(defaultDate); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
 
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetricCard icon={Users} label="Clientes" value={customerInsights.total} helper="Compraram no período" color="cyan" />
+        <MetricCard icon={RefreshCw} label="Recorrentes" value={customerInsights.recurring} helper="2 ou mais pedidos" color="pink" />
+        <MetricCard icon={UserPlus} label="Novos clientes" value={customerInsights.newCustomers} helper="Primeira compra no período" color="purple" />
+        <MetricCard icon={DollarSign} label="Média por cliente" value={money.format(customerInsights.averagePerCustomer)} helper={`Ticket médio ${money.format(customerInsights.averageTicket)}`} color="green" />
+      </div>
+
+      {(customerInsights.topOrders || customerInsights.topValue) && <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <div><h2 className="font-semibold text-white">Destaques do período</h2><p className="mt-1 text-sm text-slate-500">Quem mais pediu e quem mais gerou receita.</p></div>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="min-w-0 rounded-xl border border-fuchsia-400/15 bg-fuchsia-400/[0.06] p-3"><p className="text-[11px] text-fuchsia-200/60">Mais pedidos</p><p className="mt-1 truncate text-sm font-bold text-white">{customerInsights.topOrders?.name || "—"}</p><p className="mt-1 text-xs text-slate-500">{customerInsights.topOrders ? `${customerInsights.topOrders.orders_count} pedido(s)` : "—"}</p></div>
+          <div className="min-w-0 rounded-xl border border-emerald-400/15 bg-emerald-400/[0.05] p-3"><p className="text-[11px] text-emerald-200/60">Maior valor comprado</p><p className="mt-1 truncate text-sm font-bold text-white">{customerInsights.topValue?.name || "—"}</p><p className="mt-1 text-xs text-slate-500">{customerInsights.topValue ? money.format(customerInsights.topValue.total_spent) : "—"}</p></div>
+        </div>
+      </div>}
+
       {customerStats.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {customerStats.map((customer) => (
+        {customerStats.map((customer, index) => (
           <div key={customer.id} className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-400/10 font-bold text-fuchsia-300">{(customer.name || "?").slice(0, 1).toUpperCase()}</div>
-              <span className="text-right text-xs leading-5 text-slate-600">{customer.orders_count} válido(s){customer.cancelled_count ? <><br /><span className="text-rose-300/70">{customer.cancelled_count} cancelado(s)</span></> : null}</span>
+              <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-400/10 font-bold text-fuchsia-300">{(customer.name || "?").slice(0, 1).toUpperCase()}</div><div><span className="text-[10px] font-semibold uppercase tracking-wider text-slate-600">#{index + 1} no ranking</span><p className={`mt-1 text-[11px] font-semibold ${customer.relationship === "Frequente" ? "text-emerald-300" : customer.relationship === "Recorrente" ? "text-cyan-300" : "text-violet-300"}`}>{customer.relationship}</p></div></div>
+              <span className="text-right text-xs leading-5 text-slate-600">{customer.orders_count} pedido(s){customer.cancelled_count ? <><br /><span className="text-rose-300/70">{customer.cancelled_count} cancelado(s)</span></> : null}</span>
             </div>
             <h3 className="mt-4 font-semibold text-white">{customer.name || "Cliente sem nome"}</h3>
             <p className="mt-1 text-sm text-slate-400">{maskPhone(customer.phone)}</p>
             <div className="mt-4 border-t border-white/8 pt-4 text-sm">
               <div className="flex justify-between"><span className="text-slate-500">Total comprado</span><strong className="text-emerald-300">{money.format(customer.total_spent)}</strong></div>
+              <div className="mt-2 flex justify-between"><span className="text-slate-500">Ticket médio</span><span className="text-slate-300">{money.format(customer.average_ticket)}</span></div>
               <div className="mt-2 flex justify-between"><span className="text-slate-500">Último pedido</span><span className="text-slate-300">{safeDate(customer.last_order_at)}</span></div>
             </div>
           </div>
