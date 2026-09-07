@@ -873,6 +873,60 @@ export default function Dashboard() {
     };
   }, [financialScopeRows, orders]);
 
+  const payableRows = useMemo(() => (data.payables || []).filter((row) =>
+    row.status !== "cancelled" && matchesProductPeriod(row.due_date, financialPeriod, financialStart, financialEnd)
+  ), [data.payables, financialPeriod, financialStart, financialEnd]);
+  const payableTotal = useMemo(() => payableRows.reduce((sum, row) => sum + Number(row.amount || 0), 0), [payableRows]);
+  const approximateProfit = financialSummary.net - payableTotal;
+  const approximateMargin = financialSummary.net > 0 ? (approximateProfit / financialSummary.net) * 100 : 0;
+
+  const savePayable = async (event) => {
+    event.preventDefault();
+    const amount = Number(String(payableForm.amount).replace(",", "."));
+    if (!selectedOrganization || !payableForm.description.trim() || !Number.isFinite(amount) || amount <= 0 || !payableForm.due_date) {
+      toast.error("Preencha descrição, valor e vencimento.");
+      return;
+    }
+    const month = payableForm.due_date.slice(0, 7);
+    const seriesKey = payableForm.recurrence === "monthly" ? `${selectedOrganization}-${Date.now()}` : "";
+    await base44.entities.Payable.create({
+      organization_id: selectedOrganization,
+      store_id: Number(data.stores?.[0]?.instadelivery_store_id || currentUser?.store_id || 0) || undefined,
+      description: payableForm.description.trim(), category: payableForm.category || "Despesa",
+      supplier: payableForm.supplier.trim(), amount, due_date: payableForm.due_date,
+      competence_month: month, recurrence: payableForm.recurrence,
+      recurrence_day: Number(payableForm.due_date.slice(8, 10)), status: "pending",
+      notes: payableForm.notes.trim(), series_key: seriesKey,
+      occurrence_key: seriesKey ? `${seriesKey}:${month}` : "", created_by_email: currentUser?.email || "",
+    });
+    setPayableForm({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
+    setPayableFormOpen(false);
+    queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
+    toast.success("Conta a pagar registrada.");
+  };
+
+  const togglePayablePaid = async (row) => {
+    const paid = row.status === "paid";
+    await base44.entities.Payable.update(row.id, { status: paid ? "pending" : "paid", paid_at: paid ? null : new Date().toISOString() });
+    queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] });
+  };
+
+  useEffect(() => {
+    if (!selectedOrganization || !data.payables?.length) return;
+    const currentMonth = defaultDate.slice(0, 7);
+    const recurring = new Map();
+    data.payables.filter((row) => row.recurrence === "monthly" && row.series_key).forEach((row) => {
+      if (!recurring.has(row.series_key) || String(row.due_date) > String(recurring.get(row.series_key).due_date)) recurring.set(row.series_key, row);
+    });
+    const missing = [...recurring.values()].filter((row) => !data.payables.some((item) => item.occurrence_key === `${row.series_key}:${currentMonth}`));
+    if (!missing.length) return;
+    Promise.all(missing.map((row) => {
+      const day = Math.min(Number(row.recurrence_day || 1), new Date(Number(currentMonth.slice(0, 4)), Number(currentMonth.slice(5, 7)), 0).getDate());
+      const due = `${currentMonth}-${String(day).padStart(2, "0")}`;
+      return base44.entities.Payable.create({ ...Object.fromEntries(Object.entries(row).filter(([key]) => !["id","created_date","updated_date","created_by_id","is_sample","paid_at"].includes(key))), due_date: due, competence_month: currentMonth, occurrence_key: `${row.series_key}:${currentMonth}`, status: "pending" });
+    })).then(() => queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data"] })).catch((error) => console.warn("Não foi possível gerar recorrência mensal", error));
+  }, [selectedOrganization, data.payables, defaultDate]);
+
   const financialChannels = useMemo(() => {
     const map = new Map();
     financialScopeRows.forEach((row) => {
