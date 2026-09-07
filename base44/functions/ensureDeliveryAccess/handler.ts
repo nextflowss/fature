@@ -19,13 +19,33 @@ export async function handleRequest(req: Request) {
       return Response.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401 });
     }
 
-    const organizationId = clean(Deno.env.get("ORGANIZATION_ID"), 120);
-    const storeId = integer(Deno.env.get("INSTADELIVERY_STORE_ID"));
-    if (!organizationId || !storeId) {
-      return Response.json({ ok: false, error: "DELIVERY_SCOPE_NOT_CONFIGURED" }, { status: 503 });
+    // Resolve tenant from the authenticated Google account instead of assigning
+    // every user to one global store. This is the source of truth for multi-tenant access.
+    if (currentUser.role === "admin") {
+      return Response.json({ ok: true, changed: false, support: true });
     }
 
-    if (currentUser.organization_id === organizationId && Number(currentUser.store_id) === storeId) {
+    const memberships = await base44.asServiceRole.entities.TenantMembership.filter({
+      user_email: String(currentUser.email || "").toLowerCase(),
+      active: true,
+    });
+    const membership = memberships?.[0];
+    if (!membership?.organization_id) {
+      return Response.json({ ok: false, error: "TENANT_MEMBERSHIP_NOT_FOUND" }, { status: 403 });
+    }
+
+    const tenants = await base44.asServiceRole.entities.Tenant.filter({
+      organization_id: membership.organization_id,
+      active: true,
+    });
+    const tenant = tenants?.[0];
+    const organizationId = clean(tenant?.organization_id || membership.organization_id, 120);
+    const storeId = integer(tenant?.store_id);
+    if (!organizationId) {
+      return Response.json({ ok: false, error: "TENANT_NOT_CONFIGURED" }, { status: 503 });
+    }
+
+    if (currentUser.organization_id === organizationId && Number(currentUser.store_id || 0) === storeId) {
       return Response.json({
         ok: true,
         changed: false,
