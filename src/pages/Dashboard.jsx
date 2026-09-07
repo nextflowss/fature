@@ -651,17 +651,30 @@ export default function Dashboard() {
     return rows;
   }, [orders]);
 
-  const hourlyData = useMemo(() => Array.from({ length: 24 }, (_, hour) => {
-    const end = (hour + 1) % 24;
-    const hourOrders = overviewValidOrders.filter((order) => hourKey(order.sold_at) === hour);
-    return {
-      label: `${String(hour).padStart(2, "0")}h–${String(end).padStart(2, "0")}h`,
-      shortLabel: String(hour).padStart(2, "0"),
-      pedidos: hourOrders.length,
-      receita: hourOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0),
-    };
-  }), [overviewValidOrders]);
+  const hourlyData = useMemo(() => {
+    const buckets = Array.from({ length: 24 }, (_, hour) => {
+      const end = (hour + 1) % 24;
+      return {
+        label: `${String(hour).padStart(2, "0")}h–${String(end).padStart(2, "0")}h`,
+        shortLabel: String(hour).padStart(2, "0"),
+        pedidos: 0,
+        receita: 0,
+      };
+    });
 
+    // Cada pedido válido do período selecionado entra exatamente uma vez
+    // na faixa correspondente ao horário da venda, sempre no fuso de Brasília.
+    overviewValidOrders.forEach((order) => {
+      const hour = hourKey(order.sold_at);
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23) return;
+      buckets[hour].pedidos += 1;
+      buckets[hour].receita += Number(order.sale_value || 0);
+    });
+
+    return buckets;
+  }, [overviewValidOrders]);
+
+  const hourlyOrdersTotal = hourlyData.reduce((sum, row) => sum + row.pedidos, 0);
   const activeHourlyData = hourlyData.filter((row) => row.pedidos > 0);
   const peakHour = activeHourlyData.length
     ? activeHourlyData.reduce((peak, row) => row.pedidos > peak.pedidos ? row : peak, activeHourlyData[0])
@@ -1125,7 +1138,7 @@ export default function Dashboard() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="font-semibold text-white">Volume de pedidos por horário</h2>
-              <p className="mt-1 text-sm text-slate-500">{overviewPeriodLabel}, agrupado por hora</p>
+              <p className="mt-1 text-sm text-slate-500">{overviewPeriodLabel} · {hourlyOrdersTotal} pedido(s) válido(s) distribuído(s) pelas 24h</p>
             </div>
             <Activity className="h-5 w-5 shrink-0 text-fuchsia-300" />
           </div>
@@ -1134,12 +1147,12 @@ export default function Dashboard() {
             <div className="min-w-0 rounded-xl border border-fuchsia-400/15 bg-fuchsia-400/[0.06] p-3">
               <p className="text-[11px] text-fuchsia-200/60">Maior pico</p>
               <p className="mt-1 truncate text-sm font-bold text-white">{peakHour?.label || "Sem vendas"}</p>
-              <p className="mt-1 text-xs text-slate-500">{peakHour ? `${peakHour.pedidos} pedido(s)` : "—"}</p>
+              <p className="mt-1 text-xs text-slate-500">{peakHour ? `${peakHour.pedidos} de ${hourlyOrdersTotal} pedido(s) · ${hourlyOrdersTotal ? ((peakHour.pedidos / hourlyOrdersTotal) * 100).toFixed(1).replace(".", ",") : "0"}%` : "—"}</p>
             </div>
             <div className="min-w-0 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.05] p-3">
               <p className="text-[11px] text-cyan-200/60">Menor faixa ativa</p>
               <p className="mt-1 truncate text-sm font-bold text-white">{quietHour?.label || "Sem vendas"}</p>
-              <p className="mt-1 text-xs text-slate-500">{quietHour ? `${quietHour.pedidos} pedido(s)` : "—"}</p>
+              <p className="mt-1 text-xs text-slate-500">{quietHour ? `${quietHour.pedidos} de ${hourlyOrdersTotal} pedido(s)` : "—"}</p>
             </div>
           </div>
 
@@ -1160,7 +1173,7 @@ export default function Dashboard() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-1 text-center text-[11px] text-slate-600">Horários no fuso de Brasília · cancelados excluídos</p>
+          <p className="mt-1 text-center text-[11px] text-slate-600">Soma das barras: {hourlyOrdersTotal} pedido(s) · mesmo período do filtro · horários de Brasília · cancelados excluídos</p>
         </div>
       </div>
 
