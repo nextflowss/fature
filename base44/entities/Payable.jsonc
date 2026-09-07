@@ -20,6 +20,14 @@
     "amount": {
       "type": "number"
     },
+    "amount_mode": {
+      "type": "string",
+      "enum": [
+        "fixed",
+        "variable"
+      ],
+      "default": "fixed"
+    },
     "due_date": {
       "type": "string",
       "format": "date"
