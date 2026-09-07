@@ -65,9 +65,7 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {
