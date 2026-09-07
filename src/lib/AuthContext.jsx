@@ -26,14 +26,9 @@ export const AuthProvider = ({ children }) => {
         const publicSettings = await base44.app.getPublicSettings();
         setAppPublicSettings(publicSettings);
         
-        // If we got the app public settings successfully, check if user is authenticated
-        if (appParams.token) {
-          await checkUserAuth();
-        } else {
-          setIsLoadingAuth(false);
-          setIsAuthenticated(false);
-          setAuthChecked(true);
-        }
+        // Always verify the current Base44 session. Google/platform auth may be
+        // cookie-based and therefore not expose appParams.token in the URL.
+        await checkUserAuth();
         setIsLoadingPublicSettings(false);
       } catch (appError) {
         console.error('App state check failed:', appError);
@@ -101,10 +96,10 @@ export const AuthProvider = ({ children }) => {
       setAuthChecked(true);
       
       // If user auth fails, it might be an expired token
-      if (error.status === 401 || error.status === 403) {
+      if (error.status === 401 || error.status === 403 || String(error.message || '').includes('TENANT_MEMBERSHIP_NOT_FOUND')) {
         setAuthError({
-          type: 'auth_required',
-          message: 'Authentication required'
+          type: error.status === 403 && String(error.message || '').includes('TENANT_MEMBERSHIP_NOT_FOUND') ? 'tenant_not_registered' : 'auth_required',
+          message: error.message || 'Authentication required'
         });
       }
     }
