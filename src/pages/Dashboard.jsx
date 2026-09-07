@@ -394,6 +394,7 @@ export default function Dashboard() {
   const [customerStart, setCustomerStart] = useState(defaultDate);
   const [customerEnd, setCustomerEnd] = useState(defaultDate);
   const [customerSearch, setCustomerSearch] = useState("");
+  const [customerSort, setCustomerSort] = useState("orders_desc");
   const [financialPeriod, setFinancialPeriod] = useState("today");
   const [financialStart, setFinancialStart] = useState(defaultDate);
   const [financialEnd, setFinancialEnd] = useState(defaultDate);
