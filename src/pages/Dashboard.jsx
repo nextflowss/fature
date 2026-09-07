@@ -416,7 +416,6 @@ export default function Dashboard() {
   const [payableForm, setPayableForm] = useState({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
   const [goalEditOpen, setGoalEditOpen] = useState(false);
   const [goalSaving, setGoalSaving] = useState(false);
-  const [goalDraft, setGoalDraft] = useState({ target_revenue: "", target_orders: "", target_margin_pct: "50", target_max_cancel_pct: "3" });
   const [activeOrganization, setActiveOrganization] = useState("");
   const { logout } = useAuth();
 
@@ -1951,35 +1950,44 @@ export default function Dashboard() {
     const projectedMargin = targetRevenue > 0 ? projectedProfit / targetRevenue * 100 : 0;
     const cancelPct = monthOrders.length ? cancelled.length / monthOrders.length * 100 : 0;
     const progress = (label, pct, value, target) => <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-4"><div className="flex items-center justify-between gap-3"><span className="text-sm text-slate-400">{label}</span><strong className="text-white">{pct.toFixed(1)}%</strong></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: `${pct}%` }} /></div><p className="mt-2 text-xs text-slate-500">{value} de {target}</p></div>;
-    const openGoalEditor = () => {
-      setGoalDraft({
-        target_revenue: String(goal.target_revenue ?? 35000),
-        target_orders: String(goal.target_orders ?? 1500),
-        target_margin_pct: String(goal.target_margin_pct ?? 50),
-        target_max_cancel_pct: String(goal.target_max_cancel_pct ?? 3),
-      });
-      setGoalEditOpen(true);
-    };
+    const openGoalEditor = () => setGoalEditOpen(true);
     const saveGoal = async (event) => {
       event.preventDefault();
+      const form = new FormData(event.currentTarget);
       const patch = {
-        target_revenue: Number(String(goalDraft.target_revenue).replace(",", ".")),
-        target_orders: Math.round(Number(goalDraft.target_orders)),
-        target_margin_pct: Number(String(goalDraft.target_margin_pct).replace(",", ".")),
-        target_max_cancel_pct: Number(String(goalDraft.target_max_cancel_pct).replace(",", ".")),
+        target_revenue: Number(String(form.get("target_revenue") || "").replace(",", ".")),
+        target_orders: Math.round(Number(form.get("target_orders"))),
+        target_margin_pct: Number(String(form.get("target_margin_pct") || "").replace(",", ".")),
+        target_max_cancel_pct: Number(String(form.get("target_max_cancel_pct") || "").replace(",", ".")),
       };
       if (!Number.isFinite(patch.target_revenue) || patch.target_revenue <= 0 || !Number.isFinite(patch.target_orders) || patch.target_orders <= 0 || !Number.isFinite(patch.target_margin_pct) || patch.target_margin_pct < 0 || patch.target_margin_pct > 100 || !Number.isFinite(patch.target_max_cancel_pct) || patch.target_max_cancel_pct < 0 || patch.target_max_cancel_pct > 100) {
         toast.error("Confira os valores da meta.");
         return;
       }
+      const queryKey = ["flowcontrol-data", selectedOrganization];
+      const previousData = queryClientInstance.getQueryData(queryKey);
       setGoalSaving(true);
       try {
-        if (goal.id) await base44.entities.OperationGoal.update(goal.id, patch);
-        else await base44.entities.OperationGoal.create({ organization_id: selectedOrganization, month: monthKey, ...patch });
+        let savedGoal;
+        if (goal.id) {
+          savedGoal = await base44.entities.OperationGoal.update(goal.id, patch);
+          savedGoal = { ...goal, ...patch, ...(savedGoal && typeof savedGoal === "object" ? savedGoal : {}) };
+        } else {
+          savedGoal = await base44.entities.OperationGoal.create({ organization_id: selectedOrganization, month: monthKey, ...patch });
+          savedGoal = { organization_id: selectedOrganization, month: monthKey, ...patch, ...(savedGoal && typeof savedGoal === "object" ? savedGoal : {}) };
+        }
+        queryClientInstance.setQueryData(queryKey, (current) => {
+          if (!current) return current;
+          const existingGoals = Array.isArray(current.goals) ? current.goals : [];
+          const nextGoals = goal.id
+            ? existingGoals.map((row) => row.id === goal.id ? { ...row, ...savedGoal } : row)
+            : [savedGoal, ...existingGoals.filter((row) => !(row.organization_id === selectedOrganization && row.month === monthKey))];
+          return { ...current, goals: nextGoals };
+        });
         setGoalEditOpen(false);
-        toast.success("Meta atualizada.");
-        queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] });
+        toast.success("Meta salva e atualizada.");
       } catch (error) {
+        if (previousData) queryClientInstance.setQueryData(queryKey, previousData);
         toast.error("Não foi possível salvar a meta.");
         console.error("goal_save_failed", error);
       } finally {
