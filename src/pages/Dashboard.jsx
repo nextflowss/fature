@@ -676,12 +676,9 @@ export default function Dashboard() {
 
   const hourlyOrdersTotal = hourlyData.reduce((sum, row) => sum + row.pedidos, 0);
   const activeHourlyData = hourlyData.filter((row) => row.pedidos > 0);
-  const peakHour = activeHourlyData.length
-    ? activeHourlyData.reduce((peak, row) => row.pedidos > peak.pedidos ? row : peak, activeHourlyData[0])
-    : null;
-  const quietHour = activeHourlyData.length
-    ? activeHourlyData.reduce((quiet, row) => row.pedidos < quiet.pedidos ? row : quiet, activeHourlyData[0])
-    : null;
+  const rankedHourlyData = [...activeHourlyData].sort((a, b) => b.pedidos - a.pedidos);
+  const peakHour = rankedHourlyData[0] || null;
+  const secondPeakHour = rankedHourlyData[1] || null;
 
   const financialPaymentRows = useMemo(() => {
     const paymentsByOrder = new Map();
@@ -1147,12 +1144,12 @@ export default function Dashboard() {
             <div className="min-w-0 rounded-xl border border-fuchsia-400/15 bg-fuchsia-400/[0.06] p-3">
               <p className="text-[11px] text-fuchsia-200/60">Maior pico</p>
               <p className="mt-1 truncate text-sm font-bold text-white">{peakHour?.label || "Sem vendas"}</p>
-              <p className="mt-1 text-xs text-slate-500">{peakHour ? `${peakHour.pedidos} de ${hourlyOrdersTotal} pedido(s) · ${hourlyOrdersTotal ? ((peakHour.pedidos / hourlyOrdersTotal) * 100).toFixed(1).replace(".", ",") : "0"}%` : "—"}</p>
+              <p className="mt-1 text-xs text-slate-500">{peakHour ? `${peakHour.pedidos} pedido(s) · ${hourlyOrdersTotal ? ((peakHour.pedidos / hourlyOrdersTotal) * 100).toFixed(1).replace(".", ",") : "0"}% do período` : "—"}</p>
             </div>
             <div className="min-w-0 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.05] p-3">
-              <p className="text-[11px] text-cyan-200/60">Menor faixa ativa</p>
-              <p className="mt-1 truncate text-sm font-bold text-white">{quietHour?.label || "Sem vendas"}</p>
-              <p className="mt-1 text-xs text-slate-500">{quietHour ? `${quietHour.pedidos} de ${hourlyOrdersTotal} pedido(s)` : "—"}</p>
+              <p className="text-[11px] text-cyan-200/60">2º maior pico</p>
+              <p className="mt-1 truncate text-sm font-bold text-white">{secondPeakHour?.label || "Sem vendas"}</p>
+              <p className="mt-1 text-xs text-slate-500">{secondPeakHour ? `${secondPeakHour.pedidos} pedido(s) · ${hourlyOrdersTotal ? ((secondPeakHour.pedidos / hourlyOrdersTotal) * 100).toFixed(1).replace(".", ",") : "0"}% do período` : "—"}</p>
             </div>
           </div>
 
