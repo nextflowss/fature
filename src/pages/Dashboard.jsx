@@ -419,6 +419,7 @@ export default function Dashboard() {
   const [payableForm, setPayableForm] = useState({ description: "", category: "Despesa fixa", supplier: "", amount: "", due_date: defaultDate, recurrence: "monthly", notes: "" });
   const [goalEditOpen, setGoalEditOpen] = useState(false);
   const [goalSaving, setGoalSaving] = useState(false);
+  const [integrationUpdating, setIntegrationUpdating] = useState(false);
   const [activeOrganization, setActiveOrganization] = useState("");
   const { logout } = useAuth();
 
@@ -1863,9 +1864,23 @@ export default function Dashboard() {
   ) : <Empty title="Nenhum evento recebido" detail="Os pedidos e mudanças de status enviados pelo InstaDelivery aparecerão aqui." />;
 
   const integrationCredential = (data.credentials || []).find((row) => row.active !== false) || null;
-  const integrationStoreId = integrationCredential?.store_id || data.stores[0]?.instadelivery_store_id || "—";
+  const integrationStoreId = integrationCredential?.store_id || data.stores[0]?.instadelivery_store_id || availableTenants.find((tenant) => tenant.organization_id === selectedOrganization)?.store_id || "—";
   const endpoint = integrationCredential?.webhook_key ? `${window.location.origin}/functions/instadeliveryWebhook?key=${encodeURIComponent(integrationCredential.webhook_key)}` : "Integração ainda não provisionada";
   const mcpEndpoint = integrationCredential?.mcp_token ? `${window.location.origin}/functions/instadeliveryMcp?key=${encodeURIComponent(integrationCredential.mcp_token)}` : "Integração ainda não provisionada";
+  const manageIntegration = async (action) => {
+    if (integrationUpdating || !selectedOrganization || !Number(integrationStoreId)) return;
+    const warnings = { rotate: "Regenerar invalida imediatamente as URLs atuais de Webhook e MCP. Você precisará atualizar as integrações externas. Continuar?", revoke: "Revogar interrompe o Webhook e o MCP desta empresa imediatamente. Continuar?" };
+    if (warnings[action] && !window.confirm(warnings[action])) return;
+    setIntegrationUpdating(true);
+    try {
+      const response = await base44.functions.invoke("manageIntegrationCredential", { action, organization_id: selectedOrganization, store_id: Number(integrationStoreId) });
+      if (response?.data?.error) throw new Error(response.data.message || response.data.error);
+      await queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] });
+      toast.success(action === "revoke" ? "Credenciais revogadas." : action === "rotate" ? "Novas credenciais geradas." : "Integração provisionada.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar a integração.");
+    } finally { setIntegrationUpdating(false); }
+  };
   const renderIntegration = () => (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="grid gap-4 lg:grid-cols-2">
