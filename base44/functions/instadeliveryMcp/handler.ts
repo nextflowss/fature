@@ -498,13 +498,9 @@ async function processRpc(req: Request, request: any, base44: any, organizationI
 export async function handleRequest(req: Request) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: headers() });
 
-  let configured;
-  try { configured = config(); }
-  catch {
-    return json({ error: "MCP_NOT_CONFIGURED", message: "Configure ORGANIZATION_ID, INSTADELIVERY_STORE_ID e INSTADELIVERY_MCP_TOKEN." }, 503);
-  }
-
-  if (!authorized(req, configured.token)) {
+  const base44 = createClientFromRequest(req);
+  const configured = await resolveConfig(req, base44);
+  if (!configured) {
     return json({ error: "UNAUTHORIZED", message: "Credencial MCP ausente ou inválida." }, 401);
   }
 
@@ -517,7 +513,6 @@ export async function handleRequest(req: Request) {
   try { body = await req.json(); }
   catch { return json(rpcError(null, -32700, "Parse error"), 400); }
 
-  const base44 = createClientFromRequest(req);
   if (Array.isArray(body)) {
     const responses = (await Promise.all(body.slice(0, 25).map((item) => processRpc(req, item, base44, configured.organizationId, configured.storeId)))).filter(Boolean);
     return responses.length ? json(responses) : new Response(null, { status: 202, headers: headers() });
