@@ -1214,6 +1214,7 @@ export default function Dashboard() {
     return serverRows.filter((customer) => !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term))).sort(sorters[customerSort] || sorters.orders_desc);
   }, [analyticsData.customers, customerSearch, customerSort]);
 
+  /* Legacy client-side customer aggregation retained temporarily for rollback comparison. */
   const legacyCustomerStats = useMemo(() => {
     const term = customerSearch.toLowerCase().trim();
     const rows = data.customers.map((customer) => {
@@ -1330,6 +1331,7 @@ export default function Dashboard() {
   }, [productStats, productSearch, productGroup, productSort]);
 
   const productSummary = useMemo(() => {
+    if (!productSearch && productGroup === "all" && analyticsData.products?.summary) return analyticsData.products.summary;
     const revenue = filteredProductStats.reduce((sum, item) => sum + item.revenue, 0);
     const quantity = filteredProductStats.reduce((sum, item) => sum + item.quantity, 0);
     const productOrderOccurrences = filteredProductStats.reduce((sum, item) => sum + item.orders, 0);
@@ -1915,6 +1917,7 @@ export default function Dashboard() {
           <button onClick={() => setAnalyticsTab("customers")} className={`rounded-xl px-4 py-3 text-sm font-bold transition ${analyticsTab === "customers" ? "bg-cyan-400/10 text-cyan-200" : "text-slate-500 hover:bg-white/[0.04] hover:text-white"}`}><Users className="mr-2 inline h-4 w-4" />Clientes</button>
         </div>
       </div>
+      {analyticsLoading && <div className="rounded-xl border border-cyan-400/15 bg-cyan-400/[0.04] px-4 py-3 text-sm text-cyan-200">Atualizando análise no servidor...</div>}
       {analyticsTab === "products" ? renderProducts() : renderCustomers()}
     </div>
   );
@@ -2331,6 +2334,8 @@ export default function Dashboard() {
                 <span className="text-xs text-slate-500">{selectedProductHistory.length} pedido(s)</span>
               </div>
               <div className="mt-3 space-y-2">
+                {selectedProductHistoryLoading && <div className="rounded-xl border border-white/8 bg-white/[0.03] p-3 text-sm text-slate-500">Carregando histórico...</div>}
+                {!selectedProductHistoryLoading && !selectedProductHistory.length && <p className="text-sm text-slate-500">Nenhuma venda encontrada para este produto no período.</p>}
                 {selectedProductHistory.map((entry) => (
                   <button key={entry.order.id} onClick={() => { setSelectedOrder(entry.order); setSelectedProduct(null); }} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-left transition hover:bg-white/[0.055]">
                     <div className="min-w-0">
