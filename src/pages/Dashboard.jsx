@@ -506,9 +506,16 @@ export default function Dashboard() {
         stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [],
       };
       if (["overview", "orders", "finance", "goals"].includes(section)) {
-        const response = await base44.functions.invoke("getDeliverySectionData", { section, organization_id: selectedOrganization, ...serverRange });
-        if (response?.data?.ok === false) throw new Error(response.data.error || "DELIVERY_DATA_FAILED");
-        return response?.data || previous;
+        try {
+          const response = await base44.functions.invoke("getDeliverySectionData", { section, organization_id: selectedOrganization, ...serverRange });
+          if (response?.data?.ok === false) throw new Error(response.data.error || "DELIVERY_DATA_FAILED");
+          if (response?.data?.ok) return response.data;
+        } catch (error) {
+          // The section endpoint is an optimization, not the source of truth.
+          // If it is unavailable after a deploy, fall back to the canonical entities
+          // so an intact database never becomes an empty/error screen.
+          console.warn("getDeliverySectionData indisponível; usando leitura direta preservada.", error);
+        }
       }
       const keys = dataProfile.map(([key]) => key);
       const requests = dataProfile.map(([, request]) => request());
