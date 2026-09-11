@@ -1187,7 +1187,34 @@ export default function Dashboard() {
   const filteredFinancialMovements = useMemo(() => [...financialScopeRows]
     .sort((a, b) => String(b.movementAt || "").localeCompare(String(a.movementAt || ""))), [financialScopeRows]);
 
+  useEffect(() => {
+    if (section !== "analytics" || !selectedOrganization) return;
+    let cancelled = false;
+    const period = analyticsTab === "products" ? productPeriod : customerPeriod;
+    const start = analyticsTab === "products" ? productStart : customerStart;
+    const end = analyticsTab === "products" ? productEnd : customerEnd;
+    setAnalyticsLoading(true);
+    base44.functions.invoke("getDeliveryAnalytics", { mode: analyticsTab, organization_id: selectedOrganization, period, start, end })
+      .then((response) => { if (!cancelled && response?.data?.ok) setAnalyticsData((current) => ({ ...current, [analyticsTab]: response.data[analyticsTab] })); })
+      .catch((error) => { if (!cancelled) { console.error("analytics_load_failed", error); toast.error("Não foi possível carregar as análises."); } })
+      .finally(() => { if (!cancelled) setAnalyticsLoading(false); });
+    return () => { cancelled = true; };
+  }, [section, analyticsTab, selectedOrganization, productPeriod, productStart, productEnd, customerPeriod, customerStart, customerEnd]);
+
   const customerStats = useMemo(() => {
+    const term = customerSearch.toLowerCase().trim();
+    const serverRows = analyticsData.customers?.rows || [];
+    const sorters = {
+      orders_desc: (a, b) => b.orders_count - a.orders_count || b.total_spent - a.total_spent,
+      orders_asc: (a, b) => a.orders_count - b.orders_count || a.total_spent - b.total_spent,
+      value_desc: (a, b) => b.total_spent - a.total_spent || b.orders_count - a.orders_count,
+      value_asc: (a, b) => a.total_spent - b.total_spent || a.orders_count - b.orders_count,
+      recent: (a, b) => String(b.last_order_at || "").localeCompare(String(a.last_order_at || "")),
+    };
+    return serverRows.filter((customer) => !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term))).sort(sorters[customerSort] || sorters.orders_desc);
+  }, [analyticsData.customers, customerSearch, customerSort]);
+
+  const legacyCustomerStats = useMemo(() => {
     const term = customerSearch.toLowerCase().trim();
     const rows = data.customers.map((customer) => {
       const row = /** @type {any} */ (customer);
@@ -1227,6 +1254,7 @@ export default function Dashboard() {
   }, [data.customers, orders, customerPeriod, customerStart, customerEnd, customerSearch, customerSort]);
 
   const customerInsights = useMemo(() => {
+    if (analyticsData.customers?.insights) return analyticsData.customers.insights;
     const active = customerStats.filter((customer) => customer.orders_count > 0);
     const totalRevenue = active.reduce((sum, customer) => sum + customer.total_spent, 0);
     const totalOrders = active.reduce((sum, customer) => sum + customer.orders_count, 0);
@@ -1245,7 +1273,9 @@ export default function Dashboard() {
     };
   }, [customerStats]);
 
-  const productStats = useMemo(() => {
+  const productStats = useMemo(() => analyticsData.products?.rows || [], [analyticsData.products]);
+
+  const legacyProductStats = useMemo(() => {
     const map = new Map();
     const validOrders = orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod, productStart, productEnd));
     const orderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
@@ -1279,7 +1309,7 @@ export default function Dashboard() {
     }));
   }, [validItems, orders, productPeriod, productStart, productEnd]);
 
-  const productGroups = useMemo(() => [...new Set(productStats.map((item) => item.group_name))].sort((a, b) => a.localeCompare(b, "pt-BR")), [productStats]);
+  const productGroups = useMemo(() => analyticsData.products?.groups || [...new Set(productStats.map((item) => item.group_name))].sort((a, b) => a.localeCompare(b, "pt-BR")), [analyticsData.products, productStats]);
 
   const filteredProductStats = useMemo(() => {
     const term = productSearch.toLowerCase().trim();
@@ -1391,21 +1421,16 @@ export default function Dashboard() {
     ? data.history.filter((item) => String(item.order_id) === String(selectedOrder.order_id))
       .sort((a, b) => String(b.event_at || b.created_date || "").localeCompare(String(a.event_at || a.created_date || "")))
     : [];
-  const selectedProductHistory = useMemo(() => {
-    if (!selectedProduct) return [];
-    const orderIds = new Set(selectedProduct.order_ids || []);
-    return orders
-      .filter((order) => orderIds.has(String(order.order_id)) && !isCancelled(order))
-      .map((order) => {
-        const lines = validItems.filter((item) => String(item.order_id) === String(order.order_id) && productKey(item) === selectedProduct.key);
-        return {
-          order,
-          quantity: lines.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
-          revenue: lines.reduce((sum, item) => sum + Number(item.total_value || 0), 0),
-        };
-      })
-      .sort((a, b) => String(b.order.sold_at || "").localeCompare(String(a.order.sold_at || "")));
-  }, [selectedProduct, orders, validItems]);
+  useEffect(() => {
+    if (!selectedProduct || section !== "analytics") { setSelectedProductHistory([]); return; }
+    let cancelled = false;
+    setSelectedProductHistoryLoading(true);
+    base44.functions.invoke("getDeliveryAnalytics", { mode: "product_detail", organization_id: selectedOrganization, key: selectedProduct.key, order_ids: selectedProduct.order_ids || [] })
+      .then((response) => { if (!cancelled) setSelectedProductHistory(response?.data?.history || []); })
+      .catch((error) => { if (!cancelled) { console.error("product_history_failed", error); toast.error("Não foi possível carregar o histórico do produto."); } })
+      .finally(() => { if (!cancelled) setSelectedProductHistoryLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedProduct, section, selectedOrganization]);
 
   const copyText = async (value) => {
     await navigator.clipboard.writeText(value);
