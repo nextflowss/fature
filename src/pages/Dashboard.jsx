@@ -1178,9 +1178,11 @@ export default function Dashboard() {
     const totalOrders = active.reduce((sum, customer) => sum + customer.orders_count, 0);
     const byOrders = [...active].sort((a, b) => b.orders_count - a.orders_count || b.total_spent - a.total_spent);
     const byValue = [...active].sort((a, b) => b.total_spent - a.total_spent || b.orders_count - a.orders_count);
+    const recurring = active.filter((customer) => customer.orders_count >= 2).length;
     return {
       total: active.length,
-      recurring: active.filter((customer) => customer.orders_count >= 2).length,
+      recurring,
+      recurrenceRate: active.length ? recurring / active.length * 100 : 0,
       newCustomers: active.filter((customer) => customer.is_new).length,
       averagePerCustomer: active.length ? totalRevenue / active.length : 0,
       averageTicket: totalOrders ? totalRevenue / totalOrders : 0,
@@ -1248,12 +1250,16 @@ export default function Dashboard() {
     const quantity = filteredProductStats.reduce((sum, item) => sum + item.quantity, 0);
     const productOrderOccurrences = filteredProductStats.reduce((sum, item) => sum + item.orders, 0);
     const champion = [...filteredProductStats].sort((a, b) => b.quantity - a.quantity)[0] || null;
+    const byRevenue = [...filteredProductStats].sort((a, b) => b.revenue - a.revenue);
+    const top5Revenue = byRevenue.slice(0, 5).reduce((sum, item) => sum + item.revenue, 0);
     return {
       revenue,
       quantity,
       products: filteredProductStats.length,
       averageTicket: productOrderOccurrences ? revenue / productOrderOccurrences : 0,
       champion,
+      top5: byRevenue.slice(0, 5),
+      top5Share: revenue ? top5Revenue / revenue * 100 : 0,
     };
   }, [filteredProductStats]);
 
