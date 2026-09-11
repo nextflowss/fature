@@ -74,7 +74,7 @@ async function productAnalytics(entities: any, organizationId: string, range: an
   const byRevenue = [...rows].sort((a, b) => b.revenue - a.revenue);
   const quantity = rows.reduce((s, r) => s + r.quantity, 0);
   const occurrences = rows.reduce((s, r) => s + r.orders, 0);
-  const champion = [...rows].sort((a, b) => b.quantity - a.quantity)[0] || null;
+  const champion = byRevenue[0] || null;
   const top5Revenue = byRevenue.slice(0, 5).reduce((s, r) => s + r.revenue, 0);
   return { rows, groups: [...new Set(rows.map((r) => r.group_name))].sort((a: string, b: string) => a.localeCompare(b, "pt-BR")), summary: { revenue: totalRevenue, quantity, products: rows.length, averageTicket: occurrences ? totalRevenue / occurrences : 0, champion, top5: byRevenue.slice(0, 5), top5Share: totalRevenue ? top5Revenue / totalRevenue * 100 : 0 } };
 }
