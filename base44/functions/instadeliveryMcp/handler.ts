@@ -9,12 +9,12 @@ const numeric = (value: unknown) => {
 };
 const limitValue = (value: unknown, fallback = 20, max = 100) => Math.max(1, Math.min(max, Math.trunc(numeric(value) || fallback)));
 
-function config() {
-  const organizationId = clean(Deno.env.get("ORGANIZATION_ID"), 120);
-  const storeId = Math.trunc(numeric(Deno.env.get("INSTADELIVERY_STORE_ID")));
-  const token = clean(Deno.env.get("INSTADELIVERY_MCP_TOKEN"), 500);
-  if (!organizationId || !storeId || !token) throw new Error("MCP_NOT_CONFIGURED");
-  return { organizationId, storeId, token };
+function legacyConfig() {
+  return {
+    organizationId: clean(Deno.env.get("ORGANIZATION_ID"), 120),
+    storeId: Math.trunc(numeric(Deno.env.get("INSTADELIVERY_STORE_ID"))),
+    token: clean(Deno.env.get("INSTADELIVERY_MCP_TOKEN"), 500),
+  };
 }
 
 function constantTimeEqual(left: string, right: string) {
@@ -24,12 +24,26 @@ function constantTimeEqual(left: string, right: string) {
   return diff === 0;
 }
 
-function authorized(req: Request, expected: string) {
+function providedCredential(req: Request) {
   const header = clean(req.headers.get("authorization"), 1000);
   const bearer = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   const query = clean(new URL(req.url).searchParams.get("key"), 500);
-  const provided = bearer || query;
-  return Boolean(provided) && constantTimeEqual(provided, expected);
+  return bearer || query;
+}
+
+async function resolveConfig(req: Request, base44: any) {
+  const provided = providedCredential(req);
+  if (!provided) return null;
+  const rows = await base44.asServiceRole.entities.IntegrationCredential.filter({ mcp_token: provided, active: true }, "-updated_date", 2).catch(() => []);
+  const credential = Array.isArray(rows) ? rows[0] : null;
+  if (credential?.organization_id && credential?.store_id) {
+    return { organizationId: clean(credential.organization_id, 120), storeId: Math.trunc(numeric(credential.store_id)), mode: "tenant" };
+  }
+  const legacy = legacyConfig();
+  if (legacy.organizationId && legacy.storeId && legacy.token && constantTimeEqual(provided, legacy.token)) {
+    return { organizationId: legacy.organizationId, storeId: legacy.storeId, mode: "legacy" };
+  }
+  return null;
 }
 
 function headers(extra: Record<string, string> = {}) {
