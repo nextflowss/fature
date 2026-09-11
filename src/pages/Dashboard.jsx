@@ -694,7 +694,13 @@ export default function Dashboard() {
     const daysInMonth = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
     const expectedRevenue = targetRevenue ? targetRevenue * (dayOfMonth / daysInMonth) : 0;
     const paceDelta = monthRevenue - expectedRevenue;
-    const last7 = chartData;
+    const last7 = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() - (6 - index));
+      const key = dayKey(date);
+      const validDayOrders = orders.filter((order) => dayKey(order.sold_at) === key && !isCancelled(order));
+      return { key, vendas: validDayOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0) };
+    });
     const avgDailyRevenue = last7.length ? last7.reduce((sum, row) => sum + Number(row.vendas || 0), 0) / last7.length : 0;
     const todayRevenue = last7.find((row) => row.key === today)?.vendas || 0;
     const insights = [];
@@ -707,7 +713,7 @@ export default function Dashboard() {
     }
     if (!insights.length) insights.push({ tone: "neutral", title: "Operação acompanhada", detail: "Assim que houver histórico e meta suficientes, o Next Delivery destacará o que exige sua atenção." });
     return insights.slice(0, 3);
-  }, [orders, data.goals, selectedOrganization, chartData]);
+  }, [orders, data.goals, selectedOrganization]);
 
   const chartData = useMemo(() => {
     const rows = [];
