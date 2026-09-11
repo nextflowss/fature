@@ -1318,7 +1318,7 @@ export default function Dashboard() {
       recent: (a, b) => String(b.last_sold_at || "").localeCompare(String(a.last_sold_at || "")),
       low_sales: (a, b) => a.quantity - b.quantity,
     };
-    return [...rows].sort(sorters[productSort] || sorters.quantity);
+    return [...rows].sort(sorters[productSort] || sorters.revenue);
   }, [productStats, productSearch, productGroup, productSort]);
 
   const productSummary = useMemo(() => {
