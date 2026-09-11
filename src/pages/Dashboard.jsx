@@ -397,7 +397,7 @@ export default function Dashboard() {
   const [productStart, setProductStart] = useState(defaultDate);
   const [productEnd, setProductEnd] = useState(defaultDate);
   const [productGroup, setProductGroup] = useState("all");
-  const [productSort, setProductSort] = useState("quantity");
+  const [productSort, setProductSort] = useState("revenue");
   const [productSearch, setProductSearch] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [customerPeriod, setCustomerPeriod] = useState("30d");
@@ -1326,8 +1326,8 @@ export default function Dashboard() {
     const revenue = filteredProductStats.reduce((sum, item) => sum + item.revenue, 0);
     const quantity = filteredProductStats.reduce((sum, item) => sum + item.quantity, 0);
     const productOrderOccurrences = filteredProductStats.reduce((sum, item) => sum + item.orders, 0);
-    const champion = [...filteredProductStats].sort((a, b) => b.quantity - a.quantity)[0] || null;
-    const byRevenue = [...filteredProductStats].sort((a, b) => b.revenue - a.revenue);
+    const byRevenue = [...filteredProductStats].sort((a, b) => b.revenue - a.revenue || b.quantity - a.quantity);
+    const champion = byRevenue[0] || null;
     const top5Revenue = byRevenue.slice(0, 5).reduce((sum, item) => sum + item.revenue, 0);
     return {
       revenue,
@@ -1720,7 +1720,7 @@ export default function Dashboard() {
           </select>
         </div>
         <DateRangeFields period={productPeriod} start={productStart} end={productEnd} onStart={setProductStart} onEnd={setProductEnd} />
-        {(productSearch || productPeriod !== "30d" || productGroup !== "all" || productSort !== "quantity") && <button onClick={() => { setProductSearch(""); setProductPeriod("30d"); setProductStart(defaultDate); setProductEnd(defaultDate); setProductGroup("all"); setProductSort("quantity"); setSelectedProduct(null); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+        {(productSearch || productPeriod !== "30d" || productGroup !== "all" || productSort !== "revenue") && <button onClick={() => { setProductSearch(""); setProductPeriod("30d"); setProductStart(defaultDate); setProductEnd(defaultDate); setProductGroup("all"); setProductSort("revenue"); setSelectedProduct(null); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
 
       {productSummary.products > 0 && <section className={`rounded-2xl border p-4 sm:p-5 ${productSummary.top5Share >= 70 ? "border-amber-400/20 bg-amber-400/[0.05]" : "border-cyan-400/20 bg-cyan-400/[0.04]"}`}><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Leitura do mix</p><h3 className="mt-1 text-lg font-bold text-white">{productSummary.top5Share >= 70 ? "Seu faturamento está concentrado em poucos produtos" : "Seu faturamento está relativamente distribuído"}</h3><p className="mt-2 text-sm leading-6 text-slate-400">Os <strong className="text-white">5 produtos de maior faturamento</strong> representam <strong className={productSummary.top5Share >= 70 ? "text-amber-300" : "text-cyan-300"}>{productSummary.top5Share.toFixed(1).replace(".", ",")}%</strong> da receita dos produtos filtrados. {productSummary.top5[0] ? <span>O principal é <strong className="text-white">{productSummary.top5[0].description}</strong>, com {productSummary.top5[0].revenue_share.toFixed(1).replace(".", ",")}%.</span> : null}</p></section>}
@@ -1729,8 +1729,10 @@ export default function Dashboard() {
         <MetricCard icon={CircleDollarSign} label="Faturamento dos produtos" value={money.format(productSummary.revenue)} helper={`${periodDisplayLabel(productPeriod, productStart, productEnd)} · itens filtrados`} color="green" />
         <MetricCard icon={Package} label="Unidades vendidas" value={productSummary.quantity} helper={`${productSummary.products} produto(s) no resultado`} color="cyan" />
         <MetricCard icon={BarChart3} label="Concentração Top 5" value={`${productSummary.top5Share.toFixed(1).replace(".", ",")}%`} helper="Participação dos 5 líderes na receita" color="violet" />
-        <MetricCard icon={ShoppingBag} label="Produto campeão" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? `${productSummary.champion.quantity} unidade(s) vendida(s)` : "Sem vendas no período"} color="pink" />
+        <MetricCard icon={ShoppingBag} label="Produto campeão" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? `${money.format(productSummary.champion.revenue)} em faturamento` : "Sem vendas no período"} color="pink" />
       </div>
+
+      {productSummary.top5?.length ? <section className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5"><div><h2 className="font-semibold text-white">Top 5 por faturamento</h2><p className="mt-1 text-sm text-slate-500">Ranking dos produtos que mais geraram receita no período.</p></div><div className="mt-4 space-y-2.5">{productSummary.top5.map((item, index) => <button key={item.key || `${item.description}-${index}`} onClick={() => setSelectedProduct(item)} className="flex w-full items-center gap-3 rounded-xl border border-white/8 bg-black/20 p-3 text-left transition hover:bg-white/[0.04]"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-black ${index === 0 ? "bg-amber-400/15 text-amber-200" : "bg-white/[0.05] text-slate-300"}`}>#{index + 1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{item.description}</p><p className="mt-0.5 text-xs text-slate-500">{item.quantity} unidade(s) · {item.orders} pedido(s)</p></div><strong className="shrink-0 text-emerald-300">{money.format(item.revenue)}</strong></button>)}</div></section> : null}
 
       {filteredProductStats.length ? (
         <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
