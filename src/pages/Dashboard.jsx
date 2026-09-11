@@ -1920,8 +1920,22 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <section className="rounded-2xl border border-white/8 bg-white/[0.03] p-4 sm:p-5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.055] p-5">
+          <div className="flex items-start gap-3"><div className="rounded-xl bg-cyan-400/10 p-2.5 text-cyan-300"><Database className="h-5 w-5" /></div><div><p className="text-xs font-bold uppercase tracking-wider text-cyan-300">Entrada de dados</p><h2 className="mt-1 font-bold text-white">Receber dados do InstaDelivery</h2><p className="mt-1 text-sm leading-6 text-slate-400">O Webhook é o endereço que você cadastra no InstaDelivery. É por ele que pedidos, pagamentos e mudanças de status chegam ao Next Delivery.</p></div></div>
+          <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3"><p className="text-[11px] font-semibold text-slate-500">URL DO WEBHOOK</p><div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-xs text-cyan-200">{endpoint}</code><button onClick={() => copyText(endpoint)} className="shrink-0 rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-black"><Copy className="mr-1 inline h-3.5 w-3.5" />Copiar</button></div></div>
+          <p className="mt-3 text-xs leading-5 text-slate-500">No InstaDelivery, cole este endereço no campo de URL do webhook do parceiro.</p>
+        </section>
+        <section className="rounded-2xl border border-fuchsia-400/20 bg-fuchsia-400/[0.055] p-5">
+          <div className="flex items-start gap-3"><div className="rounded-xl bg-fuchsia-400/10 p-2.5 text-fuchsia-300"><PlugZap className="h-5 w-5" /></div><div><p className="text-xs font-bold uppercase tracking-wider text-fuchsia-300">IA e automações</p><h2 className="mt-1 font-bold text-white">Conectar ao GPT, Claude ou n8n</h2><p className="mt-1 text-sm leading-6 text-slate-400">O MCP permite que uma IA consulte a operação: vendas, pedidos, clientes, produtos e formas de pagamento.</p></div></div>
+          <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3"><p className="text-[11px] font-semibold text-slate-500">ENDEREÇO MCP</p><div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-xs text-fuchsia-200">{mcpEndpoint}</code><button onClick={() => copyText(mcpEndpoint)} className="shrink-0 rounded-lg bg-fuchsia-300 px-3 py-2 text-xs font-bold text-black"><Copy className="mr-1 inline h-3.5 w-3.5" />Copiar</button></div></div>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Use esta conexão em agentes compatíveis com MCP. O WhatsApp poderá consumir a mesma inteligência através do n8n.</p>
+        </section>
+      </div>
+
+      <details className="rounded-2xl border border-white/8 bg-white/[0.03] p-4 sm:p-5">
+        <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-white">Diagnóstico e conferência</h2><p className="mt-1 text-sm text-slate-500">Informações técnicas para verificar a integridade dos dados.</p></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
+        <div className="mt-5"><div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div><h2 className="font-semibold text-white">Conferência dos dados</h2><p className="mt-1 text-sm text-slate-500">O painel compara o que foi salvo com o último payload de cada pedido antes de somar.</p></div>
           <span className="text-xs text-slate-500">{dataAudit.orders} pedido(s) reais auditados</span>
         </div>
@@ -1933,7 +1947,8 @@ export default function Dashboard() {
         </div>
         {(dataAudit.itemMismatchOrders.length > 0 || dataAudit.paymentMismatchOrders.length > 0) && <p className="mt-3 text-xs leading-5 text-amber-200/70">Há pedido(s) em que o valor do último payload não fecha com os registros normalizados. Eles continuam visíveis, mas ficam sinalizados para conferência em vez de serem tratados como matemática confiável.</p>}
         {(dataAudit.ignoredStaleItems > 0 || dataAudit.ignoredStalePayments > 0) && <p className="mt-2 text-xs leading-5 text-slate-500">Foram ignorados {dataAudit.ignoredStaleItems} item(ns) e {dataAudit.ignoredStalePayments} pagamento(s) de índices que não existem mais no último payload. Eles não entram nos totais.</p>}
-      </section>
+        </div>
+      </details>
 
       <details className="rounded-2xl border border-white/8 bg-white/[0.025] p-4 sm:p-5">
         <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-white">Configuração técnica</h2><p className="mt-1 text-sm text-slate-500">Webhook de produção, segredos protegidos e MCP.</p></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
