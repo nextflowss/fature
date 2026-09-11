@@ -314,12 +314,9 @@ export async function handleRequest(req: Request) {
   let eventLog: any = null;
 
   try {
-    const { organizationId, storeId: expectedStoreId, secret } = requiredConfiguration();
     const url = new URL(req.url);
     const suppliedSecret = clean(req.headers.get("x-webhook-secret") || url.searchParams.get("key"), 500);
-    if (!suppliedSecret || !constantTimeEqual(suppliedSecret, secret)) {
-      throw new WebhookError(401, "Webhook não autorizado.", "INVALID_WEBHOOK_SECRET");
-    }
+    const { organizationId, storeId: expectedStoreId } = await resolveConfiguration(entities, suppliedSecret);
 
     const rawBody = await req.text();
     if (!rawBody || rawBody.length > 1_000_000) throw new WebhookError(413, "Payload vazio ou grande demais.", "INVALID_PAYLOAD_SIZE");
