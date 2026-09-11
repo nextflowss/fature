@@ -373,6 +373,10 @@ export default function Dashboard() {
   const [section, setSection] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [analyticsTab, setAnalyticsTab] = useState("products");
+  const [analyticsData, setAnalyticsData] = useState({ products: null, customers: null });
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [selectedProductHistory, setSelectedProductHistory] = useState([]);
+  const [selectedProductHistoryLoading, setSelectedProductHistoryLoading] = useState(false);
   const [overviewPeriod, setOverviewPeriod] = useState("today");
   const [overviewStart, setOverviewStart] = useState(defaultDate);
   const [overviewEnd, setOverviewEnd] = useState(defaultDate);
@@ -480,10 +484,7 @@ export default function Dashboard() {
         ["payables", () => base44.entities.Payable.list("-due_date", 1000)],
         ["goals", () => base44.entities.OperationGoal.list("-month", 24)],
       ],
-      analytics: [
-        ["customers", () => base44.entities.Customer.list("-last_order_at", 1000)],
-        ["items", () => base44.entities.OrderItem.list("-created_date", 5000)],
-      ],
+      analytics: [],
       integration: [
         ["items", () => base44.entities.OrderItem.list("-created_date", 5000)],
         ["payments", () => base44.entities.OrderPayment.list("-created_date", 5000)],
