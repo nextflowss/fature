@@ -253,9 +253,8 @@ const nav = [
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
   { id: "finance", label: "Financeiro", icon: WalletCards },
   { id: "goals", label: "Metas", icon: Target },
-  { id: "products", label: "Produtos", icon: Package },
-  { id: "customers", label: "Clientes", icon: Users },
-  { id: "integration", label: "Integração", icon: PlugZap },
+  { id: "analytics", label: "Análises", icon: BarChart3 },
+  { id: "integration", label: "Integrações", icon: PlugZap },
 ];
 
 function StatusPill({ status, label, order = null }) {
@@ -373,6 +372,7 @@ export default function Dashboard() {
   const defaultDate = dayKey(new Date());
   const [section, setSection] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [analyticsTab, setAnalyticsTab] = useState("products");
   const [overviewPeriod, setOverviewPeriod] = useState("today");
   const [overviewStart, setOverviewStart] = useState(defaultDate);
   const [overviewEnd, setOverviewEnd] = useState(defaultDate);
