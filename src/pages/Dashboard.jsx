@@ -481,10 +481,10 @@ export default function Dashboard() {
   }, [section]);
 
   const dataQuery = useQuery({
-    queryKey: ["flowcontrol-data", selectedOrganization],
+    queryKey: ["flowcontrol-data", selectedOrganization, section],
     enabled: Boolean(selectedOrganization) && !accessQuery.isLoading,
     queryFn: async () => {
-      const previous = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]) || {
+      const previous = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization, section]) || {
         stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [],
       };
       const keys = dataProfile.map(([key]) => key);
