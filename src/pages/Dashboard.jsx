@@ -1718,46 +1718,21 @@ export default function Dashboard() {
           <input value={financialSearch} onChange={(event) => setFinancialSearch(event.target.value)} placeholder="Pedido, cliente, pagamento ou origem" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
         </label>
 
-        <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-          <select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-          <select aria-label="Forma de pagamento no financeiro" value={financialMethod} onChange={(event) => setFinancialMethod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            <option value="all">Todas as formas de pagamento</option>
-            {financialMethodOptions.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}
-          </select>
-          <select aria-label="Origem das vendas no financeiro" value={financialOrigin} onChange={(event) => { setFinancialOrigin(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            <option value="all">Todas as origens</option>
-            {financialOriginOptions.map((row) => <option key={row.key} value={row.key}>{row.label}</option>)}
-          </select>
-          <select aria-label="Modalidade no financeiro" value={financialService} onChange={(event) => { setFinancialService(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            <option value="all">Todas as modalidades</option>
-            <option value="delivery">Delivery</option>
-            <option value="pickup">Retirada balcão</option>
-            <option value="counter_express">Balcão Express</option>
-            <option value="table">Mesa</option>
-            <option value="unknown">Não identificado</option>
-          </select>
-          <select aria-label="Tipo de movimentação no financeiro" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            <option value="all">Entradas e cancelamentos</option>
-            <option value="entry">Somente entradas</option>
-            <option value="cancelled">Somente cancelamentos</option>
-          </select>
-        </div>
+        <div className="mt-3 md:max-w-sm"><select aria-label="Período financeiro" value={financialPeriod} onChange={(event) => { setFinancialPeriod(event.target.value); setFinancialMethod("all"); }} className="w-full min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">{productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
+        <button type="button" onClick={() => setFinanceAdvancedFiltersOpen((value) => !value)} className="mt-3 text-xs font-semibold text-cyan-300">{financeAdvancedFiltersOpen ? "Ocultar filtros avançados" : "Mais filtros"}</button>
+        {financeAdvancedFiltersOpen && <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3"><select aria-label="Forma de pagamento no financeiro" value={financialMethod} onChange={(event) => setFinancialMethod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none"><option value="all">Todas as formas de pagamento</option>{financialMethodOptions.map((row) => <option key={row.code} value={row.code}>{row.label}</option>)}</select><select aria-label="Origem das vendas no financeiro" value={financialOrigin} onChange={(event) => { setFinancialOrigin(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none"><option value="all">Todas as origens</option>{financialOriginOptions.map((row) => <option key={row.key} value={row.key}>{row.label}</option>)}</select><select aria-label="Modalidade no financeiro" value={financialService} onChange={(event) => { setFinancialService(event.target.value); setFinancialMethod("all"); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none"><option value="all">Todas as modalidades</option><option value="delivery">Delivery</option><option value="pickup">Retirada balcão</option><option value="counter_express">Balcão Express</option><option value="table">Mesa</option><option value="unknown">Não identificado</option></select><select aria-label="Tipo de movimentação no financeiro" value={financialMovement} onChange={(event) => setFinancialMovement(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none"><option value="all">Entradas e cancelamentos</option><option value="entry">Somente entradas</option><option value="cancelled">Somente cancelamentos</option></select></div>}
         <DateRangeFields period={financialPeriod} start={financialStart} end={financialEnd} onStart={setFinancialStart} onEnd={setFinancialEnd} />
-        <p className="mt-3 text-[11px] leading-5 text-slate-500"><strong className="text-slate-300">Origem</strong> = onde o pedido foi lançado (Cardápio online ou PDV). <strong className="text-slate-300">Modalidade</strong> = Delivery, Retirada balcão, Balcão Express ou Mesa. No PDV, pedido identificado sem endereço/taxa e que não seja Balcão Express é tratado como Retirada balcão; Mesa só é usada quando houver marcador explícito.</p>
 
         {(financialPeriod !== "today" || financialMethod !== "all" || financialOrigin !== "all" || financialService !== "all" || financialMovement !== "all" || financialSearch) && <button onClick={() => { setFinancialPeriod("today"); setFinancialStart(defaultDate); setFinancialEnd(defaultDate); setFinancialMethod("all"); setFinancialOrigin("all"); setFinancialService("all"); setFinancialMovement("all"); setFinancialSearch(""); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+      <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Resultado atual</p><div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(financialSummary.net)} helper="Entradas menos cancelamentos" color="green" />
         <MetricCard icon={WalletCards} label="Despesas pagas" value={money.format(paidPayableTotal)} helper={`${paidPayableRows.length} conta(s) paga(s) no período`} color="rose" />
         <MetricCard icon={ArrowUpRight} label="Lucro aproximado" value={money.format(approximateProfit)} helper="Receita líquida menos despesas já pagas" color={approximateProfit >= 0 ? "cyan" : "rose"} />
         <MetricCard icon={BarChart3} label="Margem aproximada" value={`${approximateMargin.toFixed(1).replace(".", ",")}%`} helper="Calculada somente sobre despesas pagas" color="violet" />
-        <MetricCard icon={WalletCards} label="Despesas previstas" value={money.format(pendingPayableTotal)} helper={`${pendingPayableRows.length} conta(s) em aberto`} color="amber" />
-        <MetricCard icon={ArrowUpRight} label="Resultado projetado" value={money.format(projectedResult)} helper="Se todas as contas em aberto forem pagas" color={projectedResult >= 0 ? "cyan" : "rose"} />
-      </div>
+      </div></div>
+      <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Próximos compromissos</p><div className="grid grid-cols-2 gap-3 sm:gap-4"><MetricCard icon={WalletCards} label="Despesas previstas" value={money.format(pendingPayableTotal)} helper={`${pendingPayableRows.length} conta(s) em aberto`} color="amber" /><MetricCard icon={ArrowUpRight} label="Resultado projetado" value={money.format(projectedResult)} helper="Se todas as contas em aberto forem pagas" color={projectedResult >= 0 ? "cyan" : "rose"} /></div></div>
 
       <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
         <div className="flex items-center justify-between gap-3 p-4 sm:p-5">
