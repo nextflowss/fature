@@ -13,6 +13,7 @@ import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
+import IntegrationSetup from "@/components/delivery/IntegrationSetup";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
@@ -1214,45 +1215,6 @@ export default function Dashboard() {
     return serverRows.filter((customer) => !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term))).sort(sorters[customerSort] || sorters.orders_desc);
   }, [analyticsData.customers, customerSearch, customerSort]);
 
-  /* Legacy client-side customer aggregation retained temporarily for rollback comparison. */
-  const legacyCustomerStats = useMemo(() => {
-    const term = customerSearch.toLowerCase().trim();
-    const rows = data.customers.map((customer) => {
-      const row = /** @type {any} */ (customer);
-      const normalizedName = String(row.name || "").trim();
-      const normalizedPhone = String(row.phone || "").replace(/\D/g, "");
-      const syntheticCounter = /balc[aã]o\s*express/i.test(normalizedName) || normalizedPhone === "11111111111";
-      if (syntheticCounter) return null;
-      const allCustomerOrders = orders.filter((order) => row.phone && order.customer_phone === row.phone);
-      const matches = allCustomerOrders.filter((order) => matchesProductPeriod(order.sold_at, customerPeriod, customerStart, customerEnd));
-      const validMatches = matches.filter((order) => !isCancelled(order));
-      const cancelledMatches = matches.filter(isCancelled);
-      const firstOrderAt = allCustomerOrders.reduce((earliest, order) => !earliest || String(order.sold_at || "") < String(earliest) ? order.sold_at : earliest, null);
-      const firstOrderInPeriod = firstOrderAt && matchesProductPeriod(firstOrderAt, customerPeriod, customerStart, customerEnd);
-      const totalSpent = validMatches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
-      return {
-        ...row,
-        orders_count: validMatches.length,
-        cancelled_count: cancelledMatches.length,
-        total_spent: totalSpent,
-        average_ticket: validMatches.length ? totalSpent / validMatches.length : 0,
-        last_order_at: matches.reduce((latest, order) => !latest || String(order.sold_at || "") > String(latest) ? order.sold_at : latest, null),
-        is_new: Boolean(firstOrderInPeriod),
-        relationship: validMatches.length >= 5 ? "Frequente" : validMatches.length >= 2 ? "Recorrente" : "Novo",
-      };
-    }).filter(Boolean).filter((customer) => {
-      if (customer.orders_count + customer.cancelled_count <= 0) return false;
-      return !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term));
-    });
-    const sorters = {
-      orders_desc: (a, b) => b.orders_count - a.orders_count || b.total_spent - a.total_spent,
-      orders_asc: (a, b) => a.orders_count - b.orders_count || a.total_spent - b.total_spent,
-      value_desc: (a, b) => b.total_spent - a.total_spent || b.orders_count - a.orders_count,
-      value_asc: (a, b) => a.total_spent - b.total_spent || a.orders_count - b.orders_count,
-      recent: (a, b) => String(b.last_order_at || "").localeCompare(String(a.last_order_at || "")),
-    };
-    return rows.sort(sorters[customerSort] || sorters.orders_desc);
-  }, [data.customers, orders, customerPeriod, customerStart, customerEnd, customerSearch, customerSort]);
 
   const customerInsights = useMemo(() => {
     if (analyticsData.customers?.insights) return analyticsData.customers.insights;
@@ -1276,39 +1238,6 @@ export default function Dashboard() {
 
   const productStats = useMemo(() => analyticsData.products?.rows || [], [analyticsData.products]);
 
-  const legacyProductStats = useMemo(() => {
-    const map = new Map();
-    const validOrders = orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod, productStart, productEnd));
-    const orderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
-    validItems.filter((item) => orderById.has(String(item.order_id))).forEach((item) => {
-      const key = productKey(item);
-      const order = orderById.get(String(item.order_id));
-      const current = map.get(key) || {
-        key,
-        description: item.description || "Item sem descrição",
-        group_name: item.group_name || "Sem grupo",
-        quantity: 0,
-        revenue: 0,
-        orders: new Set(),
-        last_sold_at: null,
-      };
-      current.quantity += Number(item.quantity || 0);
-      current.revenue += Number(item.total_value || 0);
-      current.orders.add(String(item.order_id));
-      if (order?.sold_at && (!current.last_sold_at || String(order.sold_at) > String(current.last_sold_at))) current.last_sold_at = order.sold_at;
-      map.set(key, current);
-    });
-    const rows = [...map.values()];
-    const periodRevenue = rows.reduce((sum, item) => sum + item.revenue, 0);
-    return rows.map((item) => ({
-      ...item,
-      order_ids: [...item.orders],
-      orders: item.orders.size,
-      average_price: item.quantity ? item.revenue / item.quantity : 0,
-      average_ticket: item.orders.size ? item.revenue / item.orders.size : 0,
-      revenue_share: periodRevenue ? (item.revenue / periodRevenue) * 100 : 0,
-    }));
-  }, [validItems, orders, productPeriod, productStart, productEnd]);
 
   const productGroups = useMemo(() => analyticsData.products?.groups || [...new Set(productStats.map((item) => item.group_name))].sort((a, b) => a.localeCompare(b, "pt-BR")), [analyticsData.products, productStats]);
 
@@ -1986,27 +1915,24 @@ export default function Dashboard() {
             <RefreshCw className={`mt-0.5 h-5 w-5 shrink-0 text-cyan-300 ${dataQuery.isFetching ? "animate-spin" : ""}`} />
             <div>
               <h2 className="font-semibold text-white">Atualização automática</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-400">Quando o webhook grava um pedido, o painel atualiza sozinho. Se um evento em tempo real não chegar, a conferência automática ocorre a cada 5 segundos.</p>
+              <p className="mt-1 text-sm leading-6 text-slate-400">Quando o webhook grava um pedido, o painel atualiza sozinho. O tempo real é priorizado e a conferência automática usa uma frequência adequada para cada tela.</p>
             </div>
           </div>
           <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-black/15 p-3 text-xs"><span className="text-slate-500">Estado atual</span><strong className={dataQuery.isFetching ? "text-amber-300" : "text-emerald-300"}>{dataQuery.isFetching ? "Sincronizando" : "Dados atualizados"}</strong></div>
         </div>
       </div>
 
-      {currentUser?.role === "admin" && <section className="rounded-2xl border border-white/8 bg-white/[0.03] p-4 sm:p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Credenciais da empresa</p><h2 className="mt-1 font-semibold text-white">Gerenciar acesso da integração</h2><p className="mt-1 text-sm text-slate-500">Cada empresa possui chaves próprias. Regenerar ou revogar afeta somente a empresa selecionada.</p></div><div className="flex flex-wrap gap-2">{integrationCredential ? <><button disabled={integrationUpdating} onClick={() => manageIntegration("rotate")} className="rounded-xl border border-amber-400/20 bg-amber-400/[0.08] px-4 py-2.5 text-sm font-semibold text-amber-200 disabled:opacity-50">{integrationUpdating ? "Atualizando..." : "Regenerar chaves"}</button><button disabled={integrationUpdating} onClick={() => manageIntegration("revoke")} className="rounded-xl border border-rose-400/20 bg-rose-400/[0.08] px-4 py-2.5 text-sm font-semibold text-rose-200 disabled:opacity-50">Revogar</button></> : <button disabled={integrationUpdating || !Number(integrationStoreId)} onClick={() => manageIntegration("provision")} className="rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-40">{integrationUpdating ? "Gerando..." : "Gerar integração"}</button>}</div></div></section>}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.055] p-5">
-          <div className="flex items-start gap-3"><div className="rounded-xl bg-cyan-400/10 p-2.5 text-cyan-300"><Database className="h-5 w-5" /></div><div><p className="text-xs font-bold uppercase tracking-wider text-cyan-300">Entrada de dados</p><h2 className="mt-1 font-bold text-white">Receber dados do InstaDelivery</h2><p className="mt-1 text-sm leading-6 text-slate-400">O Webhook é o endereço que você cadastra no InstaDelivery. É por ele que pedidos, pagamentos e mudanças de status chegam ao Next Delivery.</p></div></div>
-          <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3"><p className="text-[11px] font-semibold text-slate-500">URL DO WEBHOOK · EXCLUSIVA DESTA EMPRESA</p><div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-xs text-cyan-200">{endpoint}</code><button disabled={!integrationCredential?.webhook_key} onClick={() => integrationCredential?.webhook_key && copyText(endpoint)} className="shrink-0 rounded-lg bg-cyan-300 px-3 py-2 text-xs font-bold text-black disabled:opacity-40"><Copy className="mr-1 inline h-3.5 w-3.5" />Copiar</button></div></div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">No InstaDelivery, cole este endereço no campo de URL do webhook do parceiro.</p>
-        </section>
-        <section className="rounded-2xl border border-fuchsia-400/20 bg-fuchsia-400/[0.055] p-5">
-          <div className="flex items-start gap-3"><div className="rounded-xl bg-fuchsia-400/10 p-2.5 text-fuchsia-300"><PlugZap className="h-5 w-5" /></div><div><p className="text-xs font-bold uppercase tracking-wider text-fuchsia-300">IA e automações</p><h2 className="mt-1 font-bold text-white">Conectar ao GPT, Claude ou n8n</h2><p className="mt-1 text-sm leading-6 text-slate-400">O MCP permite que uma IA consulte a operação: vendas, pedidos, clientes, produtos e formas de pagamento.</p></div></div>
-          <div className="mt-4 rounded-xl border border-white/10 bg-black/30 p-3"><p className="text-[11px] font-semibold text-slate-500">ENDEREÇO MCP · EXCLUSIVO DESTA EMPRESA</p><div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-xs text-fuchsia-200">{mcpEndpoint}</code><button disabled={!integrationCredential?.mcp_token} onClick={() => integrationCredential?.mcp_token && copyText(mcpEndpoint)} className="shrink-0 rounded-lg bg-fuchsia-300 px-3 py-2 text-xs font-bold text-black disabled:opacity-40"><Copy className="mr-1 inline h-3.5 w-3.5" />Copiar</button></div></div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">Use esta conexão em agentes compatíveis com MCP. O WhatsApp poderá consumir a mesma inteligência através do n8n.</p>
-        </section>
-      </div>
+      <IntegrationSetup
+        isAdmin={currentUser?.role === "admin"}
+        credential={integrationCredential}
+        integrationUpdating={integrationUpdating}
+        manageIntegration={manageIntegration}
+        integrationStoreId={integrationStoreId}
+        organizationId={selectedOrganization}
+        endpoint={endpoint}
+        mcpEndpoint={mcpEndpoint}
+        copyText={copyText}
+      />
 
       <details className="rounded-2xl border border-white/8 bg-white/[0.03] p-4 sm:p-5">
         <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-white">Diagnóstico e conferência</h2><p className="mt-1 text-sm text-slate-500">Informações técnicas para verificar a integridade dos dados.</p></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
@@ -2022,40 +1948,6 @@ export default function Dashboard() {
         </div>
         {(dataAudit.itemMismatchOrders.length > 0 || dataAudit.paymentMismatchOrders.length > 0) && <p className="mt-3 text-xs leading-5 text-amber-200/70">Há pedido(s) em que o valor do último payload não fecha com os registros normalizados. Eles continuam visíveis, mas ficam sinalizados para conferência em vez de serem tratados como matemática confiável.</p>}
         {(dataAudit.ignoredStaleItems > 0 || dataAudit.ignoredStalePayments > 0) && <p className="mt-2 text-xs leading-5 text-slate-500">Foram ignorados {dataAudit.ignoredStaleItems} item(ns) e {dataAudit.ignoredStalePayments} pagamento(s) de índices que não existem mais no último payload. Eles não entram nos totais.</p>}
-        </div>
-      </details>
-
-      <details className="rounded-2xl border border-white/8 bg-white/[0.025] p-4 sm:p-5">
-        <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-white">Configuração técnica</h2><p className="mt-1 text-sm text-slate-500">Webhook de produção, segredos protegidos e MCP.</p></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
-        <div className="mt-5 grid gap-4 lg:grid-cols-2">
-          <Step number="1" title="Configuração do backend">
-            <div className="mt-3 space-y-2 font-mono text-xs text-slate-300">
-              <CodeRow label="ORGANIZATION_ID" value="nextflows" onCopy={copyText} />
-              <CodeRow label="INSTADELIVERY_STORE_ID" value="135743" onCopy={copyText} />
-              <CodeRow label="WEBHOOK_SECRET" value="Protegido no Base44" />
-              <CodeRow label="MCP_TOKEN" value="Protegido no Base44" />
-            </div>
-          </Step>
-
-          <Step number="2" title="URL do webhook">
-            <p className="mt-2 text-sm leading-6 text-slate-400">No InstaDelivery, abra Configurações → Integrações e cole a URL no campo principal <strong className="text-white">URL do webhook do parceiro</strong>.</p>
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
-              <code className="min-w-0 flex-1 break-all text-xs text-cyan-200">{endpoint}</code>
-              <button aria-label="Copiar URL do webhook" onClick={() => copyText(endpoint)} className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
-            </div>
-          </Step>
-
-          <Step number="3" title="Recebimento em produção">
-            <p className="mt-2 text-sm leading-6 text-slate-400">Depois de salvar no InstaDelivery, os novos pedidos e as mudanças de status aparecem automaticamente no histórico abaixo. O botão de pedido teste é opcional.</p>
-          </Step>
-
-          <Step number="4" title="URL do MCP">
-            <p className="mt-2 text-sm leading-6 text-slate-400">Esta é a conexão de leitura que será usada pelo outro GPT quando você solicitar a configuração.</p>
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3">
-              <code className="min-w-0 flex-1 break-all text-xs text-fuchsia-200">{mcpEndpoint}</code>
-              <button aria-label="Copiar URL do MCP" onClick={() => copyText(mcpEndpoint)} className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white"><Copy className="h-4 w-4" /></button>
-            </div>
-          </Step>
         </div>
       </details>
 
