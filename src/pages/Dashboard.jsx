@@ -383,6 +383,9 @@ export default function Dashboard() {
   const [orderEnd, setOrderEnd] = useState(defaultDate);
   const [serviceFilter, setServiceFilter] = useState("all");
   const [originFilter, setOriginFilter] = useState("all");
+  const [orderAdvancedFiltersOpen, setOrderAdvancedFiltersOpen] = useState(false);
+  const [financeAdvancedFiltersOpen, setFinanceAdvancedFiltersOpen] = useState(false);
+  const [financeDetailsOpen, setFinanceDetailsOpen] = useState(false);
   const [orderSort, setOrderSort] = useState("recent");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [productPeriod, setProductPeriod] = useState("30d");
@@ -1004,7 +1007,7 @@ export default function Dashboard() {
 
   const startPayableEdit = (row) => {
     if (row.status === "paid") {
-      toast.info("Estorne o pagamento antes de editar esta despesa.");
+      setPayableRefundTarget(row);
       return;
     }
     setPayableEditingId(row.id);
@@ -1505,29 +1508,16 @@ export default function Dashboard() {
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pedido, cliente, telefone ou marketplace" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
           </label>
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
+          <div className="mt-3 grid grid-cols-2 gap-2.5 md:max-w-2xl">
             <select aria-label="Período dos pedidos" value={orderPeriod} onChange={(event) => setOrderPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
               {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
             <select aria-label="Modalidade do pedido" value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-              <option value="all">Todas as modalidades</option>
-              <option value="delivery">Delivery</option>
-              <option value="pickup">Retirada balcão</option>
-              <option value="counter_express">Balcão Express</option>
-              <option value="table">Mesa</option>
-              <option value="unknown">Não identificado</option>
-            </select>
-            <select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-              <option value="all">Todas as origens</option>
-              {orderOriginOptions.map((origin) => <option key={origin.key} value={origin.key}>{origin.label}</option>)}
-            </select>
-            <select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-              <option value="recent">Mais recentes</option>
-              <option value="oldest">Mais antigos</option>
-              <option value="highest_value">Maior valor</option>
-              <option value="lowest_value">Menor valor</option>
+              <option value="all">Todas as modalidades</option><option value="delivery">Delivery</option><option value="pickup">Retirada balcão</option><option value="counter_express">Balcão Express</option><option value="table">Mesa</option><option value="unknown">Não identificado</option>
             </select>
           </div>
+          <button type="button" onClick={() => setOrderAdvancedFiltersOpen((value) => !value)} className="mt-3 text-xs font-semibold text-cyan-300">{orderAdvancedFiltersOpen ? "Ocultar filtros avançados" : "Mais filtros"}</button>
+          {orderAdvancedFiltersOpen && <div className="mt-3 grid grid-cols-2 gap-2.5 md:max-w-2xl"><select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none"><option value="all">Todas as origens</option>{orderOriginOptions.map((origin) => <option key={origin.key} value={origin.key}>{origin.label}</option>)}</select><select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none"><option value="recent">Mais recentes</option><option value="oldest">Mais antigos</option><option value="highest_value">Maior valor</option><option value="lowest_value">Menor valor</option></select></div>}
           <DateRangeFields period={orderPeriod} start={orderStart} end={orderEnd} onStart={setOrderStart} onEnd={setOrderEnd} />
 
           <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
