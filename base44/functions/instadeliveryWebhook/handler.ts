@@ -91,14 +91,26 @@ async function removeStaleIndexedRows(entity: any, query: Record<string, unknown
   }
 }
 
-function requiredConfiguration() {
-  const organizationId = clean(Deno.env.get("ORGANIZATION_ID"), 120);
-  const storeId = integer(Deno.env.get("INSTADELIVERY_STORE_ID"));
-  const secret = clean(Deno.env.get("INSTADELIVERY_WEBHOOK_SECRET"), 500);
-  if (!organizationId || !storeId || !secret) {
-    throw new WebhookError(503, "Integração ainda não configurada.", "WEBHOOK_NOT_CONFIGURED");
+function legacyConfiguration() {
+  return {
+    organizationId: clean(Deno.env.get("ORGANIZATION_ID"), 120),
+    storeId: integer(Deno.env.get("INSTADELIVERY_STORE_ID")),
+    secret: clean(Deno.env.get("INSTADELIVERY_WEBHOOK_SECRET"), 500),
+  };
+}
+
+async function resolveConfiguration(entities: any, suppliedSecret: string) {
+  if (!suppliedSecret) throw new WebhookError(401, "Webhook não autorizado.", "INVALID_WEBHOOK_SECRET");
+  const credentials = await entities.IntegrationCredential.filter({ webhook_key: suppliedSecret, active: true }, "-updated_date", 2).catch(() => []);
+  const credential = Array.isArray(credentials) ? credentials[0] : null;
+  if (credential?.organization_id && credential?.store_id) {
+    return { organizationId: clean(credential.organization_id, 120), storeId: integer(credential.store_id), mode: "tenant" };
   }
-  return { organizationId, storeId, secret };
+  const legacy = legacyConfiguration();
+  if (legacy.organizationId && legacy.storeId && legacy.secret && constantTimeEqual(suppliedSecret, legacy.secret)) {
+    return { organizationId: legacy.organizationId, storeId: legacy.storeId, mode: "legacy" };
+  }
+  throw new WebhookError(401, "Webhook não autorizado.", "INVALID_WEBHOOK_SECRET");
 }
 
 async function normalizeOrder(base44: any, payload: any, event: any, receivedAt: string, organizationId: string, expectedStoreId: number, sourceOccurrence: number) {
