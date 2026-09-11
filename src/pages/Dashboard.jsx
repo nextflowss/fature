@@ -439,6 +439,47 @@ export default function Dashboard() {
     if (!activeOrganization && selectedOrganization) setActiveOrganization(selectedOrganization);
   }, [activeOrganization, selectedOrganization]);
 
+  const dataProfile = useMemo(() => {
+    const common = [
+      ["stores", () => base44.entities.Store.list("-last_webhook_at", 10)],
+      ["orders", () => base44.entities.InstaOrder.list("-sold_at", 1000)],
+    ];
+    const profiles = {
+      overview: [
+        ["snapshots", () => base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000)],
+        ["goals", () => base44.entities.OperationGoal.list("-month", 24)],
+      ],
+      orders: [
+        ["items", () => base44.entities.OrderItem.list("-created_date", 5000)],
+        ["payments", () => base44.entities.OrderPayment.list("-created_date", 5000)],
+        ["history", () => base44.entities.OrderStatusHistory.list("-event_at", 2000)],
+        ["snapshots", () => base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000)],
+      ],
+      finance: [
+        ["payments", () => base44.entities.OrderPayment.list("-created_date", 5000)],
+        ["history", () => base44.entities.OrderStatusHistory.list("-event_at", 2000)],
+        ["payables", () => base44.entities.Payable.list("-due_date", 1000)],
+      ],
+      goals: [
+        ["payables", () => base44.entities.Payable.list("-due_date", 1000)],
+        ["goals", () => base44.entities.OperationGoal.list("-month", 24)],
+      ],
+      analytics: [
+        ["customers", () => base44.entities.Customer.list("-last_order_at", 1000)],
+        ["items", () => base44.entities.OrderItem.list("-created_date", 5000)],
+      ],
+      integration: [
+        ["items", () => base44.entities.OrderItem.list("-created_date", 5000)],
+        ["payments", () => base44.entities.OrderPayment.list("-created_date", 5000)],
+        ["events", () => base44.entities.WebhookEvent.list("-received_at", 1000)],
+        ["history", () => base44.entities.OrderStatusHistory.list("-event_at", 2000)],
+        ["snapshots", () => base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000)],
+        ["credentials", () => base44.entities.IntegrationCredential.list("-updated_date", 20)],
+      ],
+    };
+    return [...common, ...(profiles[section] || [])];
+  }, [section]);
+
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data", selectedOrganization],
     enabled: Boolean(selectedOrganization) && !accessQuery.isLoading,
@@ -446,20 +487,8 @@ export default function Dashboard() {
       const previous = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]) || {
         stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [],
       };
-      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots", "payables", "goals", "credentials"]; 
-      const requests = [
-        base44.entities.Store.list("-last_webhook_at", 10),
-        base44.entities.InstaOrder.list("-sold_at", 1000),
-        base44.entities.Customer.list("-last_order_at", 1000),
-        base44.entities.OrderItem.list("-created_date", 5000),
-        base44.entities.OrderPayment.list("-created_date", 5000),
-        base44.entities.WebhookEvent.list("-received_at", 1000),
-        base44.entities.OrderStatusHistory.list("-event_at", 2000),
-        base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000),
-        base44.entities.Payable.list("-due_date", 1000),
-        base44.entities.OperationGoal.list("-month", 24),
-        base44.entities.IntegrationCredential.list("-updated_date", 20),
-      ];
+      const keys = dataProfile.map(([key]) => key);
+      const requests = dataProfile.map(([, request]) => request());
       const settled = await Promise.allSettled(requests);
       let fulfilled = 0;
       let firstError = null;
@@ -488,9 +517,9 @@ export default function Dashboard() {
       return next;
     },
     placeholderData: (previousData) => previousData,
-    staleTime: 3000,
-    refetchInterval: 5000,
-    refetchIntervalInBackground: true,
+    staleTime: section === "overview" || section === "orders" ? 3000 : 10000,
+    refetchInterval: section === "overview" || section === "orders" ? 5000 : section === "finance" || section === "integration" ? 15000 : 30000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
