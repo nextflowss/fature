@@ -677,6 +677,38 @@ export default function Dashboard() {
   const lastEvent = data.events[0];
   const connected = data.stores.some((store) => store.connection_status === "connected");
 
+  const decisionInsights = useMemo(() => {
+    const today = dayKey(new Date());
+    const month = today.slice(0, 7);
+    const currentGoal = [...(data.goals || [])]
+      .filter((row) => row.month === month && (!row.organization_id || row.organization_id === selectedOrganization))
+      .sort((a, b) => new Date(b.updated_date || b.created_date || 0) - new Date(a.updated_date || a.created_date || 0))[0];
+    const monthOrders = orders.filter((order) => dayKey(order.sold_at).startsWith(month));
+    const monthValid = monthOrders.filter((order) => !isCancelled(order));
+    const monthRevenue = monthValid.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
+    const monthCancelled = monthOrders.filter(isCancelled);
+    const cancelPct = monthOrders.length ? monthCancelled.length / monthOrders.length * 100 : 0;
+    const targetRevenue = Number(currentGoal?.target_revenue || 0);
+    const maxCancel = Number(currentGoal?.target_max_cancel_pct ?? 3);
+    const dayOfMonth = Number(today.slice(8, 10));
+    const daysInMonth = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
+    const expectedRevenue = targetRevenue ? targetRevenue * (dayOfMonth / daysInMonth) : 0;
+    const paceDelta = monthRevenue - expectedRevenue;
+    const last7 = chartData;
+    const avgDailyRevenue = last7.length ? last7.reduce((sum, row) => sum + Number(row.vendas || 0), 0) / last7.length : 0;
+    const todayRevenue = last7.find((row) => row.key === today)?.vendas || 0;
+    const insights = [];
+    if (targetRevenue > 0) insights.push({ tone: paceDelta >= 0 ? "good" : "attention", title: paceDelta >= 0 ? "Meta no ritmo" : "Meta precisa de atenção", detail: paceDelta >= 0 ? `Você está ${money.format(paceDelta)} acima do ritmo esperado do mês.` : `Faltam ${money.format(Math.abs(paceDelta))} para alcançar o ritmo esperado até hoje.` });
+    if (cancelPct > maxCancel) insights.push({ tone: "danger", title: "Cancelamentos acima da meta", detail: `Atual: ${cancelPct.toFixed(1).replace(".", ",")}% · limite definido: ${maxCancel.toFixed(1).replace(".", ",")}%` });
+    else if (monthOrders.length) insights.push({ tone: "good", title: "Cancelamentos controlados", detail: `${cancelPct.toFixed(1).replace(".", ",")}% no mês · limite: ${maxCancel.toFixed(1).replace(".", ",")}%` });
+    if (avgDailyRevenue > 0) {
+      const delta = (todayRevenue / avgDailyRevenue - 1) * 100;
+      insights.push({ tone: delta >= 0 ? "good" : "neutral", title: delta >= 0 ? "Hoje acima da média" : "Hoje abaixo da média recente", detail: `${Math.abs(delta).toFixed(0)}% ${delta >= 0 ? "acima" : "abaixo"} da média diária dos últimos 7 dias.` });
+    }
+    if (!insights.length) insights.push({ tone: "neutral", title: "Operação acompanhada", detail: "Assim que houver histórico e meta suficientes, o Next Delivery destacará o que exige sua atenção." });
+    return insights.slice(0, 3);
+  }, [orders, data.goals, selectedOrganization, chartData]);
+
   const chartData = useMemo(() => {
     const rows = [];
     for (let offset = 6; offset >= 0; offset -= 1) {
@@ -1326,6 +1358,13 @@ export default function Dashboard() {
         <DateRangeFields period={overviewPeriod} start={overviewStart} end={overviewEnd} onStart={setOverviewStart} onEnd={setOverviewEnd} />
       </div>
 
+      <section className="rounded-2xl border border-cyan-400/15 bg-gradient-to-br from-cyan-400/[0.07] to-transparent p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">Poder de decisão</p><h2 className="mt-1 text-lg font-bold text-white">Hoje, fique de olho</h2><p className="mt-1 text-sm text-slate-500">O Next Delivery cruza meta, vendas e cancelamentos para destacar o que merece atenção.</p></div><Activity className="mt-1 h-5 w-5 shrink-0 text-cyan-300" /></div>
+        <div className="mt-4 grid gap-2.5 lg:grid-cols-3">
+          {decisionInsights.map((insight, index) => <div key={`${insight.title}-${index}`} className={`rounded-xl border p-3.5 ${insight.tone === "danger" ? "border-rose-400/20 bg-rose-400/[0.07]" : insight.tone === "attention" ? "border-amber-400/20 bg-amber-400/[0.07]" : insight.tone === "good" ? "border-emerald-400/20 bg-emerald-400/[0.06]" : "border-white/10 bg-white/[0.035]"}`}><p className="text-sm font-bold text-white">{insight.title}</p><p className="mt-1 text-xs leading-5 text-slate-400">{insight.detail}</p></div>)}
+        </div>
+      </section>
+
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <MetricCard icon={CircleDollarSign} label="Receita" value={money.format(overviewRevenue)} helper={`${overviewPeriodLabel} · cancelados excluídos`} color="green" />
         <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={overviewValidOrders.length} helper={`${overviewOrders.length} pedido(s) no período`} color="cyan" />
@@ -1808,6 +1847,18 @@ export default function Dashboard() {
     </div>
   );
 
+  const renderAnalytics = () => (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-2">
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => setAnalyticsTab("products")} className={`rounded-xl px-4 py-3 text-sm font-bold transition ${analyticsTab === "products" ? "bg-cyan-400/10 text-cyan-200" : "text-slate-500 hover:bg-white/[0.04] hover:text-white"}`}><Package className="mr-2 inline h-4 w-4" />Produtos</button>
+          <button onClick={() => setAnalyticsTab("customers")} className={`rounded-xl px-4 py-3 text-sm font-bold transition ${analyticsTab === "customers" ? "bg-cyan-400/10 text-cyan-200" : "text-slate-500 hover:bg-white/[0.04] hover:text-white"}`}><Users className="mr-2 inline h-4 w-4" />Clientes</button>
+        </div>
+      </div>
+      {analyticsTab === "products" ? renderProducts() : renderCustomers()}
+    </div>
+  );
+
   const renderEvents = () => data.events.length ? (
     <div className="space-y-3">
       {data.events.slice(0, 50).map((event) => (
@@ -2011,10 +2062,9 @@ export default function Dashboard() {
   const sections = {
     overview: renderOverview,
     orders: renderOrders,
-    customers: renderCustomers,
-    products: renderProducts,
     finance: renderFinance,
     goals: renderGoals,
+    analytics: renderAnalytics,
     integration: renderIntegration,
   };
 
