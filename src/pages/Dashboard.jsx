@@ -439,6 +439,22 @@ export default function Dashboard() {
     if (!activeOrganization && selectedOrganization) setActiveOrganization(selectedOrganization);
   }, [activeOrganization, selectedOrganization]);
 
+  const serverRange = useMemo(() => {
+    const rangeFor = (period, start, end) => {
+      const today = dayKey(new Date());
+      if (period === "all") return { all_history: true };
+      if (period === "today") return { start: today, end: today };
+      if (period === "yesterday") { const d = new Date(); d.setDate(d.getDate() - 1); const key = dayKey(d); return { start: key, end: key }; }
+      if (period === "month") return { start: `${today.slice(0, 7)}-01`, end: today };
+      if (period === "custom") return { start: start || end || today, end: end || start || today };
+      const d = new Date(); d.setDate(d.getDate() - (period === "7d" ? 6 : 29)); return { start: dayKey(d), end: today };
+    };
+    if (section === "orders") return rangeFor(orderPeriod, orderStart, orderEnd);
+    if (section === "finance") return rangeFor(financialPeriod, financialStart, financialEnd);
+    if (section === "overview") return rangeFor(overviewPeriod, overviewStart, overviewEnd);
+    return {};
+  }, [section, orderPeriod, orderStart, orderEnd, financialPeriod, financialStart, financialEnd, overviewPeriod, overviewStart, overviewEnd]);
+
   const dataProfile = useMemo(() => {
     const common = [
       ["stores", () => base44.entities.Store.list("-last_webhook_at", 10)],
@@ -487,6 +503,11 @@ export default function Dashboard() {
       const previous = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization, section]) || {
         stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [],
       };
+      if (["overview", "orders", "finance", "goals"].includes(section)) {
+        const response = await base44.functions.invoke("getDeliverySectionData", { section, organization_id: selectedOrganization, ...serverRange });
+        if (response?.data?.ok === false) throw new Error(response.data.error || "DELIVERY_DATA_FAILED");
+        return response?.data || previous;
+      }
       const keys = dataProfile.map(([key]) => key);
       const requests = dataProfile.map(([, request]) => request());
       const settled = await Promise.allSettled(requests);
