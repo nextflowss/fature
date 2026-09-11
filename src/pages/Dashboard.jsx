@@ -1582,9 +1582,11 @@ export default function Dashboard() {
         {(customerSearch || customerPeriod !== "30d" || customerSort !== "orders_desc") && <button onClick={() => { setCustomerSearch(""); setCustomerPeriod("30d"); setCustomerSort("orders_desc"); setCustomerStart(defaultDate); setCustomerEnd(defaultDate); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
 
+      <section className={`rounded-2xl border p-4 sm:p-5 ${customerInsights.recurrenceRate >= 30 ? "border-emerald-400/20 bg-emerald-400/[0.05]" : "border-amber-400/20 bg-amber-400/[0.05]"}`}><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Leitura de clientes</p><h3 className="mt-1 text-lg font-bold text-white">{customerInsights.recurrenceRate >= 30 ? "Sua base está gerando recompra" : "Há espaço para aumentar a recompra"}</h3><p className="mt-2 text-sm leading-6 text-slate-400"><strong className="text-white">{customerInsights.recurrenceRate.toFixed(1).replace(".", ",")}%</strong> dos clientes do período fizeram 2 ou mais pedidos. {customerInsights.topValue ? <span>O cliente de maior valor gerou <strong className="text-emerald-300">{money.format(customerInsights.topValue.total_spent)}</strong>.</span> : null}</p></section>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard icon={Users} label="Clientes" value={customerInsights.total} helper="Compraram no período" color="cyan" />
-        <MetricCard icon={RefreshCw} label="Recorrentes" value={customerInsights.recurring} helper="2 ou mais pedidos" color="pink" />
+        <MetricCard icon={RefreshCw} label="Taxa de recorrência" value={`${customerInsights.recurrenceRate.toFixed(1).replace(".", ",")}%`} helper={`${customerInsights.recurring} cliente(s) com 2+ pedidos`} color="pink" />
         <MetricCard icon={UserPlus} label="Novos clientes" value={customerInsights.newCustomers} helper="Primeira compra no período" color="violet" />
         <MetricCard icon={CircleDollarSign} label="Média por cliente" value={money.format(customerInsights.averagePerCustomer)} helper={`Ticket médio ${money.format(customerInsights.averageTicket)}`} color="green" />
       </div>
@@ -1649,10 +1651,12 @@ export default function Dashboard() {
         {(productSearch || productPeriod !== "30d" || productGroup !== "all" || productSort !== "quantity") && <button onClick={() => { setProductSearch(""); setProductPeriod("30d"); setProductStart(defaultDate); setProductEnd(defaultDate); setProductGroup("all"); setProductSort("quantity"); setSelectedProduct(null); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
 
+      {productSummary.products > 0 && <section className={`rounded-2xl border p-4 sm:p-5 ${productSummary.top5Share >= 70 ? "border-amber-400/20 bg-amber-400/[0.05]" : "border-cyan-400/20 bg-cyan-400/[0.04]"}`}><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Leitura do mix</p><h3 className="mt-1 text-lg font-bold text-white">{productSummary.top5Share >= 70 ? "Seu faturamento está concentrado em poucos produtos" : "Seu faturamento está relativamente distribuído"}</h3><p className="mt-2 text-sm leading-6 text-slate-400">Os <strong className="text-white">5 produtos de maior faturamento</strong> representam <strong className={productSummary.top5Share >= 70 ? "text-amber-300" : "text-cyan-300"}>{productSummary.top5Share.toFixed(1).replace(".", ",")}%</strong> da receita dos produtos filtrados. {productSummary.top5[0] ? <span>O principal é <strong className="text-white">{productSummary.top5[0].description}</strong>, com {productSummary.top5[0].revenue_share.toFixed(1).replace(".", ",")}%.</span> : null}</p></section>}
+
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <MetricCard icon={CircleDollarSign} label="Faturamento dos produtos" value={money.format(productSummary.revenue)} helper={`${periodDisplayLabel(productPeriod, productStart, productEnd)} · itens filtrados`} color="green" />
         <MetricCard icon={Package} label="Unidades vendidas" value={productSummary.quantity} helper={`${productSummary.products} produto(s) no resultado`} color="cyan" />
-        <MetricCard icon={BarChart3} label="Ticket médio do produto" value={money.format(productSummary.averageTicket)} helper="Média por produto em cada pedido" color="violet" />
+        <MetricCard icon={BarChart3} label="Concentração Top 5" value={`${productSummary.top5Share.toFixed(1).replace(".", ",")}%`} helper="Participação dos 5 líderes na receita" color="violet" />
         <MetricCard icon={ShoppingBag} label="Produto campeão" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? `${productSummary.champion.quantity} unidade(s) vendida(s)` : "Sem vendas no período"} color="pink" />
       </div>
 
