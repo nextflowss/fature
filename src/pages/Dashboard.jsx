@@ -443,9 +443,9 @@ export default function Dashboard() {
     enabled: Boolean(selectedOrganization) && !accessQuery.isLoading,
     queryFn: async () => {
       const previous = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]) || {
-        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [],
+        stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [],
       };
-      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots", "payables", "goals"];
+      const keys = ["stores", "orders", "customers", "items", "payments", "events", "history", "snapshots", "payables", "goals", "credentials"]; 
       const requests = [
         base44.entities.Store.list("-last_webhook_at", 10),
         base44.entities.InstaOrder.list("-sold_at", 1000),
@@ -457,6 +457,7 @@ export default function Dashboard() {
         base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000),
         base44.entities.Payable.list("-due_date", 1000),
         base44.entities.OperationGoal.list("-month", 24),
+        base44.entities.IntegrationCredential.list("-updated_date", 20),
       ];
       const settled = await Promise.allSettled(requests);
       let fulfilled = 0;
@@ -518,6 +519,7 @@ export default function Dashboard() {
       base44.entities.OrderStateSnapshot.subscribe(invalidate),
       base44.entities.Payable.subscribe(invalidate),
       base44.entities.OperationGoal.subscribe(invalidate),
+      base44.entities.IntegrationCredential.subscribe(invalidate),
     ];
 
     return () => {
@@ -527,13 +529,13 @@ export default function Dashboard() {
     };
   }, []);
 
-  const rawData = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [] };
+  const rawData = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [] };
   const scopeRows = (rows = []) => selectedOrganization ? rows.filter((row) => row.organization_id === selectedOrganization) : rows;
   const data = {
     stores: scopeRows(rawData.stores), orders: scopeRows(rawData.orders), customers: scopeRows(rawData.customers),
     items: scopeRows(rawData.items), payments: scopeRows(rawData.payments), events: scopeRows(rawData.events),
     history: scopeRows(rawData.history), snapshots: scopeRows(rawData.snapshots), payables: scopeRows(rawData.payables),
-    goals: scopeRows(rawData.goals),
+    goals: scopeRows(rawData.goals), credentials: scopeRows(rawData.credentials),
   };
 
   const snapshotsByOrder = useMemo(() => new Map((data.snapshots || []).map((snapshot) => [String(snapshot.order_id), snapshot])), [data.snapshots]);
