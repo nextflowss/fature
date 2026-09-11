@@ -1223,21 +1223,30 @@ export default function Dashboard() {
 
   const customerStats = useMemo(() => {
     const term = customerSearch.toLowerCase().trim();
-    const serverRows = analyticsData.customers?.rows || (() => {
-      const scopedOrders = orders.filter((order) => matchesProductPeriod(order.sold_at, customerPeriod, customerStart, customerEnd));
-      const map = new Map();
-      scopedOrders.forEach((order) => {
-        const phone = String(order.customer_phone || "").replace(/\D/g, "");
-        const name = String(order.customer_name || "").trim();
-        if (!phone || phone === "11111111111" || /balc[aã]o\s*express/i.test(name)) return;
-        const current = map.get(phone) || { id: `customer:${phone}`, phone, name: name || "Cliente sem nome", orders_count: 0, cancelled_count: 0, total_spent: 0, last_order_at: null, is_new: false };
-        if (isCancelled(order)) current.cancelled_count += 1;
-        else { current.orders_count += 1; current.total_spent += Number(order.sale_value || 0); }
-        if (order.sold_at && (!current.last_order_at || String(order.sold_at) > String(current.last_order_at))) current.last_order_at = order.sold_at;
-        map.set(phone, current);
-      });
-      return [...map.values()].map((customer) => ({ ...customer, average_ticket: customer.orders_count ? customer.total_spent / customer.orders_count : 0, relationship: customer.orders_count >= 5 ? "Frequente" : customer.orders_count >= 2 ? "Recorrente" : "Novo" }));
-    })();
+    const serverRows = analyticsData.customers?.rows;
+    const sourceRows = serverRows || data.customers.map((customer) => {
+      const normalizedName = String(customer.name || "").trim();
+      const normalizedPhone = String(customer.phone || "").replace(/\D/g, "");
+      if (/balc[aã]o\s*express/i.test(normalizedName) || normalizedPhone === "11111111111") return null;
+      const allCustomerOrders = orders.filter((order) => normalizedPhone && String(order.customer_phone || "").replace(/\D/g, "") === normalizedPhone);
+      const matches = allCustomerOrders.filter((order) => matchesProductPeriod(order.sold_at, customerPeriod, customerStart, customerEnd));
+      const validMatches = matches.filter((order) => !isCancelled(order));
+      const cancelledMatches = matches.filter(isCancelled);
+      const firstOrderAt = allCustomerOrders.reduce((earliest, order) => !earliest || String(order.sold_at || "") < String(earliest) ? order.sold_at : earliest, null);
+      const totalSpent = validMatches.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
+      return {
+        ...customer,
+        name: normalizedName || "Cliente sem nome",
+        phone: normalizedPhone,
+        orders_count: validMatches.length,
+        cancelled_count: cancelledMatches.length,
+        total_spent: totalSpent,
+        average_ticket: validMatches.length ? totalSpent / validMatches.length : 0,
+        last_order_at: matches.reduce((latest, order) => !latest || String(order.sold_at || "") > String(latest) ? order.sold_at : latest, null),
+        is_new: Boolean(firstOrderAt && matchesProductPeriod(firstOrderAt, customerPeriod, customerStart, customerEnd)),
+        relationship: validMatches.length >= 5 ? "Frequente" : validMatches.length >= 2 ? "Recorrente" : "Novo",
+      };
+    }).filter(Boolean).filter((customer) => customer.orders_count + customer.cancelled_count > 0);
     const sorters = {
       orders_desc: (a, b) => b.orders_count - a.orders_count || b.total_spent - a.total_spent,
       orders_asc: (a, b) => a.orders_count - b.orders_count || a.total_spent - b.total_spent,
@@ -1245,8 +1254,8 @@ export default function Dashboard() {
       value_asc: (a, b) => a.total_spent - b.total_spent || a.orders_count - b.orders_count,
       recent: (a, b) => String(b.last_order_at || "").localeCompare(String(a.last_order_at || "")),
     };
-    return serverRows.filter((customer) => !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term))).sort(sorters[customerSort] || sorters.orders_desc);
-  }, [analyticsData.customers, customerSearch, customerSort, orders, customerPeriod, customerStart, customerEnd]);
+    return sourceRows.filter((customer) => !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term))).sort(sorters[customerSort] || sorters.orders_desc);
+  }, [analyticsData.customers, data.customers, orders, customerPeriod, customerStart, customerEnd, customerSearch, customerSort]);
 
 
   const customerInsights = useMemo(() => {
@@ -1271,23 +1280,23 @@ export default function Dashboard() {
 
   const localProductStats = useMemo(() => {
     if (analyticsData.products?.rows) return [];
-    const validOrders = orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod, productStart, productEnd));
-    const orderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
     const map = new Map();
-    (data.items || []).forEach((item) => {
-      const orderId = String(item.order_id || "");
-      const order = orderById.get(orderId);
-      if (!order) return;
-      const key = String(item.item_id || item.external_item_code || item.description || `item-${item.id}`);
-      const current = map.get(key) || { key, description: item.description || "Item sem descrição", group_name: item.group_name || "Sem grupo", quantity: 0, revenue: 0, order_ids: new Set(), last_sold_at: null };
+    const validOrders = orders.filter((order) => !isCancelled(order) && Number(order.sale_value || 0) > 0 && matchesProductPeriod(order.sold_at, productPeriod, productStart, productEnd));
+    const validOrderById = new Map(validOrders.map((order) => [String(order.order_id), order]));
+    validItems.filter((item) => validOrderById.has(String(item.order_id))).forEach((item) => {
+      const key = productKey(item);
+      const order = validOrderById.get(String(item.order_id));
+      const current = map.get(key) || { key, description: item.description || "Item sem descrição", group_name: item.group_name || "Sem grupo", quantity: 0, revenue: 0, orders: new Set(), last_sold_at: null };
       current.quantity += Number(item.quantity || 0);
       current.revenue += Number(item.total_value || 0);
-      current.order_ids.add(orderId);
-      if (order.sold_at && (!current.last_sold_at || String(order.sold_at) > String(current.last_sold_at))) current.last_sold_at = order.sold_at;
+      current.orders.add(String(item.order_id));
+      if (order?.sold_at && (!current.last_sold_at || String(order.sold_at) > String(current.last_sold_at))) current.last_sold_at = order.sold_at;
       map.set(key, current);
     });
-    return [...map.values()].map((row) => ({ ...row, order_ids: [...row.order_ids], orders: row.order_ids.size, average_price: row.quantity ? row.revenue / row.quantity : 0, average_ticket: row.order_ids.size ? row.revenue / row.order_ids.size : 0 }));
-  }, [analyticsData.products, orders, data.items, productPeriod, productStart, productEnd]);
+    const rows = [...map.values()];
+    const periodRevenue = rows.reduce((sum, item) => sum + item.revenue, 0);
+    return rows.map((item) => ({ ...item, order_ids: [...item.orders], orders: item.orders.size, average_price: item.quantity ? item.revenue / item.quantity : 0, average_ticket: item.orders.size ? item.revenue / item.orders.size : 0, revenue_share: periodRevenue ? item.revenue / periodRevenue * 100 : 0 }));
+  }, [analyticsData.products, validItems, orders, productPeriod, productStart, productEnd]);
 
   const productStats = useMemo(() => analyticsData.products?.rows || localProductStats, [analyticsData.products, localProductStats]);
 
