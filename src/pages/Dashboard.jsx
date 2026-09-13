@@ -4,7 +4,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
   CircleDollarSign, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, Plus, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck,
-  UserPlus, Users, WalletCards, LogOut, X, Target
+  Users, WalletCards, LogOut, X, Target
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
