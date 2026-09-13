@@ -14,6 +14,7 @@ import { queryClientInstance } from "@/lib/query-client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
 import IntegrationSetup from "@/components/delivery/IntegrationSetup";
+import { createAnalyticsPanels } from "@/components/delivery/AnalyticsPanels";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
