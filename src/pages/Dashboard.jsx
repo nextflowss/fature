@@ -357,7 +357,7 @@ function DateRangeFields({ period, start, end, onStart, onEnd }) {
   );
 }
 
-function HourlyTooltip({ active, payload } = {}) {
+function HourlyTooltip(/** @type {any} */ { active, payload } = {}) {
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
   return (
@@ -2032,7 +2032,7 @@ export default function Dashboard() {
     const monthKey = nowKey.slice(0, 7);
     const goal = [...(data.goals || [])]
       .filter((row) => row.month === monthKey && (!row.organization_id || row.organization_id === selectedOrganization))
-      .sort((a, b) => new Date(b.updated_date || b.created_date || 0) - new Date(a.updated_date || a.created_date || 0))[0]
+      .sort((a, b) => new Date(b.updated_date || b.created_date || 0).getTime() - new Date(a.updated_date || a.created_date || 0).getTime())[0]
       || { target_revenue: 35000, target_orders: 1500, target_margin_pct: 50, target_max_cancel_pct: 3 };
     const monthOrders = orders.filter((order) => dayKey(order.sold_at).startsWith(monthKey));
     const valid = monthOrders.filter((order) => Number(order.status) !== 4);
