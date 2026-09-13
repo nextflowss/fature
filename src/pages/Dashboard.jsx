@@ -357,7 +357,7 @@ function DateRangeFields({ period, start, end, onStart, onEnd }) {
   );
 }
 
-function HourlyTooltip({ active, payload }) {
+function HourlyTooltip({ active, payload } = {}) {
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
   return (
@@ -444,7 +444,7 @@ export default function Dashboard() {
     if (!activeOrganization && selectedOrganization) setActiveOrganization(selectedOrganization);
   }, [activeOrganization, selectedOrganization]);
 
-  const serverRange = useMemo(() => {
+  const serverRange = useMemo(/** @returns {{ start?: string, end?: string, all_history?: boolean }} */ () => {
     const rangeFor = (period, start, end) => {
       const today = dayKey(new Date());
       if (period === "all") return { all_history: true };
@@ -505,7 +505,7 @@ export default function Dashboard() {
     queryKey: ["flowcontrol-data", selectedOrganization, section, serverRange.start || "", serverRange.end || "", serverRange.all_history ? "all" : "range"],
     enabled: Boolean(selectedOrganization) && !accessQuery.isLoading,
     queryFn: async () => {
-      const previous = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization, section, serverRange.start || "", serverRange.end || "", serverRange.all_history ? "all" : "range"]) || {
+      const previous = /** @type {any} */ (queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization, section, serverRange.start || "", serverRange.end || "", serverRange.all_history ? "all" : "range"])) || {
         stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [],
       };
       if (["overview", "orders", "finance", "goals"].includes(section)) {
@@ -750,7 +750,7 @@ export default function Dashboard() {
     const month = today.slice(0, 7);
     const currentGoal = [...(data.goals || [])]
       .filter((row) => row.month === month && (!row.organization_id || row.organization_id === selectedOrganization))
-      .sort((a, b) => new Date(b.updated_date || b.created_date || 0) - new Date(a.updated_date || a.created_date || 0))[0];
+      .sort((a, b) => new Date(b.updated_date || b.created_date || 0).getTime() - new Date(a.updated_date || a.created_date || 0).getTime())[0];
     const monthOrders = orders.filter((order) => dayKey(order.sold_at).startsWith(month));
     const monthValid = monthOrders.filter((order) => !isCancelled(order));
     const monthRevenue = monthValid.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
@@ -1045,7 +1045,7 @@ export default function Dashboard() {
     const previousData = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]);
 
     setPayableUpdatingIds((current) => new Set(current).add(row.id));
-    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (current) => {
+    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (/** @type {any} */ current) => {
       if (!current?.payables) return current;
       return {
         ...current,
@@ -1094,7 +1094,7 @@ export default function Dashboard() {
       return;
     }
     const previousData = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]);
-    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (current) => !current?.payables ? current : ({ ...current, payables: current.payables.map((item) => item.id === row.id ? { ...item, status: "cancelled" } : item) }));
+    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (/** @type {any} */ current) => !current?.payables ? current : ({ ...current, payables: current.payables.map((item) => item.id === row.id ? { ...item, status: "cancelled" } : item) }));
     try {
       await base44.entities.Payable.update(row.id, { status: "cancelled", notes: `${row.notes || ""}${row.notes ? "\n" : ""}Lançamento excluído manualmente em ${new Date().toISOString()}` });
       setPayableDeleteTarget(null);
@@ -1130,7 +1130,7 @@ export default function Dashboard() {
       notes: payableEditForm.notes.trim(),
     };
     const previousData = queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization]);
-    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (current) => !current?.payables ? current : ({ ...current, payables: current.payables.map((item) => item.id === row.id ? { ...item, ...patch } : item) }));
+    queryClientInstance.setQueryData(["flowcontrol-data", selectedOrganization], (/** @type {any} */ current) => !current?.payables ? current : ({ ...current, payables: current.payables.map((item) => item.id === row.id ? { ...item, ...patch } : item) }));
     try {
       await base44.entities.Payable.update(row.id, patch);
       setPayableEditingId(null);
@@ -2098,7 +2098,7 @@ export default function Dashboard() {
           savedGoal = await base44.entities.OperationGoal.create({ organization_id: selectedOrganization, month: monthKey, ...patch });
           savedGoal = { organization_id: selectedOrganization, month: monthKey, ...patch, ...(savedGoal && typeof savedGoal === "object" ? savedGoal : {}) };
         }
-        queryClientInstance.setQueryData(queryKey, (current) => {
+        queryClientInstance.setQueryData(queryKey, (/** @type {any} */ current) => {
           if (!current) return current;
           const existingGoals = Array.isArray(current.goals) ? current.goals : [];
           const nextGoals = goal.id
