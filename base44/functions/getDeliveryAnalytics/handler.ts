@@ -147,12 +147,14 @@ async function customerAnalytics(entities: any, organizationId: string, range: a
 }
 
 async function productDetail(entities: any, organizationId: string, key: string, orderIds: string[]) {
-  const ids = orderIds.slice(0, 500);
+  const ids = [...new Set(orderIds.filter(Boolean))];
   if (!ids.length) return [];
-  const [orders, items] = await Promise.all([
-    entities.InstaOrder.filter({ organization_id: organizationId, order_id: { $in: ids } }, "-sold_at", 500).catch(() => []),
-    entities.OrderItem.filter({ organization_id: organizationId, order_id: { $in: ids } }, "-created_date", 5000).catch(() => []),
+  const [orderResult, itemResult] = await Promise.all([
+    pagedByOrderIds(entities.InstaOrder, organizationId, ids, "-sold_at"),
+    pagedByOrderIds(entities.OrderItem, organizationId, ids, "-created_date"),
   ]);
+  const orders = orderResult.rows;
+  const items = itemResult.rows;
   const itemsByOrder = new Map<string, any[]>();
   for (const item of Array.isArray(items) ? items : []) { if (productKey(item) !== key) continue; const id = clean(item.order_id, 120); const list = itemsByOrder.get(id) || []; list.push(item); itemsByOrder.set(id, list); }
   return (Array.isArray(orders) ? orders : []).filter((o: any) => !isCancelled(o)).map((order: any) => { const lines = itemsByOrder.get(clean(order.order_id, 120)) || []; return { order, quantity: lines.reduce((s, i) => s + numeric(i.quantity), 0), revenue: lines.reduce((s, i) => s + numeric(i.total_value), 0) }; }).filter((r: any) => r.quantity || r.revenue);
