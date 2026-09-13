@@ -116,8 +116,10 @@ async function productAnalytics(entities: any, organizationId: string, range: an
 }
 
 async function customerAnalytics(entities: any, organizationId: string, range: any) {
-  const periodOrders = await rangeOrders(entities, organizationId, range);
-  const allOrders = range.all ? periodOrders : await entities.InstaOrder.filter({ organization_id: organizationId }, "sold_at", 10000).catch(() => []);
+  const periodResult = await rangeOrders(entities, organizationId, range);
+  const periodOrders = periodResult.rows;
+  const historyResult = range.all ? periodResult : await pagedFilter(entities.InstaOrder, { organization_id: organizationId }, "sold_at");
+  const allOrders = historyResult.rows;
   const firstByPhone = new Map<string, string>();
   for (const order of Array.isArray(allOrders) ? allOrders : []) {
     const p = phone(order.customer_phone); if (!p) continue; const sold = clean(order.sold_at, 80); if (!firstByPhone.has(p) || sold < String(firstByPhone.get(p))) firstByPhone.set(p, sold);
@@ -141,7 +143,7 @@ async function customerAnalytics(entities: any, organizationId: string, range: a
   const byOrders = [...active].sort((a, b) => b.orders_count - a.orders_count || b.total_spent - a.total_spent);
   const byValue = [...active].sort((a, b) => b.total_spent - a.total_spent || b.orders_count - a.orders_count);
   const recurring = active.filter((r) => r.orders_count >= 2).length;
-  return { rows, insights: { total: active.length, recurring, recurrenceRate: active.length ? recurring / active.length * 100 : 0, newCustomers: active.filter((r) => r.is_new).length, averagePerCustomer: active.length ? totalRevenue / active.length : 0, averageTicket: totalOrders ? totalRevenue / totalOrders : 0, topOrders: byOrders[0] || null, topValue: byValue[0] || null } };
+  return { rows, insights: { total: active.length, recurring, recurrenceRate: active.length ? recurring / active.length * 100 : 0, newCustomers: active.filter((r) => r.is_new).length, averagePerCustomer: active.length ? totalRevenue / active.length : 0, averageTicket: totalOrders ? totalRevenue / totalOrders : 0, topOrders: byOrders[0] || null, topValue: byValue[0] || null }, completeness: { complete: periodResult.complete && historyResult.complete, period: periodResult.complete, history: historyResult.complete } };
 }
 
 async function productDetail(entities: any, organizationId: string, key: string, orderIds: string[]) {
