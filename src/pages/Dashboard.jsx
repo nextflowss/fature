@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Activity, BarChart3, CheckCircle2, ChevronRight,
-  CircleDollarSign, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
+  Activity, BarChart3, CheckCircle2, ChevronRight, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, RefreshCw, ShoppingBag, Store, Truck,
   Users, WalletCards, LogOut, X, Target
 } from "lucide-react";
-import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
-} from "recharts";
+
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
 import { toast } from "sonner";
@@ -1383,7 +1380,7 @@ export default function Dashboard() {
   const { renderOverview } = createOverviewPanel({
     overviewPeriod, setOverviewPeriod, overviewStart, setOverviewStart, overviewEnd, setOverviewEnd, defaultDate,
     productPeriodOptions, DateRangeFields, overviewPeriodLabel, overviewRevenue, overviewAverageTicket, overviewValidOrders, overviewCancelledOrders,
-    overviewDeliveryFees, overviewReceivedOrders, overviewPreparingOrders, overviewReadyOrders, overviewCancelledValue, decisionInsights,
+    overviewDeliveryFees, chartData, overviewReceivedOrders, overviewPreparingOrders, overviewReadyOrders, overviewCancelledValue, decisionInsights,
     hourlyData, hourlyOrdersTotal, peakHour, secondPeakHour, overviewOrders, setOrderPeriod, setOrderStart, setOrderEnd, setStatusFilter, setSection,
     setSelectedOrder, MetricCard, OrderTable, Empty, HourlyTooltip, money
   });

@@ -1,11 +1,11 @@
-import { Activity, CircleDollarSign, ShoppingBag, Truck, Store } from "lucide-react";
+import { Activity, BarChart3, CircleDollarSign, ShoppingBag, Truck } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 export function createOverviewPanel(ctx) {
   const {
     overviewPeriod, setOverviewPeriod, overviewStart, setOverviewStart, overviewEnd, setOverviewEnd, defaultDate,
     productPeriodOptions, DateRangeFields, overviewPeriodLabel, overviewRevenue, overviewAverageTicket, overviewValidOrders, overviewCancelledOrders,
-    overviewDeliveryFees, overviewReceivedOrders, overviewPreparingOrders, overviewReadyOrders, overviewCancelledValue, decisionInsights,
+    overviewDeliveryFees, chartData, overviewReceivedOrders, overviewPreparingOrders, overviewReadyOrders, overviewCancelledValue, decisionInsights,
     hourlyData, hourlyOrdersTotal, peakHour, secondPeakHour, overviewOrders, setOrderPeriod, setOrderStart, setOrderEnd, setStatusFilter, setSection,
     setSelectedOrder, MetricCard, OrderTable, Empty, HourlyTooltip, money
   } = ctx;
