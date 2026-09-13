@@ -47,10 +47,44 @@ async function resolveOrganization(base44: any, requested: string) {
   return organizationId;
 }
 
+async function pagedFilter(entity: any, query: any, sort: string, maxRows = 100000) {
+  const pageSize = 5000;
+  const rows: any[] = [];
+  let skip = 0;
+  let complete = true;
+  while (rows.length < maxRows) {
+    const limit = Math.min(pageSize, maxRows - rows.length);
+    const batch = await entity.filter(query, sort, limit, skip).catch(() => []);
+    if (!Array.isArray(batch) || !batch.length) break;
+    rows.push(...batch);
+    skip += batch.length;
+    if (batch.length < limit) break;
+  }
+  if (rows.length >= maxRows) {
+    const probe = await entity.filter(query, sort, 1, rows.length).catch(() => []);
+    complete = !Array.isArray(probe) || probe.length === 0;
+  }
+  return { rows, complete };
+}
+
+async function pagedByOrderIds(entity: any, organizationId: string, orderIds: string[], sort: string, maxRows = 100000) {
+  const ids = [...new Set(orderIds.filter(Boolean))];
+  const rows: any[] = [];
+  let complete = true;
+  for (let index = 0; index < ids.length && rows.length < maxRows; index += 500) {
+    const chunk = ids.slice(index, index + 500);
+    const result = await pagedFilter(entity, { organization_id: organizationId, order_id: { $in: chunk } }, sort, maxRows - rows.length);
+    rows.push(...result.rows);
+    if (!result.complete) complete = false;
+  }
+  if (ids.length && rows.length >= maxRows) complete = false;
+  return { rows, complete };
+}
+
 async function rangeOrders(entities: any, organizationId: string, range: any) {
   const query: any = { organization_id: organizationId };
   if (!range.all) query.sold_at = { $gte: startIso(range.start), $lte: endIso(range.end) };
-  return await entities.InstaOrder.filter(query, "-sold_at", 10000).catch(() => []);
+  return await pagedFilter(entities.InstaOrder, query, "-sold_at");
 }
 
 async function productAnalytics(entities: any, organizationId: string, range: any) {
