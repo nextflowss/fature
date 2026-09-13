@@ -64,13 +64,6 @@ function safeHeaders(headers: Headers) {
   return output;
 }
 
-function constantTimeEqual(left: string, right: string) {
-  if (left.length !== right.length) return false;
-  let diff = 0;
-  for (let index = 0; index < left.length; index += 1) diff |= left.charCodeAt(index) ^ right.charCodeAt(index);
-  return diff === 0;
-}
-
 async function sha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -91,24 +84,12 @@ async function removeStaleIndexedRows(entity: any, query: Record<string, unknown
   }
 }
 
-function legacyConfiguration() {
-  return {
-    organizationId: clean(Deno.env.get("ORGANIZATION_ID"), 120),
-    storeId: integer(Deno.env.get("INSTADELIVERY_STORE_ID")),
-    secret: clean(Deno.env.get("INSTADELIVERY_WEBHOOK_SECRET"), 500),
-  };
-}
-
 async function resolveConfiguration(entities: any, suppliedSecret: string) {
   if (!suppliedSecret) throw new WebhookError(401, "Webhook não autorizado.", "INVALID_WEBHOOK_SECRET");
   const credentials = await entities.IntegrationCredential.filter({ webhook_key: suppliedSecret, active: true }, "-updated_date", 2).catch(() => []);
   const credential = Array.isArray(credentials) ? credentials[0] : null;
   if (credential?.organization_id && credential?.store_id) {
     return { organizationId: clean(credential.organization_id, 120), storeId: integer(credential.store_id), mode: "tenant" };
-  }
-  const legacy = legacyConfiguration();
-  if (legacy.organizationId && legacy.storeId && legacy.secret && constantTimeEqual(suppliedSecret, legacy.secret)) {
-    return { organizationId: legacy.organizationId, storeId: legacy.storeId, mode: "legacy" };
   }
   throw new WebhookError(401, "Webhook não autorizado.", "INVALID_WEBHOOK_SECRET");
 }
