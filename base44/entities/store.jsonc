@@ -1,35 +1,35 @@
 {
-  "name": "Store",
   "type": "object",
+  "name": "Store",
   "properties": {
-    "organization_id": {
-      "type": "string"
-    },
-    "instadelivery_store_id": {
-      "type": "integer"
-    },
-    "name": {
-      "type": "string"
+    "active": {
+      "default": true,
+      "type": "boolean"
     },
     "cnpj": {
       "type": "string"
     },
-    "active": {
-      "type": "boolean",
-      "default": true
-    },
-    "last_webhook_at": {
-      "type": "string",
-      "format": "date-time"
-    },
     "connection_status": {
-      "type": "string",
+      "default": "waiting",
       "enum": [
         "waiting",
         "connected",
         "error"
       ],
-      "default": "waiting"
+      "type": "string"
+    },
+    "instadelivery_store_id": {
+      "type": "integer"
+    },
+    "last_webhook_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "organization_id": {
+      "type": "string"
     }
   },
   "required": [
@@ -45,9 +45,7 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {

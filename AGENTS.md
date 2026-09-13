@@ -26,10 +26,10 @@ npx skills add base44/skills
 
 ## Next Delivery access invariant
 
-- This app is currently a single-store/single-tenant Next Delivery deployment. Every registered app user (`role: user` or `role: admin`) must be able to READ Store, InstaOrder, Customer, OrderItem, OrderPayment, WebhookEvent, OrderStatusHistory, and OrderStateSnapshot.
-- Never make dashboard read access depend on `user.organization_id`, `user.store_id`, `user.data.organization_id`, or `user.data.store_id`. The Dgustar user record may not contain those custom fields, and restoring tenant-field RLS causes the entire dashboard to render zero values for non-admin users.
+- Next Delivery uses tenant-scoped access. Registered users must resolve their `organization_id` and `store_id` through `TenantMembership` / `ensureDeliveryAccess` before operational data is read.
+- Operational entity reads must remain scoped to `user.data.organization_id` (admin remains allowed). Do not restore broad `role: user` read rules.
 - Keep writes protected: normal `user` accounts are read-only for operational entities; `admin` may create/update/delete, while webhook backend writes continue through service role.
-- There are both PascalCase and slug/lowercase entity schema files for several entities. If an entity RLS rule is changed, keep both copies semantically identical so a later schema sync cannot restore stale permissions.
+- PascalCase schema files are canonical. Slug/lowercase compatibility copies currently exist for several entities; while they remain, keep them semantically identical to the canonical schema so a later schema sync cannot restore stale permissions.
 
 ## Working Notes
 

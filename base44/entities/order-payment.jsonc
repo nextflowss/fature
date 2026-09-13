@@ -1,27 +1,27 @@
 {
-  "name": "OrderPayment",
   "type": "object",
+  "name": "OrderPayment",
   "properties": {
-    "organization_id": {
-      "type": "string"
-    },
-    "store_id": {
-      "type": "integer"
-    },
-    "order_id": {
-      "type": "string"
-    },
-    "payment_index": {
-      "type": "integer"
-    },
-    "method_code": {
-      "type": "string"
-    },
     "amount": {
       "type": "number"
     },
     "change_value": {
       "type": "number"
+    },
+    "method_code": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "organization_id": {
+      "type": "string"
+    },
+    "payment_index": {
+      "type": "integer"
+    },
+    "store_id": {
+      "type": "integer"
     }
   },
   "required": [
@@ -39,9 +39,7 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {

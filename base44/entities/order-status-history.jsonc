@@ -1,14 +1,15 @@
 {
-  "name": "OrderStatusHistory",
   "type": "object",
+  "name": "OrderStatusHistory",
   "properties": {
-    "organization_id": {
+    "event_at": {
+      "format": "date-time",
       "type": "string"
     },
-    "store_id": {
-      "type": "integer"
-    },
     "order_id": {
+      "type": "string"
+    },
+    "organization_id": {
       "type": "string"
     },
     "status": {
@@ -17,9 +18,8 @@
     "status_label": {
       "type": "string"
     },
-    "event_at": {
-      "type": "string",
-      "format": "date-time"
+    "store_id": {
+      "type": "integer"
     }
   },
   "required": [
@@ -38,9 +38,7 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {

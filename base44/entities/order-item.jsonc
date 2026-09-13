@@ -1,42 +1,42 @@
 {
-  "name": "OrderItem",
   "type": "object",
+  "name": "OrderItem",
   "properties": {
-    "organization_id": {
-      "type": "string"
-    },
-    "store_id": {
-      "type": "integer"
-    },
-    "order_id": {
-      "type": "string"
-    },
-    "item_index": {
-      "type": "integer"
-    },
-    "item_id": {
+    "description": {
       "type": "string"
     },
     "external_item_code": {
       "type": "string"
     },
-    "description": {
+    "group_name": {
       "type": "string"
     },
-    "group_name": {
+    "item_id": {
+      "type": "string"
+    },
+    "item_index": {
+      "type": "integer"
+    },
+    "ncm": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "organization_id": {
       "type": "string"
     },
     "quantity": {
       "type": "number"
     },
-    "unit_value": {
-      "type": "number"
+    "store_id": {
+      "type": "integer"
     },
     "total_value": {
       "type": "number"
     },
-    "ncm": {
-      "type": "string"
+    "unit_value": {
+      "type": "number"
     }
   },
   "required": [
@@ -54,9 +54,7 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {

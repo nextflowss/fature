@@ -1,14 +1,82 @@
 {
-  "name": "InstaOrder",
   "type": "object",
+  "name": "InstaOrder",
   "properties": {
+    "change_value": {
+      "type": "number"
+    },
+    "city": {
+      "type": "string"
+    },
+    "complements": {
+      "items": {
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "customer_national_id": {
+      "type": "string"
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "delivery_fee": {
+      "type": "number"
+    },
+    "delivery_reference": {
+      "type": "string"
+    },
+    "delivery_responsible": {
+      "type": "integer"
+    },
+    "discount_value": {
+      "type": "number"
+    },
+    "item_count": {
+      "type": "number"
+    },
+    "last_event_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "marketplace_id": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string"
+    },
     "organization_id": {
       "type": "string"
     },
-    "store_id": {
+    "origin": {
       "type": "integer"
     },
-    "order_id": {
+    "partner_code": {
+      "type": "string"
+    },
+    "payment_methods": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "raw_last_payload": {
+      "type": "object"
+    },
+    "sale_value": {
+      "type": "number"
+    },
+    "scheduled_for": {
+      "type": "string"
+    },
+    "sold_at": {
+      "format": "date-time",
       "type": "string"
     },
     "status": {
@@ -17,79 +85,11 @@
     "status_label": {
       "type": "string"
     },
-    "origin": {
+    "store_id": {
       "type": "integer"
-    },
-    "delivery_responsible": {
-      "type": "integer"
-    },
-    "marketplace_id": {
-      "type": "string"
-    },
-    "partner_code": {
-      "type": "string"
-    },
-    "sold_at": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "sale_value": {
-      "type": "number"
-    },
-    "discount_value": {
-      "type": "number"
     },
     "surcharge_value": {
       "type": "number"
-    },
-    "delivery_fee": {
-      "type": "number"
-    },
-    "change_value": {
-      "type": "number"
-    },
-    "notes": {
-      "type": "string"
-    },
-    "customer_name": {
-      "type": "string"
-    },
-    "customer_phone": {
-      "type": "string"
-    },
-    "customer_national_id": {
-      "type": "string"
-    },
-    "scheduled_for": {
-      "type": "string"
-    },
-    "delivery_reference": {
-      "type": "string"
-    },
-    "city": {
-      "type": "string"
-    },
-    "payment_methods": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "item_count": {
-      "type": "number"
-    },
-    "complements": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
-    },
-    "raw_last_payload": {
-      "type": "object"
-    },
-    "last_event_at": {
-      "type": "string",
-      "format": "date-time"
     }
   },
   "required": [
@@ -106,9 +106,7 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {

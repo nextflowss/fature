@@ -1,49 +1,49 @@
 {
-  "name": "Customer",
   "type": "object",
+  "name": "Customer",
   "properties": {
-    "organization_id": {
-      "type": "string"
-    },
-    "store_id": {
-      "type": "integer"
-    },
-    "external_key": {
-      "type": "string"
-    },
-    "name": {
-      "type": "string"
-    },
-    "phone": {
-      "type": "string"
-    },
-    "national_id": {
-      "type": "string"
-    },
-    "postal_code": {
-      "type": "string"
-    },
-    "district": {
-      "type": "string"
-    },
-    "street": {
-      "type": "string"
-    },
-    "number": {
+    "city": {
       "type": "string"
     },
     "complement": {
       "type": "string"
     },
-    "city": {
+    "district": {
+      "type": "string"
+    },
+    "external_key": {
+      "type": "string"
+    },
+    "last_order_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "national_id": {
+      "type": "string"
+    },
+    "number": {
+      "type": "string"
+    },
+    "organization_id": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "postal_code": {
       "type": "string"
     },
     "reference": {
       "type": "string"
     },
-    "last_order_at": {
-      "type": "string",
-      "format": "date-time"
+    "store_id": {
+      "type": "integer"
+    },
+    "street": {
+      "type": "string"
     }
   },
   "required": [
@@ -60,9 +60,7 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {

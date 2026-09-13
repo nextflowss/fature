@@ -1,48 +1,48 @@
 {
-  "name": "WebhookEvent",
   "type": "object",
+  "name": "WebhookEvent",
   "properties": {
-    "organization_id": {
-      "type": "string"
-    },
-    "store_id": {
-      "type": "integer"
-    },
-    "order_id": {
-      "type": "string"
-    },
-    "status": {
-      "type": "integer"
-    },
-    "idempotency_key": {
+    "error_message": {
       "type": "string"
     },
     "headers": {
       "type": "object"
     },
-    "raw_payload": {
-      "type": "object"
+    "idempotency_key": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "organization_id": {
+      "type": "string"
+    },
+    "processed_at": {
+      "format": "date-time",
+      "type": "string"
     },
     "processing_status": {
-      "type": "string",
+      "default": "received",
       "enum": [
         "received",
         "processed",
         "duplicate",
         "error"
       ],
-      "default": "received"
+      "type": "string"
+    },
+    "raw_payload": {
+      "type": "object"
     },
     "received_at": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "processed_at": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "error_message": {
+      "format": "date-time",
       "type": "string"
+    },
+    "status": {
+      "type": "integer"
+    },
+    "store_id": {
+      "type": "integer"
     }
   },
   "required": [
@@ -61,9 +61,7 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "data.organization_id": "{{user.data.organization_id}}"
         },
         {
           "user_condition": {
