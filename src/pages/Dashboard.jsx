@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
+  Activity, ArrowUpRight, BarChart3, CheckCircle2, ChevronRight,
   CircleDollarSign, Clock3, Copy, Database, FileJson, Instagram, LayoutDashboard, Menu,
-  MessageCircle, Package, PlugZap, Plus, ReceiptText, RefreshCw, Search, ShoppingBag, Store, Truck,
+  MessageCircle, Package, PlugZap, ReceiptText, RefreshCw, ShoppingBag, Store, Truck,
   Users, WalletCards, LogOut, X, Target
 } from "lucide-react";
 import {
