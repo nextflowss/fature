@@ -94,7 +94,6 @@ const orderServiceType = (order) => orderFulfillmentType(order) === "delivery"
   : ["pickup", "counter_express", "table"].includes(orderFulfillmentType(order))
     ? "pickup"
     : "unknown";
-const orderServiceLabel = (order) => orderFulfillmentLabel(order);
 const operationalLabels = {
   received: "Recebido",
   preparing: "Aceito / em preparação",
@@ -213,7 +212,6 @@ const productPeriodOptions = [
   { value: "custom", label: "Período personalizado" },
   { value: "all", label: "Todo o histórico" },
 ];
-const productKey = (item) => item.item_id || item.external_item_code || item.description || `item-${item.id}`;
 const matchesProductPeriod = (value, period, customStart = "", customEnd = "") => {
   if (period === "all") return true;
   const key = dayKey(value);
@@ -392,7 +390,6 @@ export default function Dashboard() {
   const [originFilter, setOriginFilter] = useState("all");
   const [orderAdvancedFiltersOpen, setOrderAdvancedFiltersOpen] = useState(false);
   const [financeAdvancedFiltersOpen, setFinanceAdvancedFiltersOpen] = useState(false);
-  const [financeDetailsOpen, setFinanceDetailsOpen] = useState(false);
   const [orderSort, setOrderSort] = useState("recent");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [productPeriod, setProductPeriod] = useState("30d");
@@ -1683,12 +1680,6 @@ function ProductFact({ label, value, tone = "default" }) {
   return <div className="rounded-xl border border-white/8 bg-black/15 p-3"><p className="text-[11px] text-slate-600">{label}</p><p className={`mt-1 break-words text-sm font-bold ${valueClass}`}>{value}</p></div>;
 }
 
-function Step({ number, title, children }) {
-  return <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5"><div className="flex items-center gap-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-cyan-300 to-fuchsia-400 text-sm font-black text-slate-950">{number}</span><h3 className="font-semibold text-white">{title}</h3></div><div className="pl-11">{children}</div></div>;
-}
-function CodeRow({ label, value, onCopy = null }) {
-  return <div className="flex items-center gap-2 rounded-lg border border-white/8 bg-black/20 px-3 py-2"><span className="text-cyan-300">{label}</span><span className="text-slate-600">=</span><span className="min-w-0 flex-1 truncate">{value}</span>{onCopy && <button onClick={() => onCopy(value)} className="text-slate-500 hover:text-white"><Copy className="h-3.5 w-3.5" /></button>}</div>;
-}
 function Detail({ label, value }) {
   return <div className="min-w-0 max-w-full rounded-xl border border-white/8 bg-white/[0.03] p-3"><p className="text-xs text-slate-600">{label}</p><p className="next-delivery-drawer__text mt-1 text-sm font-semibold text-slate-200">{value}</p></div>;
 }
