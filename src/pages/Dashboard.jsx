@@ -1203,6 +1203,7 @@ export default function Dashboard() {
     const start = analyticsTab === "products" ? productStart : customerStart;
     const end = analyticsTab === "products" ? productEnd : customerEnd;
     setAnalyticsLoading(true);
+    setAnalyticsError("");
     base44.functions.invoke("getDeliveryAnalytics", { mode: analyticsTab, organization_id: selectedOrganization, period, start, end })
       .then((response) => {
         if (cancelled) return;
@@ -1210,10 +1211,14 @@ export default function Dashboard() {
           setAnalyticsData((current) => ({ ...current, [analyticsTab]: response.data[analyticsTab] }));
           return;
         }
-        console.warn("getDeliveryAnalytics respondeu sem dados; mantendo fallback local.", response?.data);
+        setAnalyticsError("Não foi possível carregar esta análise agora.");
+        console.warn("getDeliveryAnalytics respondeu sem dados.", response?.data);
       })
       .catch((error) => {
-        if (!cancelled) console.warn("getDeliveryAnalytics indisponível; usando análise local preservada.", error);
+        if (!cancelled) {
+          setAnalyticsError("Não foi possível carregar esta análise agora.");
+          console.warn("getDeliveryAnalytics indisponível.", error);
+        }
       })
       .finally(() => { if (!cancelled) setAnalyticsLoading(false); });
     return () => { cancelled = true; };
