@@ -88,11 +88,13 @@ async function rangeOrders(entities: any, organizationId: string, range: any) {
 }
 
 async function productAnalytics(entities: any, organizationId: string, range: any) {
-  const orders = await rangeOrders(entities, organizationId, range);
-  const validOrders = (Array.isArray(orders) ? orders : []).filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
+  const orderResult = await rangeOrders(entities, organizationId, range);
+  const orders = orderResult.rows;
+  const validOrders = orders.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
   const orderById = new Map(validOrders.map((o: any) => [clean(o.order_id, 120), o]));
   const ids = [...orderById.keys()];
-  const items = ids.length ? await entities.OrderItem.filter({ organization_id: organizationId, order_id: { $in: ids } }, "-created_date", 20000).catch(() => []) : [];
+  const itemResult = ids.length ? await pagedByOrderIds(entities.OrderItem, organizationId, ids, "-created_date") : { rows: [], complete: true };
+  const items = itemResult.rows;
   const map = new Map<string, any>();
   for (const item of Array.isArray(items) ? items : []) {
     const id = clean(item.order_id, 120); const order = orderById.get(id); if (!order) continue;
@@ -110,7 +112,7 @@ async function productAnalytics(entities: any, organizationId: string, range: an
   const occurrences = rows.reduce((s, r) => s + r.orders, 0);
   const champion = byRevenue[0] || null;
   const top5Revenue = byRevenue.slice(0, 5).reduce((s, r) => s + r.revenue, 0);
-  return { rows, groups: [...new Set(rows.map((r) => r.group_name))].sort((a: string, b: string) => a.localeCompare(b, "pt-BR")), summary: { revenue: totalRevenue, quantity, products: rows.length, averageTicket: occurrences ? totalRevenue / occurrences : 0, champion, top5: byRevenue.slice(0, 5), top5Share: totalRevenue ? top5Revenue / totalRevenue * 100 : 0 } };
+  return { rows, groups: [...new Set(rows.map((r) => r.group_name))].sort((a: string, b: string) => a.localeCompare(b, "pt-BR")), summary: { revenue: totalRevenue, quantity, products: rows.length, averageTicket: occurrences ? totalRevenue / occurrences : 0, champion, top5: byRevenue.slice(0, 5), top5Share: totalRevenue ? top5Revenue / totalRevenue * 100 : 0 }, completeness: { complete: orderResult.complete && itemResult.complete, orders: orderResult.complete, items: itemResult.complete } };
 }
 
 async function customerAnalytics(entities: any, organizationId: string, range: any) {
