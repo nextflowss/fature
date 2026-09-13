@@ -1856,6 +1856,8 @@ export default function Dashboard() {
         </div>
       </div>
       {analyticsLoading && <div className="rounded-xl border border-cyan-400/15 bg-cyan-400/[0.04] px-4 py-3 text-sm text-cyan-200">Atualizando análise no servidor...</div>}
+      {analyticsError && <div className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] px-4 py-3 text-sm text-rose-200">{analyticsError} Os dados anteriores permanecem na tela até a próxima atualização bem-sucedida.</div>}
+      {analyticsData[analyticsTab]?.completeness?.complete === false && <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 text-sm text-amber-100">A análise atingiu o limite de segurança da consulta. Os resultados exibidos podem representar apenas parte do histórico; reduza o período para uma leitura completa.</div>}
       {analyticsTab === "products" ? renderProducts() : renderCustomers()}
     </div>
   );
