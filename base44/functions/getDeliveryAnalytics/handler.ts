@@ -56,7 +56,7 @@ async function resolveOrganization(base44: any, requested: string) {
 }
 
 async function pagedFilter(entity: any, query: any, sort: string, maxRows = 100000) {
-  const pageSize = 5000;
+  const pageSize = 500;
   const rows: any[] = [];
   let skip = 0;
   let complete = true;
