@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, ChevronRight, Clock3, Copy, Database, Instagram, LayoutDashboard, Menu,
+import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, RefreshCw, ShoppingBag, Store, Truck,
   Users, WalletCards, LogOut, X, Target
 } from "lucide-react";
@@ -1374,7 +1374,7 @@ export default function Dashboard() {
   };
 
   const { renderOverview } = createOverviewPanel({
-    overviewPeriod, setOverviewPeriod, overviewStart, setOverviewStart, overviewEnd, setOverviewEnd, defaultDate,
+    overviewPeriod, setOverviewPeriod, overviewStart, setOverviewStart, overviewEnd, setOverviewEnd,
     productPeriodOptions, DateRangeFields, overviewPeriodLabel, overviewRevenue, overviewAverageTicket, overviewValidOrders, overviewCancelledOrders,
     overviewDeliveryFees, chartData, overviewReceivedOrders, overviewPreparingOrders, overviewReadyOrders, overviewCancelledValue, decisionInsights,
     hourlyData, hourlyOrdersTotal, peakHour, secondPeakHour, overviewOrders, setOrderPeriod, setOrderStart, setOrderEnd, setStatusFilter, setSection,
