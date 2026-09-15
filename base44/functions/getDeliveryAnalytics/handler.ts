@@ -148,10 +148,12 @@ async function customerAnalytics(entities: any, organizationId: string, range: a
 
 async function decisionAnalytics(entities: any, organizationId: string) {
   const range = { start: daysAgo(29), end: today() };
-  const [products, customers, orderResult] = await Promise.all([
+  const historyRange = { start: daysAgo(55), end: today() };
+  const [products, customers, orderResult, historyResult] = await Promise.all([
     productAnalytics(entities, organizationId, range),
     customerAnalytics(entities, organizationId, range),
     rangeOrders(entities, organizationId, range),
+    rangeOrders(entities, organizationId, historyRange),
   ]);
   const validOrders = orderResult.rows.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
   const cancelledOrders = orderResult.rows.filter((o: any) => isCancelled(o));
@@ -229,10 +231,90 @@ async function decisionAnalytics(entities: any, organizationId: string) {
     });
   }
 
+  const historyValid = historyResult.rows.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
+  const now = today();
+  const last7Start = daysAgo(6);
+  const prior7Start = daysAgo(13);
+  const prior7End = daysAgo(7);
+  const last7Orders = historyValid.filter((o: any) => { const d = spDay(o.sold_at); return d >= last7Start && d <= now; });
+  const prior7Orders = historyValid.filter((o: any) => { const d = spDay(o.sold_at); return d >= prior7Start && d <= prior7End; });
+  const sumRevenue = (rows: any[]) => rows.reduce((sum: number, row: any) => sum + numeric(row.sale_value), 0);
+  const last7Revenue = sumRevenue(last7Orders);
+  const prior7Revenue = sumRevenue(prior7Orders);
+  const last7Ticket = last7Orders.length ? last7Revenue / last7Orders.length : 0;
+  const prior7Ticket = prior7Orders.length ? prior7Revenue / prior7Orders.length : 0;
+  const revenueDelta = prior7Revenue > 0 ? (last7Revenue / prior7Revenue - 1) * 100 : 0;
+  const ordersDelta = prior7Orders.length > 0 ? (last7Orders.length / prior7Orders.length - 1) * 100 : 0;
+  const ticketDelta = prior7Ticket > 0 ? (last7Ticket / prior7Ticket - 1) * 100 : 0;
+
+  if (prior7Revenue > 0) {
+    const material = Math.abs(revenueDelta) >= 10;
+    insights.push({
+      key: "weekly_revenue_trend",
+      tone: revenueDelta >= 10 ? "good" : revenueDelta <= -10 ? "danger" : "neutral",
+      title: revenueDelta >= 10 ? "Faturamento acelerando" : revenueDelta <= -10 ? "Faturamento desacelerando" : "Faturamento estável",
+      detail: `Os últimos 7 dias estão ${Math.abs(revenueDelta).toFixed(1).replace(".", ",")}% ${revenueDelta >= 0 ? "acima" : "abaixo"} dos 7 dias anteriores.`,
+      action: material ? (revenueDelta > 0 ? "Identifique quais produtos, horários e canais puxaram a alta para repetir o padrão." : "Compare produtos, horários e canais para localizar onde a queda começou.") : "A operação está próxima do ritmo da semana anterior; acompanhe se a tendência se mantém.",
+    });
+  }
+
+  if (prior7Orders.length > 0 && Math.abs(ordersDelta) >= 12) {
+    insights.push({
+      key: "weekly_order_volume",
+      tone: ordersDelta > 0 ? "good" : "attention",
+      title: ordersDelta > 0 ? "Volume de pedidos em alta" : "Volume de pedidos caiu",
+      detail: `${Math.abs(ordersDelta).toFixed(1).replace(".", ",")}% ${ordersDelta > 0 ? "mais" : "menos"} pedidos nos últimos 7 dias em relação à semana anterior.`,
+      action: ordersDelta > 0 ? "Garanta capacidade nos horários de pico e disponibilidade dos produtos líderes." : "Revise tráfego, disponibilidade, horários e canais que perderam movimento.",
+    });
+  }
+
+  if (prior7Ticket > 0 && Math.abs(ticketDelta) >= 8) {
+    insights.push({
+      key: "weekly_ticket",
+      tone: ticketDelta > 0 ? "good" : "opportunity",
+      title: ticketDelta > 0 ? "Ticket médio subiu" : "Ticket médio caiu",
+      detail: `O ticket médio dos últimos 7 dias está ${Math.abs(ticketDelta).toFixed(1).replace(".", ",")}% ${ticketDelta > 0 ? "acima" : "abaixo"} da semana anterior.`,
+      action: ticketDelta > 0 ? "Descubra quais combos, adicionais ou produtos elevaram o valor do pedido e replique." : "Teste combos, adicionais e sugestões de compra para recuperar valor por pedido.",
+    });
+  }
+
+  const todayDate = new Date(`${now}T12:00:00-03:00`);
+  const weekday = todayDate.getDay();
+  const comparableDays: { day: string; revenue: number; orders: number; ticket: number }[] = [];
+  for (let offset = 7; offset <= 35; offset += 7) {
+    const d = new Date(todayDate);
+    d.setDate(d.getDate() - offset);
+    if (d.getDay() !== weekday) continue;
+    const key = spDay(d);
+    const rows = historyValid.filter((o: any) => spDay(o.sold_at) === key);
+    if (!rows.length) continue;
+    const revenue = sumRevenue(rows);
+    comparableDays.push({ day: key, revenue, orders: rows.length, ticket: rows.length ? revenue / rows.length : 0 });
+  }
+  const todayRows = historyValid.filter((o: any) => spDay(o.sold_at) === now);
+  if (todayRows.length && comparableDays.length >= 2) {
+    const avgRevenue = comparableDays.reduce((s, r) => s + r.revenue, 0) / comparableDays.length;
+    const avgOrders = comparableDays.reduce((s, r) => s + r.orders, 0) / comparableDays.length;
+    const todayRevenue = sumRevenue(todayRows);
+    const sameWeekdayDelta = avgRevenue > 0 ? (todayRevenue / avgRevenue - 1) * 100 : 0;
+    if (Math.abs(sameWeekdayDelta) >= 15) insights.unshift({
+      key: "same_weekday_anomaly",
+      tone: sameWeekdayDelta > 0 ? "good" : "danger",
+      title: sameWeekdayDelta > 0 ? "Hoje está acima do padrão" : "Hoje está abaixo do padrão",
+      detail: `O faturamento de hoje está ${Math.abs(sameWeekdayDelta).toFixed(1).replace(".", ",")}% ${sameWeekdayDelta > 0 ? "acima" : "abaixo"} da média das últimas ${comparableDays.length} ocorrências deste mesmo dia da semana.`,
+      action: sameWeekdayDelta > 0 ? "Observe o que está diferente hoje e registre o padrão para repetir." : "Cheque estoque, canal, horário e disponibilidade antes de considerar a queda como tendência.",
+    });
+  }
+
   return {
-    insights: insights.slice(0, 6),
-    summary: { revenue30d: validOrders.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0), cancelledValue, cancelledOrders: cancelledOrders.length },
-    completeness: { complete: products.completeness?.complete !== false && customers.completeness?.complete !== false && orderResult.complete },
+    insights: insights.slice(0, 8),
+    summary: {
+      revenue30d: validOrders.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0),
+      cancelledValue,
+      cancelledOrders: cancelledOrders.length,
+      weekly: { last7Revenue, prior7Revenue, revenueDelta, ordersDelta, last7Ticket, prior7Ticket, ticketDelta },
+    },
+    completeness: { complete: products.completeness?.complete !== false && customers.completeness?.complete !== false && orderResult.complete && historyResult.complete },
   };
 }
 
