@@ -79,8 +79,10 @@ async function pagedByOrderIds(entity: any, organizationId: string, orderIds: st
   const ids = [...new Set(orderIds.filter(Boolean))];
   const rows: any[] = [];
   let complete = true;
-  for (let index = 0; index < ids.length && rows.length < maxRows; index += 500) {
-    const chunk = ids.slice(index, index + 500);
+  // Keep $in batches deliberately small. Base44 entity filters can reject very
+  // large compound filters even when the total result set itself is modest.
+  for (let index = 0; index < ids.length && rows.length < maxRows; index += 100) {
+    const chunk = ids.slice(index, index + 100);
     const result = await pagedFilter(entity, { organization_id: organizationId, order_id: { $in: chunk } }, sort, maxRows - rows.length);
     rows.push(...result.rows);
     if (!result.complete) complete = false;
