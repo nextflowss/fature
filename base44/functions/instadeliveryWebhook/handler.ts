@@ -84,6 +84,13 @@ async function removeStaleIndexedRows(entity: any, query: Record<string, unknown
   }
 }
 
+function constantTimeEqual(left: string, right: string) {
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let index = 0; index < left.length; index += 1) diff |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  return diff === 0;
+}
+
 async function resolveConfiguration(entities: any, suppliedSecret: string) {
   if (!suppliedSecret) throw new WebhookError(401, "Webhook não autorizado.", "INVALID_WEBHOOK_SECRET");
   const credentials = await entities.IntegrationCredential.filter({ webhook_key: suppliedSecret, active: true }, "-updated_date", 2).catch(() => []);
@@ -91,6 +98,17 @@ async function resolveConfiguration(entities: any, suppliedSecret: string) {
   if (credential?.organization_id && credential?.store_id) {
     return { organizationId: clean(credential.organization_id, 120), storeId: integer(credential.store_id), mode: "tenant" };
   }
+
+  // Compatibility bridge for the currently configured InstaDelivery webhook.
+  // It remains strictly bound to the legacy organization/store and should be
+  // removed after the source is updated to the per-tenant webhook URL.
+  const legacyOrganizationId = clean(Deno.env.get("ORGANIZATION_ID"), 120);
+  const legacyStoreId = integer(Deno.env.get("INSTADELIVERY_STORE_ID"));
+  const legacySecret = clean(Deno.env.get("INSTADELIVERY_WEBHOOK_SECRET"), 500);
+  if (legacyOrganizationId && legacyStoreId && legacySecret && constantTimeEqual(suppliedSecret, legacySecret)) {
+    return { organizationId: legacyOrganizationId, storeId: legacyStoreId, mode: "legacy_compat" };
+  }
+
   throw new WebhookError(401, "Webhook não autorizado.", "INVALID_WEBHOOK_SECRET");
 }
 
