@@ -7,6 +7,14 @@ const spDay = (value: unknown) => {
   catch { return ""; }
 };
 const today = () => spDay(new Date());
+const spMinuteOfDay = (value: unknown) => {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(String(value)));
+    const hour = Number(parts.find((part) => part.type === "hour")?.value || 0);
+    const minute = Number(parts.find((part) => part.type === "minute")?.value || 0);
+    return hour * 60 + minute;
+  } catch { return 0; }
+};
 const daysAgo = (days: number) => { const d = new Date(); d.setDate(d.getDate() - days); return spDay(d); };
 const startIso = (day: string) => `${day}T00:00:00-03:00`;
 const endIso = (day: string) => `${day}T23:59:59.999-03:00`;
@@ -233,10 +241,11 @@ async function decisionAnalytics(entities: any, organizationId: string) {
 
   const historyValid = historyResult.rows.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
   const now = today();
-  const last7Start = daysAgo(6);
-  const prior7Start = daysAgo(13);
-  const prior7End = daysAgo(7);
-  const last7Orders = historyValid.filter((o: any) => { const d = spDay(o.sold_at); return d >= last7Start && d <= now; });
+  const last7Start = daysAgo(7);
+  const last7End = daysAgo(1);
+  const prior7Start = daysAgo(14);
+  const prior7End = daysAgo(8);
+  const last7Orders = historyValid.filter((o: any) => { const d = spDay(o.sold_at); return d >= last7Start && d <= last7End; });
   const prior7Orders = historyValid.filter((o: any) => { const d = spDay(o.sold_at); return d >= prior7Start && d <= prior7End; });
   const sumRevenue = (rows: any[]) => rows.reduce((sum: number, row: any) => sum + numeric(row.sale_value), 0);
   const last7Revenue = sumRevenue(last7Orders);
@@ -280,21 +289,21 @@ async function decisionAnalytics(entities: any, organizationId: string) {
 
   const todayDate = new Date(`${now}T12:00:00-03:00`);
   const weekday = todayDate.getDay();
+  const currentMinute = spMinuteOfDay(new Date());
   const comparableDays: { day: string; revenue: number; orders: number; ticket: number }[] = [];
   for (let offset = 7; offset <= 35; offset += 7) {
     const d = new Date(todayDate);
     d.setDate(d.getDate() - offset);
     if (d.getDay() !== weekday) continue;
     const key = spDay(d);
-    const rows = historyValid.filter((o: any) => spDay(o.sold_at) === key);
+    const rows = historyValid.filter((o: any) => spDay(o.sold_at) === key && spMinuteOfDay(o.sold_at) <= currentMinute);
     if (!rows.length) continue;
     const revenue = sumRevenue(rows);
     comparableDays.push({ day: key, revenue, orders: rows.length, ticket: rows.length ? revenue / rows.length : 0 });
   }
-  const todayRows = historyValid.filter((o: any) => spDay(o.sold_at) === now);
+  const todayRows = historyValid.filter((o: any) => spDay(o.sold_at) === now && spMinuteOfDay(o.sold_at) <= currentMinute);
   if (todayRows.length && comparableDays.length >= 2) {
     const avgRevenue = comparableDays.reduce((s, r) => s + r.revenue, 0) / comparableDays.length;
-    const avgOrders = comparableDays.reduce((s, r) => s + r.orders, 0) / comparableDays.length;
     const todayRevenue = sumRevenue(todayRows);
     const sameWeekdayDelta = avgRevenue > 0 ? (todayRevenue / avgRevenue - 1) * 100 : 0;
     if (Math.abs(sameWeekdayDelta) >= 15) insights.unshift({
