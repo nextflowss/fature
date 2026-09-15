@@ -146,6 +146,96 @@ async function customerAnalytics(entities: any, organizationId: string, range: a
   return { rows, insights: { total: active.length, recurring, recurrenceRate: active.length ? recurring / active.length * 100 : 0, newCustomers: active.filter((r) => r.is_new).length, averagePerCustomer: active.length ? totalRevenue / active.length : 0, averageTicket: totalOrders ? totalRevenue / totalOrders : 0, topOrders: byOrders[0] || null, topValue: byValue[0] || null }, completeness: { complete: periodResult.complete && historyResult.complete, period: periodResult.complete, history: historyResult.complete } };
 }
 
+async function decisionAnalytics(entities: any, organizationId: string) {
+  const range = { start: daysAgo(29), end: today() };
+  const [products, customers, orderResult] = await Promise.all([
+    productAnalytics(entities, organizationId, range),
+    customerAnalytics(entities, organizationId, range),
+    rangeOrders(entities, organizationId, range),
+  ]);
+  const validOrders = orderResult.rows.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
+  const cancelledOrders = orderResult.rows.filter((o: any) => isCancelled(o));
+  const cancelledValue = cancelledOrders.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0);
+  const insights: any[] = [];
+
+  if (products.summary?.top5?.length) {
+    const share = numeric(products.summary.top5Share);
+    insights.push({
+      key: "product_concentration",
+      tone: share >= 70 ? "attention" : "good",
+      title: share >= 70 ? "Receita concentrada em poucos produtos" : "Mix de produtos saudável",
+      detail: `Os 5 líderes representam ${share.toFixed(1).replace(".", ",")}% do faturamento dos últimos 30 dias.`,
+      action: share >= 70 ? "Proteja estoque e disponibilidade dos líderes, mas teste ofertas para ampliar o mix." : "Mantenha os líderes em evidência e continue distribuindo demanda entre o mix.",
+    });
+  }
+
+  const productRows = products.rows || [];
+  if (productRows.length >= 3) {
+    const avgShare = 100 / productRows.length;
+    const popularLowRevenue = [...productRows]
+      .filter((row: any) => numeric(row.quantity) > 0 && numeric(row.revenue_share) < avgShare * 0.7)
+      .sort((a: any, b: any) => numeric(b.quantity) - numeric(a.quantity))[0];
+    if (popularLowRevenue) insights.push({
+      key: "popular_low_revenue",
+      tone: "attention",
+      title: "Vende bastante, mas pesa pouco na receita",
+      detail: `${popularLowRevenue.description} vendeu ${popularLowRevenue.quantity} unidade(s), mas representa só ${numeric(popularLowRevenue.revenue_share).toFixed(1).replace(".", ",")}% do faturamento.`,
+      action: "Revise preço, margem, adicionais e possibilidade de combo para aumentar o valor por venda.",
+    });
+
+    const avgTicket = numeric(products.summary?.averageTicket);
+    const underused = [...productRows]
+      .filter((row: any) => numeric(row.average_ticket) >= avgTicket * 1.4 && numeric(row.orders) <= 5)
+      .sort((a: any, b: any) => numeric(b.average_ticket) - numeric(a.average_ticket))[0];
+    if (underused) insights.push({
+      key: "high_ticket_underused",
+      tone: "opportunity",
+      title: "Produto de ticket alto pouco explorado",
+      detail: `${underused.description} tem ticket médio de R$ ${numeric(underused.average_ticket).toFixed(2).replace(".", ",")} e apareceu em apenas ${underused.orders} pedido(s).`,
+      action: "Teste destaque no cardápio, sugestão no atendimento ou campanha específica para aumentar frequência.",
+    });
+  }
+
+  const customerRows = (customers.rows || []).filter((row: any) => numeric(row.total_spent) > 0);
+  if (customerRows.length) {
+    const total = customerRows.reduce((sum: number, row: any) => sum + numeric(row.total_spent), 0);
+    const top3 = [...customerRows].sort((a: any, b: any) => numeric(b.total_spent) - numeric(a.total_spent)).slice(0, 3);
+    const top3Share = total ? top3.reduce((sum: number, row: any) => sum + numeric(row.total_spent), 0) / total * 100 : 0;
+    if (top3Share >= 25) insights.push({
+      key: "customer_concentration",
+      tone: "attention",
+      title: "Receita dependente de poucos clientes",
+      detail: `Os 3 clientes de maior valor concentram ${top3Share.toFixed(1).replace(".", ",")}% da receita identificada no período.`,
+      action: "Crie ações de recompra para ampliar a base recorrente e reduzir dependência dos maiores compradores.",
+    });
+    const recurrence = numeric(customers.insights?.recurrenceRate);
+    insights.push({
+      key: "recurrence",
+      tone: recurrence >= 30 ? "good" : "opportunity",
+      title: recurrence >= 30 ? "Boa recompra de clientes" : "Recompra pode crescer",
+      detail: `${recurrence.toFixed(1).replace(".", ",")}% dos clientes fizeram 2 ou mais pedidos nos últimos 30 dias.`,
+      action: recurrence >= 30 ? "Preserve as ações que trazem clientes de volta e identifique os melhores segmentos." : "Teste lembretes, ofertas de retorno e comunicação pós-compra.",
+    });
+  }
+
+  if (cancelledOrders.length) {
+    const cancelRate = orderResult.rows.length ? cancelledOrders.length / orderResult.rows.length * 100 : 0;
+    insights.push({
+      key: "cancelled_value",
+      tone: cancelRate >= 3 ? "danger" : "neutral",
+      title: "Impacto financeiro dos cancelamentos",
+      detail: `${cancelledOrders.length} cancelamento(s) somaram R$ ${cancelledValue.toFixed(2).replace(".", ",")} nos últimos 30 dias (${cancelRate.toFixed(1).replace(".", ",")}% dos pedidos).`,
+      action: cancelRate >= 3 ? "Investigue motivos, horários e canais com mais cancelamentos para reduzir perda de receita." : "O nível está controlado; continue acompanhando os motivos dos cancelamentos.",
+    });
+  }
+
+  return {
+    insights: insights.slice(0, 6),
+    summary: { revenue30d: validOrders.reduce((sum: number, order: any) => sum + numeric(order.sale_value), 0), cancelledValue, cancelledOrders: cancelledOrders.length },
+    completeness: { complete: products.completeness?.complete !== false && customers.completeness?.complete !== false && orderResult.complete },
+  };
+}
+
 async function productDetail(entities: any, organizationId: string, key: string, orderIds: string[]) {
   const ids = [...new Set(orderIds.filter(Boolean))];
   if (!ids.length) return [];
@@ -171,6 +261,7 @@ export async function handleRequest(req: Request) {
     const range = rangeFrom(body);
     if (mode === "products") return json({ ok: true, range, products: await productAnalytics(entities, organizationId, range) });
     if (mode === "customers") return json({ ok: true, range, customers: await customerAnalytics(entities, organizationId, range) });
+    if (mode === "decisions") return json({ ok: true, decisions: await decisionAnalytics(entities, organizationId) });
     return json({ error: "INVALID_MODE" }, 400);
   } catch (error) {
     const message = error instanceof Error ? error.message : "ANALYTICS_FAILED";
