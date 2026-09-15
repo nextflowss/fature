@@ -25,7 +25,6 @@ export function createGoalsPanel(ctx) {
     const recentValid = orders.filter((order) => !isCancelled(order) && dayKey(order.sold_at) >= dayKey(recentCutoff) && dayKey(order.sold_at) <= nowKey);
     const recentRevenue = recentValid.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
     const recentTicket = recentValid.length ? recentRevenue / recentValid.length : (valid.length ? revenue / valid.length : 0);
-    const ticket = valid.length ? revenue / valid.length : recentTicket;
     const targetOrders = recentTicket > 0 ? Math.ceil(targetRevenue / recentTicket) : Number(goal.target_orders || 0);
     const revenuePct = targetRevenue > 0 ? Math.min(100, revenue / targetRevenue * 100) : 0;
     const orderPct = targetOrders > 0 ? Math.min(100, valid.length / targetOrders * 100) : 0;
