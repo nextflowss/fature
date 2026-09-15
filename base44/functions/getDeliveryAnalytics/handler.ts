@@ -54,14 +54,14 @@ async function pagedFilter(entity: any, query: any, sort: string, maxRows = 1000
   let complete = true;
   while (rows.length < maxRows) {
     const limit = Math.min(pageSize, maxRows - rows.length);
-    const batch = await entity.filter(query, sort, limit, skip).catch(() => []);
+    const batch = await entity.filter(query, sort, limit, skip);
     if (!Array.isArray(batch) || !batch.length) break;
     rows.push(...batch);
     skip += batch.length;
     if (batch.length < limit) break;
   }
   if (rows.length >= maxRows) {
-    const probe = await entity.filter(query, sort, 1, rows.length).catch(() => []);
+    const probe = await entity.filter(query, sort, 1, rows.length);
     complete = !Array.isArray(probe) || probe.length === 0;
   }
   return { rows, complete };
