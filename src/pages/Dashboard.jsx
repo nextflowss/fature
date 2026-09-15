@@ -373,7 +373,7 @@ export default function Dashboard() {
   const [section, setSection] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [analyticsTab, setAnalyticsTab] = useState("products");
-  const [analyticsData, setAnalyticsData] = useState({ products: null, customers: null });
+  const [analyticsData, setAnalyticsData] = useState({ products: null, customers: null, decisions: null });
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
   const [selectedProductHistory, setSelectedProductHistory] = useState([]);
@@ -776,8 +776,10 @@ export default function Dashboard() {
       insights.push({ tone: delta >= 0 ? "good" : "neutral", title: delta >= 0 ? "Hoje acima da média" : "Hoje abaixo da média recente", detail: `${Math.abs(delta).toFixed(0)}% ${delta >= 0 ? "acima" : "abaixo"} da média diária dos últimos 7 dias.` });
     }
     if (!insights.length) insights.push({ tone: "neutral", title: "Operação acompanhada", detail: "Assim que houver histórico e meta suficientes, o Next Delivery destacará o que exige sua atenção." });
-    return insights.slice(0, 3);
-  }, [orders, data.goals, selectedOrganization]);
+    const advanced = analyticsData.decisions?.insights || [];
+    const combined = [...insights, ...advanced.filter((item) => !insights.some((existing) => existing.title === item.title))];
+    return combined.slice(0, 6);
+  }, [orders, data.goals, selectedOrganization, analyticsData.decisions]);
 
   const chartData = useMemo(() => {
     const rows = [];
@@ -1193,6 +1195,17 @@ export default function Dashboard() {
 
   const filteredFinancialMovements = useMemo(() => [...financialScopeRows]
     .sort((a, b) => String(b.movementAt || "").localeCompare(String(a.movementAt || ""))), [financialScopeRows]);
+
+  useEffect(() => {
+    if (!selectedOrganization) return;
+    let cancelled = false;
+    base44.functions.invoke("getDeliveryAnalytics", { mode: "decisions", organization_id: selectedOrganization })
+      .then((response) => {
+        if (!cancelled && response?.data?.ok && response.data.decisions) setAnalyticsData((current) => ({ ...current, decisions: response.data.decisions }));
+      })
+      .catch((error) => console.warn("Decisões avançadas indisponíveis.", error));
+    return () => { cancelled = true; };
+  }, [selectedOrganization, dataQuery.dataUpdatedAt]);
 
   useEffect(() => {
     if (section !== "analytics" || !selectedOrganization) return;
