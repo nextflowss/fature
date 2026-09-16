@@ -26,15 +26,15 @@ function normalizeRange(body: any, section: string) {
 async function resolveOrganization(base44: any, requested: string) {
   const user = await base44.auth.me().catch(() => null);
   if (!user?.id) throw new Error("AUTH_REQUIRED");
+  const requestedOrganization = clean(requested, 120);
+  const ownOrganization = clean(user.organization_id, 120);
   if (user.role !== "admin") {
-    const own = clean(user.organization_id, 120);
-    if (!own) throw new Error("TENANT_NOT_CONFIGURED");
-    return own;
+    if (!ownOrganization) throw new Error("TENANT_NOT_CONFIGURED");
+    if (requestedOrganization && requestedOrganization !== ownOrganization) throw new Error("TENANT_ACCESS_DENIED");
+    return ownOrganization;
   }
-  const organizationId = clean(requested, 120);
+  const organizationId = requestedOrganization || ownOrganization;
   if (!organizationId) throw new Error("ORGANIZATION_REQUIRED");
-  const tenants = await base44.asServiceRole.entities.Tenant.filter({ organization_id: organizationId, active: true }, "-updated_date", 1).catch(() => []);
-  if (!Array.isArray(tenants) || !tenants.length) throw new Error("TENANT_NOT_FOUND");
   return organizationId;
 }
 
