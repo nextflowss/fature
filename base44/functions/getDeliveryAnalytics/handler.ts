@@ -103,8 +103,10 @@ async function productAnalytics(entities: any, organizationId: string, range: an
   const validOrders = orders.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
   const orderById = new Map(validOrders.map((o: any) => [clean(o.order_id, 120), o]));
   const ids = [...orderById.keys()];
-  const itemResult = ids.length ? await pagedByOrderIds(entities.OrderItem, organizationId, ids, "-created_date") : { rows: [], complete: true };
-  const items = itemResult.rows;
+  const orderIdSet = new Set(ids);
+  const allItemResult = ids.length ? await pagedFilter(entities.OrderItem, { organization_id: organizationId }, "-created_date") : { rows: [], complete: true };
+  const items = allItemResult.rows.filter((item: any) => orderIdSet.has(clean(item.order_id, 120)));
+  const itemResult = { rows: items, complete: allItemResult.complete };
   const map = new Map<string, any>();
   for (const item of Array.isArray(items) ? items : []) {
     const id = clean(item.order_id, 120); const order = orderById.get(id); if (!order) continue;
