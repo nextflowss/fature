@@ -1222,12 +1222,14 @@ export default function Dashboard() {
           setAnalyticsData((current) => ({ ...current, [analyticsTab]: response.data[analyticsTab] }));
           return;
         }
-        setAnalyticsError("Não foi possível carregar esta análise agora.");
+        const code = response?.data?.error ? ` (${response.data.error})` : "";
+        setAnalyticsError(`Não foi possível carregar esta análise agora.${code}`);
         console.warn("getDeliveryAnalytics respondeu sem dados.", response?.data);
       })
       .catch((error) => {
         if (!cancelled) {
-          setAnalyticsError("Não foi possível carregar esta análise agora.");
+          const backendCode = error?.response?.data?.error || error?.data?.error || error?.message || "";
+          setAnalyticsError(`Não foi possível carregar esta análise agora.${backendCode ? ` (${backendCode})` : ""}`);
           console.warn("getDeliveryAnalytics indisponível.", error);
         }
       })
