@@ -79,13 +79,18 @@ async function pagedByOrderIds(entity: any, organizationId: string, orderIds: st
   const ids = [...new Set(orderIds.filter(Boolean))];
   const rows: any[] = [];
   let complete = true;
-  // Keep $in batches deliberately small. Base44 entity filters can reject very
-  // large compound filters even when the total result set itself is modest.
-  for (let index = 0; index < ids.length && rows.length < maxRows; index += 100) {
-    const chunk = ids.slice(index, index + 100);
-    const result = await pagedFilter(entity, { organization_id: organizationId, order_id: { $in: chunk } }, sort, maxRows - rows.length);
-    rows.push(...result.rows);
-    if (!result.complete) complete = false;
+  // Small request batches keep the encoded Mongo filter well below URL/proxy limits.
+  // Each batch is also paged, so a busy set of orders is never silently truncated.
+  for (let index = 0; index < ids.length && rows.length < maxRows; index += 25) {
+    const chunk = ids.slice(index, index + 25);
+    try {
+      const result = await pagedFilter(entity, { organization_id: organizationId, order_id: { $in: chunk } }, sort, maxRows - rows.length);
+      rows.push(...result.rows);
+      if (!result.complete) complete = false;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`ORDER_ITEM_BATCH_FAILED:${index}:${message}`);
+    }
   }
   if (ids.length && rows.length >= maxRows) complete = false;
   return { rows, complete };
@@ -103,10 +108,8 @@ async function productAnalytics(entities: any, organizationId: string, range: an
   const validOrders = orders.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
   const orderById = new Map(validOrders.map((o: any) => [clean(o.order_id, 120), o]));
   const ids = [...orderById.keys()];
-  const orderIdSet = new Set(ids);
-  const allItemResult = ids.length ? await pagedFilter(entities.OrderItem, { organization_id: organizationId }, "-created_date") : { rows: [], complete: true };
-  const items = allItemResult.rows.filter((item: any) => orderIdSet.has(clean(item.order_id, 120)));
-  const itemResult = { rows: items, complete: allItemResult.complete };
+  const itemResult = ids.length ? await pagedByOrderIds(entities.OrderItem, organizationId, ids, "-created_date") : { rows: [], complete: true };
+  const items = itemResult.rows;
   const map = new Map<string, any>();
   for (const item of Array.isArray(items) ? items : []) {
     const id = clean(item.order_id, 120); const order = orderById.get(id); if (!order) continue;
