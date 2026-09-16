@@ -99,7 +99,13 @@ async function pagedByOrderIds(entity: any, organizationId: string, orderIds: st
 async function rangeOrders(entities: any, organizationId: string, range: any) {
   const query: any = { organization_id: organizationId };
   if (!range.all) query.sold_at = { $gte: startIso(range.start), $lte: endIso(range.end) };
-  return await pagedFilter(entities.InstaOrder, query, "-sold_at");
+  try {
+    const rows = await entities.InstaOrder.filter(query, "-sold_at", 5000);
+    return { rows: Array.isArray(rows) ? rows : [], complete: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`ORDERS_RANGE_FAILED:${message}`);
+  }
 }
 
 async function productAnalytics(entities: any, organizationId: string, range: any) {
@@ -133,7 +139,16 @@ async function productAnalytics(entities: any, organizationId: string, range: an
 async function customerAnalytics(entities: any, organizationId: string, range: any) {
   const periodResult = await rangeOrders(entities, organizationId, range);
   const periodOrders = periodResult.rows;
-  const historyResult = range.all ? periodResult : await pagedFilter(entities.InstaOrder, { organization_id: organizationId }, "sold_at");
+  let historyResult = periodResult;
+  if (!range.all) {
+    try {
+      const historyRows = await entities.InstaOrder.filter({ organization_id: organizationId }, "sold_at", 5000);
+      historyResult = { rows: Array.isArray(historyRows) ? historyRows : [], complete: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`CUSTOMER_HISTORY_FAILED:${message}`);
+    }
+  }
   const allOrders = historyResult.rows;
   const firstByPhone = new Map<string, string>();
   for (const order of Array.isArray(allOrders) ? allOrders : []) {
