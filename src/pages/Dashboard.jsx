@@ -1217,7 +1217,7 @@ export default function Dashboard() {
     const end = analyticsTab === "products" ? productEnd : customerEnd;
     const requestKey = `${selectedOrganization}:${analyticsTab}:${period}:${start}:${end}`;
     const cached = analyticsLoadedRef.current[analyticsTab];
-    if (analyticsRefreshToken === 0 && cached?.key === requestKey && Date.now() - cached.at < 30000 && analyticsData[analyticsTab]) {
+    if (cached?.key === requestKey && Date.now() - cached.at < 30000 && analyticsData[analyticsTab]) {
       setAnalyticsError("");
       return;
     }
