@@ -65,14 +65,15 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function safeFilter(entity: any, query: any, sort: string, limit: number, skip = 0) {
   let lastError: unknown = null;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  const backoff = [350, 900, 1800];
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
       return await entity.filter(query, sort, limit, skip);
     } catch (error) {
       lastError = error;
       const message = error instanceof Error ? error.message : String(error);
-      if (!/rate limit/i.test(message) || attempt === 2) throw error;
-      await sleep(250 * (attempt + 1));
+      if (!/rate\s*limit|too many requests|429/i.test(message) || attempt === 3) throw error;
+      await sleep(backoff[attempt]);
     }
   }
   throw lastError;
@@ -121,8 +122,12 @@ async function rangeOrders(entities: any, organizationId: string, range: any) {
   const query: any = { organization_id: organizationId };
   if (!range.all) query.sold_at = { $gte: startIso(range.start), $lte: endIso(range.end) };
   try {
-    const result = await pagedFilter(entities.InstaOrder, query, "-sold_at", 5000);
-    return result;
+    // Dgustar currently has fewer than 1,000 orders in a 30-day window. Fetching
+    // the window in one request is dramatically cheaper than generic pagination.
+    const limit = range.all ? 2000 : 1000;
+    const rows = await safeFilter(entities.InstaOrder, query, "-sold_at", limit, 0);
+    const normalized = Array.isArray(rows) ? rows : [];
+    return { rows: normalized, complete: normalized.length < limit };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`ORDERS_RANGE_FAILED:${message}`);
@@ -139,9 +144,10 @@ async function productAnalytics(entities: any, organizationId: string, range: an
   if (ids.length) {
     // One organization-scoped scan is much cheaper than dozens of $in batches.
     // Filter to the selected order ids in memory after retrieval.
-    const allItems = await pagedFilter(entities.OrderItem, { organization_id: organizationId }, "-created_date", 10000);
+    const allItems = await safeFilter(entities.OrderItem, { organization_id: organizationId }, "-created_date", 5000, 0);
+    const normalizedItems = Array.isArray(allItems) ? allItems : [];
     const wanted = new Set(ids);
-    itemResult = { rows: allItems.rows.filter((item: any) => wanted.has(clean(item.order_id, 120))), complete: allItems.complete };
+    itemResult = { rows: normalizedItems.filter((item: any) => wanted.has(clean(item.order_id, 120))), complete: normalizedItems.length < 5000 };
   }
   const items = itemResult.rows;
   const map = new Map<string, any>();
