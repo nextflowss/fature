@@ -460,7 +460,9 @@ export default function Dashboard() {
   }, [section, orderPeriod, orderStart, orderEnd, financialPeriod, financialStart, financialEnd, overviewPeriod, overviewStart, overviewEnd]);
 
   const dataProfile = useMemo(() => {
-    const common = [
+    // Analytics has its own optimized backend. Do not preload the generic
+    // orders collection at the same time or we create duplicate reads/rate pressure.
+    const common = section === "analytics" ? [] : [
       ["stores", () => base44.entities.Store.list("-last_webhook_at", 10)],
       ["orders", () => base44.entities.InstaOrder.list("-sold_at", 1000)],
     ];
@@ -1194,7 +1196,7 @@ export default function Dashboard() {
     .sort((a, b) => String(b.movementAt || "").localeCompare(String(a.movementAt || ""))), [financialScopeRows]);
 
   useEffect(() => {
-    if (!selectedOrganization) return;
+    if (section !== "overview" || !selectedOrganization) return;
     let cancelled = false;
     base44.functions.invoke("getDeliveryAnalytics", { mode: "decisions", organization_id: selectedOrganization })
       .then((response) => {
@@ -1202,7 +1204,7 @@ export default function Dashboard() {
       })
       .catch((error) => console.warn("Decisões avançadas indisponíveis.", error));
     return () => { cancelled = true; };
-  }, [selectedOrganization, dataQuery.dataUpdatedAt]);
+  }, [section, selectedOrganization]);
 
   useEffect(() => {
     if (section !== "analytics" || !selectedOrganization) return;
