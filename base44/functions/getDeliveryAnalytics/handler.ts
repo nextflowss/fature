@@ -176,7 +176,9 @@ async function customerAnalytics(entities: any, organizationId: string, range: a
   let historyResult = periodResult;
   if (!range.all) {
     try {
-      historyResult = await pagedFilter(entities.InstaOrder, { organization_id: organizationId }, "sold_at", 5000);
+      const historyRows = await safeFilter(entities.InstaOrder, { organization_id: organizationId }, "sold_at", 2000, 0);
+      const normalizedHistory = Array.isArray(historyRows) ? historyRows : [];
+      historyResult = { rows: normalizedHistory, complete: normalizedHistory.length < 2000 };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`CUSTOMER_HISTORY_FAILED:${message}`);
