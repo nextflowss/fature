@@ -61,23 +61,38 @@ async function resolveOrganization(base44: any, requested: string) {
   return organizationId;
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function safeFilter(entity: any, query: any, sort: string, limit: number, skip = 0) {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await entity.filter(query, sort, limit, skip);
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/rate limit/i.test(message) || attempt === 2) throw error;
+      await sleep(250 * (attempt + 1));
+    }
+  }
+  throw lastError;
+}
+
 async function pagedFilter(entity: any, query: any, sort: string, maxRows = 100000) {
-  const pageSize = 500;
+  const pageSize = 1000;
   const rows: any[] = [];
   let skip = 0;
   let complete = true;
   while (rows.length < maxRows) {
     const limit = Math.min(pageSize, maxRows - rows.length);
-    const batch = await entity.filter(query, sort, limit, skip);
+    const batch = await safeFilter(entity, query, sort, limit, skip);
     if (!Array.isArray(batch) || !batch.length) break;
     rows.push(...batch);
     skip += batch.length;
     if (batch.length < limit) break;
+    if (rows.length < maxRows) await sleep(40);
   }
-  if (rows.length >= maxRows) {
-    const probe = await entity.filter(query, sort, 1, rows.length);
-    complete = !Array.isArray(probe) || probe.length === 0;
-  }
+  if (rows.length >= maxRows) complete = false;
   return { rows, complete };
 }
 
@@ -106,8 +121,8 @@ async function rangeOrders(entities: any, organizationId: string, range: any) {
   const query: any = { organization_id: organizationId };
   if (!range.all) query.sold_at = { $gte: startIso(range.start), $lte: endIso(range.end) };
   try {
-    const rows = await entities.InstaOrder.filter(query, "-sold_at", 5000);
-    return { rows: Array.isArray(rows) ? rows : [], complete: true };
+    const result = await pagedFilter(entities.InstaOrder, query, "-sold_at", 5000);
+    return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`ORDERS_RANGE_FAILED:${message}`);
@@ -120,7 +135,14 @@ async function productAnalytics(entities: any, organizationId: string, range: an
   const validOrders = orders.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
   const orderById = new Map(validOrders.map((o: any) => [clean(o.order_id, 120), o]));
   const ids = [...orderById.keys()];
-  const itemResult = ids.length ? await pagedByOrderIds(entities.OrderItem, organizationId, ids, "-created_date") : { rows: [], complete: true };
+  let itemResult = { rows: [] as any[], complete: true };
+  if (ids.length) {
+    // One organization-scoped scan is much cheaper than dozens of $in batches.
+    // Filter to the selected order ids in memory after retrieval.
+    const allItems = await pagedFilter(entities.OrderItem, { organization_id: organizationId }, "-created_date", 10000);
+    const wanted = new Set(ids);
+    itemResult = { rows: allItems.rows.filter((item: any) => wanted.has(clean(item.order_id, 120))), complete: allItems.complete };
+  }
   const items = itemResult.rows;
   const map = new Map<string, any>();
   for (const item of Array.isArray(items) ? items : []) {
@@ -148,8 +170,7 @@ async function customerAnalytics(entities: any, organizationId: string, range: a
   let historyResult = periodResult;
   if (!range.all) {
     try {
-      const historyRows = await entities.InstaOrder.filter({ organization_id: organizationId }, "sold_at", 5000);
-      historyResult = { rows: Array.isArray(historyRows) ? historyRows : [], complete: true };
+      historyResult = await pagedFilter(entities.InstaOrder, { organization_id: organizationId }, "sold_at", 5000);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`CUSTOMER_HISTORY_FAILED:${message}`);
