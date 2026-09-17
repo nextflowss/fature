@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, RefreshCw, ShoppingBag, Store, Truck,
@@ -376,6 +376,8 @@ export default function Dashboard() {
   const [analyticsData, setAnalyticsData] = useState({ products: null, customers: null, decisions: null });
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
+  const [analyticsRefreshToken, setAnalyticsRefreshToken] = useState(0);
+  const analyticsLoadedRef = useRef({ products: { key: "", at: 0 }, customers: { key: "", at: 0 } });
   const [selectedProductHistory, setSelectedProductHistory] = useState([]);
   const [selectedProductHistoryLoading, setSelectedProductHistoryLoading] = useState(false);
   const [overviewPeriod, setOverviewPeriod] = useState("today");
@@ -1213,12 +1215,19 @@ export default function Dashboard() {
     const period = analyticsTab === "products" ? productPeriod : customerPeriod;
     const start = analyticsTab === "products" ? productStart : customerStart;
     const end = analyticsTab === "products" ? productEnd : customerEnd;
+    const requestKey = `${selectedOrganization}:${analyticsTab}:${period}:${start}:${end}`;
+    const cached = analyticsLoadedRef.current[analyticsTab];
+    if (analyticsRefreshToken === 0 && cached?.key === requestKey && Date.now() - cached.at < 30000 && analyticsData[analyticsTab]) {
+      setAnalyticsError("");
+      return;
+    }
     setAnalyticsLoading(true);
     setAnalyticsError("");
     base44.functions.invoke("getDeliveryAnalytics", { mode: analyticsTab, organization_id: selectedOrganization, period, start, end })
       .then((response) => {
         if (cancelled) return;
         if (response?.data?.ok && response.data[analyticsTab]) {
+          analyticsLoadedRef.current[analyticsTab] = { key: requestKey, at: Date.now() };
           setAnalyticsData((current) => ({ ...current, [analyticsTab]: response.data[analyticsTab] }));
           return;
         }
@@ -1235,7 +1244,7 @@ export default function Dashboard() {
       })
       .finally(() => { if (!cancelled) setAnalyticsLoading(false); });
     return () => { cancelled = true; };
-  }, [section, analyticsTab, selectedOrganization, productPeriod, productStart, productEnd, customerPeriod, customerStart, customerEnd]);
+  }, [section, analyticsTab, selectedOrganization, productPeriod, productStart, productEnd, customerPeriod, customerStart, customerEnd, analyticsRefreshToken]);
 
   const customerStats = useMemo(() => {
     const term = customerSearch.toLowerCase().trim();
@@ -1493,8 +1502,15 @@ export default function Dashboard() {
               {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:max-w-[220px]">
                 {availableTenants.map((tenant) => <option key={tenant.organization_id} value={tenant.organization_id}>{tenant.name}</option>)}
               </select>}
-              <button onClick={() => dataQuery.refetch()} disabled={dataQuery.isFetching} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] disabled:opacity-50">
-                <RefreshCw className={`h-3.5 w-3.5 ${dataQuery.isFetching ? "animate-spin" : ""}`} /><span className="hidden sm:inline">{dataQuery.isFetching ? "Sincronizando" : "Atualizar"}</span>
+              <button onClick={() => {
+                if (section === "analytics") {
+                  analyticsLoadedRef.current[analyticsTab] = { key: "", at: 0 };
+                  setAnalyticsRefreshToken((value) => value + 1);
+                } else {
+                  dataQuery.refetch();
+                }
+              }} disabled={section === "analytics" ? analyticsLoading : dataQuery.isFetching} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] disabled:opacity-50">
+                <RefreshCw className={`h-3.5 w-3.5 ${(section === "analytics" ? analyticsLoading : dataQuery.isFetching) ? "animate-spin" : ""}`} /><span className="hidden sm:inline">{(section === "analytics" ? analyticsLoading : dataQuery.isFetching) ? "Sincronizando" : "Atualizar"}</span>
               </button>
             </div>
           </div>
