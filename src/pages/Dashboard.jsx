@@ -549,7 +549,9 @@ export default function Dashboard() {
     },
     placeholderData: (previousData) => previousData,
     staleTime: section === "overview" || section === "orders" ? 15000 : 30000,
-    refetchInterval: section === "overview" || section === "orders" ? 10000 : section === "finance" || section === "integration" ? 30000 : false,
+    // Realtime entity subscriptions already invalidate active data. Polling here
+    // duplicated the same work and was a major source of Base44 rate pressure.
+    refetchInterval: false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -563,7 +565,6 @@ export default function Dashboard() {
       // This removes the old second refetch 900ms later and avoids UI/network churn.
       refreshTimer = window.setTimeout(() => {
         queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization], refetchType: "active" });
-        queryClientInstance.invalidateQueries({ queryKey: ["delivery-analytics", selectedOrganization], refetchType: "active" });
       }, 80);
     };
 
