@@ -6,7 +6,8 @@ export function createOverviewPanel(ctx) {
     overviewPeriod, setOverviewPeriod, overviewStart, setOverviewStart, overviewEnd, setOverviewEnd,
     productPeriodOptions, DateRangeFields, overviewPeriodLabel, overviewRevenue, overviewAverageTicket, overviewValidOrders, overviewCancelledOrders,
     overviewDeliveryFees, chartData, overviewReceivedOrders, overviewPreparingOrders, overviewReadyOrders, overviewCancelledValue, decisionInsights,
-    hourlyData, hourlyOrdersTotal, peakHour, secondPeakHour, overviewOrders, setOrderPeriod, setOrderStart, setOrderEnd, setStatusFilter, setSection,
+    hourlyData, hourlyOrdersTotal, peakHour, secondPeakHour, monthlyWeekdayData, monthlyWeekdayTotal, monthlyWeekdayOrders, bestWeekday, weekdayMonthLabel,
+    overviewOrders, setOrderPeriod, setOrderStart, setOrderEnd, setStatusFilter, setSection,
     setSelectedOrder, MetricCard, OrderTable, Empty, HourlyTooltip, money
   } = ctx;
 
@@ -54,6 +55,46 @@ export function createOverviewPanel(ctx) {
         </div>
       </div>
 
+      <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-white">Vendas por dia da semana · acumulado mensal</h2>
+            <p className="mt-1 text-sm text-slate-500">{weekdayMonthLabel} · faturamento bruto dos pedidos registrados no mês</p>
+          </div>
+          <BarChart3 className="h-5 w-5 shrink-0 text-emerald-300" />
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="min-w-0 rounded-xl border border-emerald-400/15 bg-emerald-400/[0.06] p-3">
+            <p className="text-[11px] text-emerald-200/60">Melhor dia da semana</p>
+            <p className="mt-1 truncate text-sm font-bold text-white">{bestWeekday?.label || "Sem vendas"}</p>
+            <p className="mt-1 text-xs text-slate-500">{bestWeekday ? `${money.format(bestWeekday.vendas)} · ${bestWeekday.pedidos} pedido(s)` : "—"}</p>
+          </div>
+          <div className="min-w-0 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.05] p-3">
+            <p className="text-[11px] text-cyan-200/60">Acumulado do mês</p>
+            <p className="mt-1 truncate text-sm font-bold text-white">{money.format(monthlyWeekdayTotal)}</p>
+            <p className="mt-1 text-xs text-slate-500">{monthlyWeekdayOrders} pedido(s) registrados</p>
+          </div>
+        </div>
+
+        <div className="mt-4 h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={monthlyWeekdayData} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+              <CartesianGrid stroke="#ffffff0d" horizontal={false} />
+              <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 10 }} tickFormatter={(v) => `R$${v}`} />
+              <YAxis type="category" dataKey="label" axisLine={false} tickLine={false} width={72} tick={{ fill: "#94a3b8", fontSize: 11 }} />
+              <Tooltip
+                formatter={(value, name, props) => [money.format(Number(value || 0)), `${props?.payload?.pedidos || 0} pedido(s)`]}
+                contentStyle={{ background: "#000000", border: "1px solid #ffffff18", borderRadius: 12 }}
+                cursor={{ fill: "#ffffff08" }}
+              />
+              <Bar dataKey="vendas" fill="#34d399" radius={[0, 6, 6, 0]} maxBarSize={24} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="mt-1 text-center text-[11px] text-slate-600">Segunda a domingo · acumulado do mês · inclui registros históricos recuperados dos relatórios InstaDelivery</p>
+      </div>
+
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
         <div className="order-2 rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="mb-6 flex items-center justify-between">
@@ -86,7 +127,7 @@ export function createOverviewPanel(ctx) {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="font-semibold text-white">Volume de pedidos por horário</h2>
-              <p className="mt-1 text-sm text-slate-500">{overviewPeriodLabel} · {hourlyOrdersTotal} pedido(s) válido(s) distribuído(s) pelas 24h</p>
+              <p className="mt-1 text-sm text-slate-500">{overviewPeriodLabel} · {hourlyOrdersTotal} pedido(s) válido(s) com horário conhecido distribuído(s) pelas 24h</p>
             </div>
             <Activity className="h-5 w-5 shrink-0 text-fuchsia-300" />
           </div>
@@ -121,7 +162,7 @@ export function createOverviewPanel(ctx) {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-1 text-center text-[11px] text-slate-600">Soma das barras: {hourlyOrdersTotal} pedido(s) · mesmo período do filtro · horários de Brasília · cancelados excluídos</p>
+          <p className="mt-1 text-center text-[11px] text-slate-600">Soma das barras: {hourlyOrdersTotal} pedido(s) · horários de Brasília · cancelados e registros históricos sem horário excluídos</p>
         </div>
       </div>
 
