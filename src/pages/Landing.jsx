@@ -1,57 +1,131 @@
-import { ArrowRight, BarChart3, Check, Clock3, LineChart, PackageSearch, ShieldCheck, Smartphone, Users } from "lucide-react";
+import { ArrowRight, BarChart3, Check, CircleDot, LineChart, PackageSearch, ShieldCheck, Smartphone, TrendingUp, Users } from "lucide-react";
 
 const benefits = [
-  { icon: BarChart3, title: "Faturamento sem planilha", text: "Acompanhe receita, pedidos e indicadores em uma leitura simples." },
-  { icon: PackageSearch, title: "Produtos que mais vendem", text: "Veja rapidamente o que gera mais faturamento e o que merece atenção." },
-  { icon: Users, title: "Clientes em destaque", text: "Entenda quem compra mais, ticket médio e recorrência." },
-  { icon: Smartphone, title: "Na palma da mão", text: "Abra no celular e encontre os números importantes em poucos cliques." },
+  { icon: BarChart3, title: "Leitura gerencial", text: "Faturamento, pedidos e financeiro em uma visão simples." },
+  { icon: PackageSearch, title: "Ranking que muda com a venda", text: "Veja quais produtos estão puxando o faturamento agora." },
+  { icon: Users, title: "Clientes em destaque", text: "Acompanhe recorrência, ticket médio e quem mais compra." },
+  { icon: Smartphone, title: "Decisão na palma da mão", text: "Abra no celular e encontre o que importa em poucos cliques." },
 ];
 
 export default function Landing() {
   const go = () => { window.location.href = "/entrar"; };
+
   return (
     <main className="min-h-screen bg-black text-white">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <div><strong className="text-lg">Next Delivery</strong><p className="text-[11px] text-slate-500">Gestão inteligente para delivery</p></div>
-        <button onClick={go} className="rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200">Entrar</button>
+      <header className="sticky top-0 z-20 border-b border-white/5 bg-black/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-5">
+          <div>
+            <strong className="text-base sm:text-lg">Next Delivery</strong>
+            <p className="text-[10px] text-slate-500">Gestão em tempo real</p>
+          </div>
+          <button onClick={go} className="rounded-xl border border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/5">
+            Entrar
+          </button>
+        </div>
       </header>
 
-      <section className="mx-auto max-w-5xl px-5 pb-16 pt-12 text-center sm:pt-20">
-        <div className="mx-auto mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1.5 text-xs font-semibold text-cyan-200"><Clock3 className="h-3.5 w-3.5" /> Seus dados do delivery, mais fáceis de entender</div>
-        <h1 className="mx-auto max-w-4xl text-4xl font-black leading-[1.05] tracking-tight sm:text-6xl">Pare de procurar números.<br/><span className="text-cyan-300">Comece a enxergar o seu delivery.</span></h1>
-        <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">O Next Delivery transforma os dados recebidos da sua operação no InstaDelivery em uma visão prática de vendas, produtos, clientes e financeiro — direto no celular.</p>
-        <div className="mx-auto mt-8 max-w-md rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-          <p className="text-sm text-slate-400">Acesso individual para o gestor</p>
-          <div className="mt-2 flex items-end justify-center gap-2"><strong className="text-5xl font-black">R$ 29,90</strong><span className="pb-1 text-slate-500">/mês</span></div>
-          <p className="mt-2 text-xs text-slate-500">1 usuário administrador • assinatura mensal</p>
-          <button onClick={go} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3.5 font-black text-black transition hover:brightness-110">Quero acessar o Next Delivery <ArrowRight className="h-4 w-4" /></button>
+      <section className="mx-auto max-w-5xl px-4 pb-10 pt-9 text-center sm:px-5 sm:pb-16 sm:pt-16">
+        <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-200">
+          <CircleDot className="h-3.5 w-3.5" /> Dados atualizados em tempo real
+        </div>
+
+        <h1 className="mx-auto mt-5 max-w-4xl text-3xl font-black leading-[1.06] tracking-tight sm:text-6xl">
+          Acompanhe sua gestão.
+          <br />
+          <span className="text-cyan-300">Decida com os dados acontecendo.</span>
+        </h1>
+
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-400 sm:mt-6 sm:text-lg">
+          O Next Delivery é uma ferramenta de acompanhamento e tomada de decisão para quem usa InstaDelivery. Enquanto os pedidos entram, sua leitura de faturamento, produtos, clientes e financeiro é atualizada.
+        </p>
+
+        <div className="mx-auto mt-7 max-w-md rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5">
+          <p className="text-xs text-slate-400">1 usuário administrador</p>
+          <div className="mt-1.5 flex items-end justify-center gap-2">
+            <strong className="text-4xl font-black sm:text-5xl">R$ 29,90</strong>
+            <span className="pb-1 text-xs text-slate-500">/mês</span>
+          </div>
+          <button onClick={go} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-black transition hover:brightness-110">
+            Quero acessar o Next Delivery <ArrowRight className="h-4 w-4" />
+          </button>
         </div>
       </section>
 
       <section className="border-y border-white/8 bg-white/[0.025]">
-        <div className="mx-auto grid max-w-5xl gap-3 px-5 py-12 sm:grid-cols-2">
-          {benefits.map(({icon:Icon,title,text}) => <div key={title} className="rounded-2xl border border-white/8 bg-black/40 p-5"><Icon className="h-6 w-6 text-cyan-300"/><h2 className="mt-4 font-bold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-slate-500">{text}</p></div>)}
+        <div className="mx-auto grid max-w-5xl gap-3 px-4 py-8 sm:grid-cols-2 sm:px-5 sm:py-12">
+          {benefits.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="rounded-2xl border border-white/8 bg-black/40 p-4 transition hover:border-cyan-400/20 hover:bg-cyan-400/[0.025] sm:p-5">
+              <Icon className="h-5 w-5 text-cyan-300" />
+              <h2 className="mt-3 text-sm font-bold sm:text-base">{title}</h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-500 sm:text-sm">{text}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-5 py-16">
-        <div className="grid gap-8 md:grid-cols-2 md:items-center">
-          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-cyan-300">Menos relatório. Mais decisão.</p><h2 className="mt-3 text-3xl font-black">Abra. Entenda. Decida.</h2><p className="mt-4 leading-relaxed text-slate-400">Você não precisa navegar por várias telas para descobrir como o negócio está indo. O Next Delivery organiza os indicadores para uma leitura rápida da operação.</p></div>
-          <div className="space-y-3">
-            {["Visão geral de vendas e faturamento","Leitura financeira e pedidos","Ranking de produtos","Ranking e recorrência de clientes","Filtros rápidos por período","Dados atualizados a partir da integração da operação"].map(x=><div key={x} className="flex items-center gap-3 rounded-xl border border-white/8 p-3 text-sm text-slate-300"><Check className="h-4 w-4 shrink-0 text-emerald-300"/>{x}</div>)}
+      <section className="mx-auto max-w-5xl px-4 py-10 sm:px-5 sm:py-16">
+        <div className="grid gap-5 md:grid-cols-[0.9fr_1.1fr] md:items-center">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-cyan-300">Por que tempo real importa</p>
+            <h2 className="mt-2 text-2xl font-black leading-tight sm:text-3xl">O ranking muda. Sua decisão também.</h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-400">
+              Você deixa de olhar apenas um relatório fechado e passa a acompanhar como a operação está se comportando enquanto vende.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+              <TrendingUp className="h-4 w-4" /> Exemplo real de leitura
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+              Na Degustar, a torta era o produto nº 1 e a coxinha vinha em 2º. Com a onda do morango do amor, o ranking mudou. Depois, com o morango cravejado, mudou novamente.
+            </p>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-white/8 bg-black/30 p-3"><p className="text-[10px] text-slate-500">Antes</p><strong className="mt-1 block text-xs">Torta</strong></div>
+              <div className="rounded-xl border border-white/8 bg-black/30 p-3"><p className="text-[10px] text-slate-500">Depois</p><strong className="mt-1 block text-xs">Morango do amor</strong></div>
+              <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/[0.06] p-3"><p className="text-[10px] text-cyan-300">Agora</p><strong className="mt-1 block text-xs">Morango cravejado</strong></div>
+            </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+              O Next Delivery ajuda a perceber esse movimento rapidamente para ajustar destaque, produção, divulgação e decisão comercial.
+            </p>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-3xl px-5 pb-20 text-center">
-        <div className="rounded-3xl border border-cyan-400/20 bg-cyan-400/[0.06] p-7 sm:p-10">
-          <LineChart className="mx-auto h-8 w-8 text-cyan-300"/>
-          <h2 className="mt-4 text-3xl font-black">Seu delivery já gera dados.<br/>Agora faça esses dados trabalharem por você.</h2>
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-slate-400">Tenha uma visão gerencial simples, rápida e pensada para quem precisa tomar decisão no dia a dia.</p>
-          <button onClick={go} className="mt-7 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-6 py-3.5 font-black text-black">Assinar por R$ 29,90/mês <ArrowRight className="h-4 w-4"/></button>
-          <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500"><ShieldCheck className="h-4 w-4"/> Acesso individual do administrador</div>
+      <section className="mx-auto max-w-5xl px-4 pb-10 sm:px-5 sm:pb-16">
+        <div className="grid gap-5 rounded-3xl border border-white/8 bg-white/[0.025] p-5 md:grid-cols-2 md:items-center sm:p-7">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-cyan-300">Menos relatório. Mais decisão.</p>
+            <h2 className="mt-2 text-2xl font-black">Abra. Entenda. Decida.</h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-400">
+              O foco não é substituir o InstaDelivery. É transformar os dados da operação em uma leitura gerencial mais rápida para o dia a dia.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {["Faturamento", "Produtos", "Clientes", "Financeiro"].map((item) => (
+              <div key={item} className="flex items-center gap-2 rounded-xl border border-white/8 p-3 text-xs text-slate-300">
+                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" /> {item}
+              </div>
+            ))}
+          </div>
         </div>
-        <p className="mt-8 text-xs leading-relaxed text-slate-600">Next Delivery é uma solução independente de gestão e visualização de dados. InstaDelivery é marca de seu respectivo titular.</p>
+      </section>
+
+      <section className="mx-auto max-w-3xl px-4 pb-16 text-center sm:px-5 sm:pb-20">
+        <div className="rounded-3xl border border-cyan-400/20 bg-cyan-400/[0.06] p-5 sm:p-8">
+          <LineChart className="mx-auto h-6 w-6 text-cyan-300" />
+          <h2 className="mt-3 text-2xl font-black sm:text-3xl">Veja sua operação enquanto ela acontece.</h2>
+          <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-slate-400 sm:text-sm">
+            Gestão em tempo real para acompanhar, comparar e decidir com mais clareza.
+          </p>
+          <button onClick={go} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-black">
+            Assinar por R$ 29,90/mês <ArrowRight className="h-4 w-4" />
+          </button>
+          <div className="mt-3 flex items-center justify-center gap-2 text-[10px] text-slate-500">
+            <ShieldCheck className="h-3.5 w-3.5" /> Acesso individual do administrador
+          </div>
+        </div>
+        <p className="mt-6 text-[9px] leading-relaxed text-slate-700">Next Delivery é uma solução independente de gestão e visualização de dados. InstaDelivery é marca de seu respectivo titular.</p>
       </section>
     </main>
   );
