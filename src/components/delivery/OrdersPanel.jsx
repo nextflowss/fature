@@ -63,7 +63,7 @@ export function createOrdersPanel(ctx) {
           <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(orderSummary.revenue)} color="green" />
           <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={orderSummary.valid} color="cyan" />
           <MetricCard icon={Truck} label="Delivery" value={orderSummary.delivery} color="violet" />
-          <MetricCard icon={Store} label="Retirada" value={orderSummary.pickup + orderSummary.counter_express} helper={`${orderSummary.pickup} Retirada balcão\u00A0· ${orderSummary.counter_express} Balcão Express${orderSummary.table ? `\u00A0· ${orderSummary.table} Mesa` : ""}`} color="pink" />
+          <MetricCard icon={Store} label="Retirada" value={orderSummary.pickup + orderSummary.counter_express} helper={`${orderSummary.pickup} Retirada balcão  ${orderSummary.counter_express} Balcão Express${orderSummary.table ? `  ${orderSummary.table} Mesa` : ""}`} color="pink" />
         </div>
 
         <div className="space-y-4">
