@@ -122,12 +122,9 @@ async function rangeOrders(entities: any, organizationId: string, range: any) {
   const query: any = { organization_id: organizationId };
   if (!range.all) query.sold_at = { $gte: startIso(range.start), $lte: endIso(range.end) };
   try {
-    // Dgustar currently has fewer than 1,000 orders in a 30-day window. Fetching
-    // the window in one request is dramatically cheaper than generic pagination.
-    const limit = range.all ? 2000 : 1000;
-    const rows = await safeFilter(entities.InstaOrder, query, "-sold_at", limit, 0);
-    const normalized = Array.isArray(rows) ? rows : [];
-    return { rows: normalized, complete: normalized.length < limit };
+    // Paginate the full selected period instead of treating exactly 1,000 rows
+    // as incomplete. Busy months can exceed that threshold.
+    return await pagedFilter(entities.InstaOrder, query, "-sold_at", range.all ? 100000 : 20000);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`ORDERS_RANGE_FAILED:${message}`);
@@ -142,12 +139,10 @@ async function productAnalytics(entities: any, organizationId: string, range: an
   const ids = [...orderById.keys()];
   let itemResult = { rows: [] as any[], complete: true };
   if (ids.length) {
-    // One organization-scoped scan is much cheaper than dozens of $in batches.
-    // Filter to the selected order ids in memory after retrieval.
-    const allItems = await safeFilter(entities.OrderItem, { organization_id: organizationId }, "-created_date", 5000, 0);
-    const normalizedItems = Array.isArray(allItems) ? allItems : [];
-    const wanted = new Set(ids);
-    itemResult = { rows: normalizedItems.filter((item: any) => wanted.has(clean(item.order_id, 120))), complete: normalizedItems.length < 5000 };
+    // Read only the items that belong to the valid orders in the selected period,
+    // in small paged batches. This avoids the old 5,000-item organization-wide
+    // ceiling that produced false "partial history" warnings on busy stores.
+    itemResult = await pagedByOrderIds(entities.OrderItem, organizationId, ids, "-created_date", 100000);
   }
   const items = itemResult.rows;
   const map = new Map<string, any>();
