@@ -7,6 +7,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Dashboard from '@/pages/Dashboard';
 import Login from '@/pages/Login';
+import Landing from '@/pages/Landing';
 import { Toaster as SonnerToaster } from 'sonner';
 
 const AuthenticatedApp = () => {
@@ -30,6 +31,7 @@ const AuthenticatedApp = () => {
   if (!isAuthenticated || authError?.type === 'auth_required') {
     return (
       <Routes>
+        <Route path="/" element={<Landing />} />
         <Route path="*" element={<Login />} />
       </Routes>
     );
