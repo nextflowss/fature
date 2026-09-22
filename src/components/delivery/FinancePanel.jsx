@@ -18,7 +18,6 @@ export function createFinancePanel(ctx) {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="flex items-center gap-2 font-semibold text-white"><WalletCards className="h-5 w-5 text-cyan-300" />Financeiro</h2>
-            <p className="mt-1 text-sm text-slate-500">Veja primeiro o resultado do caixa. Use os filtros apenas quando quiser comparar uma parte da operação.</p>
           </div>
           <p className="text-xs text-slate-500">{financialSummary.entryOrders} pedido(s) com entrada</p>
         </div>
@@ -37,9 +36,9 @@ export function createFinancePanel(ctx) {
       </div>
 
       <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Resultado atual</p><div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(financialSummary.net)} helper="Entradas menos cancelamentos" color="green" />
+        <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(financialSummary.net)} color="green" />
         <MetricCard icon={WalletCards} label="Despesas pagas" value={money.format(paidPayableTotal)} helper={`${paidPayableRows.length} conta(s) paga(s) no período`} color="rose" />
-        <MetricCard icon={ArrowUpRight} label="Lucro aproximado" value={money.format(approximateProfit)} helper="Receita líquida menos despesas já pagas" color={approximateProfit >= 0 ? "cyan" : "rose"} />
+        <MetricCard icon={ArrowUpRight} label="Lucro aproximado" value={money.format(approximateProfit)} color={approximateProfit >= 0 ? "cyan" : "rose"} />
         <MetricCard icon={BarChart3} label="Margem aproximada" value={`${approximateMargin.toFixed(1).replace(".", ",")}%`} helper="Calculada somente sobre despesas pagas" color="violet" />
       </div></div>
       <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Próximos compromissos</p><div className="grid grid-cols-2 gap-3 sm:gap-4"><MetricCard icon={WalletCards} label="Despesas previstas" value={money.format(pendingPayableTotal)} helper={`${pendingPayableRows.length} conta(s) em aberto`} color="amber" /><MetricCard icon={ArrowUpRight} label="Resultado projetado" value={money.format(projectedResult)} helper="Se todas as contas em aberto forem pagas" color={projectedResult >= 0 ? "cyan" : "rose"} /></div></div>
@@ -48,7 +47,6 @@ export function createFinancePanel(ctx) {
         <div className="flex items-center justify-between gap-3 p-4 sm:p-5">
           <button onClick={() => setPayablesOpen((value) => !value)} className="min-w-0 text-left">
             <h2 className="font-semibold text-white">Contas a pagar</h2>
-            <p className="mt-1 text-sm text-slate-500">Despesas únicas e recorrentes usadas no cálculo do lucro aproximado.</p>
           </button>
           <button onClick={() => { setPayablesOpen(true); setPayableFormOpen((value) => !value); }} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-200"><Plus className="h-4 w-4" />Nova conta</button>
         </div>
@@ -78,21 +76,20 @@ export function createFinancePanel(ctx) {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.03]">
-          <div className="border-b border-white/8 p-4"><h3 className="font-semibold text-white">Por origem</h3><p className="mt-1 text-xs text-slate-500">Onde a venda foi lançada.</p></div>
+          <div className="border-b border-white/8 p-4"><h3 className="font-semibold text-white">Por origem</h3></div>
           <div className="divide-y divide-white/5">
             {financialChannels.length ? financialChannels.map((channel) => <div key={channel.label} className="flex items-center justify-between gap-4 p-4"><div className="min-w-0"><p className="break-words text-sm font-medium text-slate-200">{channel.label}</p><p className="mt-1 text-xs text-slate-600">{channel.orders} pedido(s){channel.cancelled ? ` · ${money.format(channel.cancelled)} cancelado` : ""}</p></div><strong className={channel.net < 0 ? "shrink-0 text-rose-300" : "shrink-0 text-emerald-300"}>{money.format(channel.net)}</strong></div>) : <p className="p-4 text-sm text-slate-500">Sem dados no filtro atual.</p>}
           </div>
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.03]">
-          <div className="border-b border-white/8 p-4"><h3 className="font-semibold text-white">Por modalidade</h3><p className="mt-1 text-xs text-slate-500">Como o pedido foi atendido, independentemente de ter vindo do cardápio online ou do PDV.</p></div>
+          <div className="border-b border-white/8 p-4"><h3 className="font-semibold text-white">Por modalidade</h3></div>
           <div className="divide-y divide-white/5">
             {financialServiceStats.length ? financialServiceStats.map((row) => <div key={row.type} className="flex items-center justify-between gap-4 p-4"><div><p className="text-sm font-medium text-slate-200">{row.label}</p><p className="mt-1 text-xs text-slate-600">{row.orders} pedido(s)</p></div><strong className={row.net < 0 ? "text-rose-300" : "text-emerald-300"}>{money.format(row.net)}</strong></div>) : <p className="p-4 text-sm text-slate-500">Sem dados no filtro atual.</p>}
           </div>
         </section>
       </div>
 
-      <p className="px-1 text-[11px] leading-5 text-slate-600">Saldo operacional = valores informados pelo webhook menos cancelamentos registrados. Não representa conciliação bancária nem desconta taxas de adquirente que não sejam enviadas pelo InstaDelivery.</p>
 
       <section className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
         <button onClick={() => setFinancialDetailsOpen((value) => !value)} className="flex w-full items-center justify-between gap-4 p-4 text-left transition hover:bg-white/[0.025] sm:p-5">
