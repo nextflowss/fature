@@ -1385,14 +1385,14 @@ export default function Dashboard() {
     const end = analyticsTab === "products" ? productEnd : customerEnd;
     const requestKey = `${selectedOrganization}:${analyticsTab}:${period}:${start}:${end}`;
     const cachedPayload = analyticsCacheRef.current.get(requestKey);
-    if (cachedPayload && analyticsRefreshToken === 0) {
+    if (cachedPayload) {
       setAnalyticsData((current) => ({ ...current, [analyticsTab]: cachedPayload }));
       setAnalyticsError("");
       setAnalyticsLoading(false);
       return;
     }
     const cached = analyticsLoadedRef.current[analyticsTab];
-    if (cached?.key === requestKey && analyticsData[analyticsTab] && analyticsRefreshToken === 0) {
+    if (cached?.key === requestKey && analyticsData[analyticsTab]) {
       setAnalyticsError("");
       return;
     }
@@ -1692,6 +1692,7 @@ export default function Dashboard() {
               </select>}
               <button onClick={() => {
                 if (section === "analytics") {
+                  analyticsCacheRef.current.clear();
                   analyticsLoadedRef.current[analyticsTab] = { key: "", at: 0 };
                   setAnalyticsRefreshToken((value) => value + 1);
                 } else {
