@@ -408,6 +408,8 @@ export default function Dashboard() {
   const [originFilter, setOriginFilter] = useState("all");
   const [orderAdvancedFiltersOpen, setOrderAdvancedFiltersOpen] = useState(false);
   const [financeAdvancedFiltersOpen, setFinanceAdvancedFiltersOpen] = useState(false);
+  const [productAdvancedFiltersOpen, setProductAdvancedFiltersOpen] = useState(false);
+  const [customerAdvancedFiltersOpen, setCustomerAdvancedFiltersOpen] = useState(false);
   const [orderSort, setOrderSort] = useState("recent");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [productPeriod, setProductPeriod] = useState("30d");
@@ -1596,7 +1598,8 @@ export default function Dashboard() {
     customerStart, setCustomerStart, customerEnd, setCustomerEnd, customerStats, defaultDate,
     productSearch, setProductSearch, productPeriod, setProductPeriod, productGroup, setProductGroup, productSort, setProductSort,
     productStart, setProductStart, productEnd, setProductEnd, productGroups, productSummary, filteredProductStats, setSelectedProduct,
-    productPeriodOptions, DateRangeFields, MetricCard, Empty, ProductFact, money, maskPhone, safeDate, periodDisplayLabel
+    productPeriodOptions, DateRangeFields, MetricCard, Empty, ProductFact, money, maskPhone, safeDate, periodDisplayLabel,
+    productAdvancedFiltersOpen, setProductAdvancedFiltersOpen, customerAdvancedFiltersOpen, setCustomerAdvancedFiltersOpen
   });
 
   const { renderFinance } = createFinancePanel({

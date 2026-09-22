@@ -6,7 +6,8 @@ export function createAnalyticsPanels(ctx) {
     customerStart, setCustomerStart, customerEnd, setCustomerEnd, customerStats, defaultDate,
     productSearch, setProductSearch, productPeriod, setProductPeriod, productGroup, setProductGroup, productSort, setProductSort,
     productStart, setProductStart, productEnd, setProductEnd, productGroups, productSummary, filteredProductStats, setSelectedProduct,
-    productPeriodOptions, DateRangeFields, MetricCard, Empty, ProductFact, money, maskPhone, safeDate, periodDisplayLabel
+    productPeriodOptions, DateRangeFields, MetricCard, Empty, ProductFact, money, maskPhone, safeDate, periodDisplayLabel,
+    productAdvancedFiltersOpen, setProductAdvancedFiltersOpen, customerAdvancedFiltersOpen, setCustomerAdvancedFiltersOpen
   } = ctx;
 
   const renderCustomers = () => (
@@ -24,10 +25,13 @@ export function createAnalyticsPanels(ctx) {
           <select aria-label="Período dos clientes" value={customerPeriod} onChange={(event) => setCustomerPeriod(event.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
+        </div>
+        <button type="button" onClick={() => setCustomerAdvancedFiltersOpen((value) => !value)} className="mt-3 text-xs font-semibold text-cyan-300">{customerAdvancedFiltersOpen ? "Ocultar filtros" : "Mais filtros"}</button>
+        {customerAdvancedFiltersOpen && <div className="mt-3 grid grid-cols-2 gap-2">
           <select aria-label="Ordenar clientes" value={customerSort} onChange={(event) => setCustomerSort(event.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="value_desc">Maior valor gasto</option><option value="value_asc">Menor valor gasto</option><option value="recent">Mais recentes</option>
           </select>
-        </div>
+        </div>}
         <DateRangeFields period={customerPeriod} start={customerStart} end={customerEnd} onStart={setCustomerStart} onEnd={setCustomerEnd} />
         {(customerSearch || customerPeriod !== "30d" || customerSort !== "value_desc") && <button onClick={() => { setCustomerSearch(""); setCustomerPeriod("30d"); setCustomerSort("value_desc"); setCustomerStart(defaultDate); setCustomerEnd(defaultDate); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
@@ -98,15 +102,18 @@ export function createAnalyticsPanels(ctx) {
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
           <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Buscar produto ou grupo" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
         </label>
-        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
+        <div className="mt-3 grid grid-cols-2 gap-2">
           <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); setSelectedProduct(null); }} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
+        </div>
+        <button type="button" onClick={() => setProductAdvancedFiltersOpen((value) => !value)} className="mt-3 text-xs font-semibold text-cyan-300">{productAdvancedFiltersOpen ? "Ocultar filtros" : "Mais filtros"}</button>
+        {productAdvancedFiltersOpen && <div className="mt-3 grid grid-cols-2 gap-2">
           <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Todos os grupos</option>
             {productGroups.map((group) => <option key={group} value={group}>{group}</option>)}
           </select>
-          <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="col-span-2 min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40 md:col-span-1">
+          <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="quantity">Mais vendidos</option>
             <option value="revenue">Maior faturamento</option>
             <option value="ticket">Maior ticket médio</option>
@@ -114,7 +121,7 @@ export function createAnalyticsPanels(ctx) {
             <option value="recent">Venda mais recente</option>
             <option value="low_sales">Menos vendidos</option>
           </select>
-        </div>
+        </div>}
         <DateRangeFields period={productPeriod} start={productStart} end={productEnd} onStart={setProductStart} onEnd={setProductEnd} />
         {(productSearch || productPeriod !== "30d" || productGroup !== "all" || productSort !== "revenue") && <button onClick={() => { setProductSearch(""); setProductPeriod("30d"); setProductStart(defaultDate); setProductEnd(defaultDate); setProductGroup("all"); setProductSort("revenue"); setSelectedProduct(null); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>

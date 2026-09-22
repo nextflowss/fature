@@ -18,8 +18,8 @@ export function createOverviewPanel(ctx) {
           <div><h2 className="font-semibold text-white">Período</h2></div>
           <p className="text-xs font-semibold text-cyan-300">{overviewPeriodLabel}</p>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-          <select aria-label="Período da visão geral" value={overviewPeriod} onChange={(event) => setOverviewPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <select aria-label="Período da visão geral" value={overviewPeriod} onChange={(event) => setOverviewPeriod(event.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </div>
