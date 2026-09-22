@@ -442,7 +442,10 @@ export default function Dashboard() {
       const [user, tenants] = await Promise.all([base44.auth.me(), base44.entities.Tenant.list("name", 100)]);
       return { user, tenants: Array.isArray(tenants) ? tenants : [] };
     },
-    staleTime: 300000,
+    staleTime: 900000,
+    gcTime: 3600000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const currentUser = accessQuery.data?.user;
   const availableTenants = accessQuery.data?.tenants || [];
@@ -557,7 +560,11 @@ export default function Dashboard() {
       return next;
     },
     placeholderData: (previousData) => previousData,
-    staleTime: 120000,
+    // Keep section results hot in memory. Realtime subscriptions below still
+    // invalidate and refresh the active screen when the database changes.
+    staleTime: 600000,
+    gcTime: 3600000,
+    retry: 1,
     // Realtime entity subscriptions already invalidate active data. Polling here
     // duplicated the same work and was a major source of Base44 rate pressure.
     refetchInterval: false,
@@ -596,6 +603,38 @@ export default function Dashboard() {
       unsubscribers.forEach((unsubscribe) => unsubscribe?.());
     };
   }, [selectedOrganization]);
+
+  // Warm the most-used operational screens after the first screen is ready.
+  // This makes the first navigation to Pedidos/Financeiro/Metas use cached
+  // database results immediately instead of waiting for a fresh network round trip.
+  useEffect(() => {
+    if (!selectedOrganization || accessQuery.isLoading || !dataQuery.data) return;
+    const today = dayKey(new Date());
+    const warm = async (targetSection, range = {}) => {
+      const key = ["flowcontrol-data", selectedOrganization, targetSection, range.start || "", range.end || "", range.all_history ? "all" : "range"];
+      if (queryClientInstance.getQueryData(key)) return;
+      await queryClientInstance.prefetchQuery({
+        queryKey: key,
+        staleTime: 600000,
+        gcTime: 3600000,
+        queryFn: async () => {
+          const response = await base44.functions.invoke("getDeliverySectionData", {
+            section: targetSection,
+            organization_id: selectedOrganization,
+            ...range,
+          });
+          if (response?.data?.ok) return response.data;
+          throw new Error(response?.data?.error || "DELIVERY_PREFETCH_FAILED");
+        },
+      }).catch(() => null);
+    };
+    const timer = window.setTimeout(() => {
+      void warm("orders", { start: today, end: today });
+      window.setTimeout(() => { void warm("finance", { start: today, end: today }); }, 250);
+      window.setTimeout(() => { void warm("goals"); }, 500);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [selectedOrganization, accessQuery.isLoading, dataQuery.data]);
 
   const rawData = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [] };
   // IMPORTANT: keep the scoped arrays referentially stable. Previously every
@@ -1316,11 +1355,13 @@ export default function Dashboard() {
     const end = analyticsTab === "products" ? productEnd : customerEnd;
     const requestKey = `${selectedOrganization}:${analyticsTab}:${period}:${start}:${end}`;
     const cached = analyticsLoadedRef.current[analyticsTab];
-    if (cached?.key === requestKey && Date.now() - cached.at < 30000 && analyticsData[analyticsTab]) {
+    if (cached?.key === requestKey && Date.now() - cached.at < 300000 && analyticsData[analyticsTab]) {
       setAnalyticsError("");
       return;
     }
-    setAnalyticsLoading(true);
+    // If we already have data for this tab, keep it visible while a
+    // background refresh happens instead of replacing the screen with a loading state.
+    setAnalyticsLoading(!analyticsData[analyticsTab]);
     setAnalyticsError("");
     base44.functions.invoke("getDeliveryAnalytics", { mode: analyticsTab, organization_id: selectedOrganization, period, start, end })
       .then((response) => {
