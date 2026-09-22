@@ -122,12 +122,12 @@ const operationalStateFromSource = (order, snapshot = null, events = [], history
   const candidates = [
     ...events
       .filter((event) => String(event.order_id) === String(order.order_id) && event.processing_status !== "error")
-      .map((event) => ({ status: event.status, at: event.received_at })),
+      .map((event) => ({ status: event.status, state: Number(event.status) === 4 ? "cancelled" : null, at: event.received_at })),
     ...history
       .filter((entry) => String(entry.order_id) === String(order.order_id))
-      .map((entry) => ({ status: entry.status, at: entry.event_at })),
-    ...(snapshot ? [{ status: snapshot.source_status, at: snapshot.last_source_event_at }] : []),
-  ].filter((entry) => Number.isFinite(Number(entry.status)));
+      .map((entry) => ({ status: entry.status, state: entry.operational_state || (Number(entry.status) === 4 ? "cancelled" : null), at: entry.event_at })),
+    ...(snapshot ? [{ status: snapshot.source_status, state: snapshot.operational_state, at: snapshot.last_source_event_at }] : []),
+  ].filter((entry) => Number.isFinite(Number(entry.status)) || entry.state);
   candidates.sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
   const latestSource = candidates[candidates.length - 1] || null;
   const rawPayloadStatus = Number(order?.raw_last_payload?.status);
@@ -136,21 +136,26 @@ const operationalStateFromSource = (order, snapshot = null, events = [], history
     ?? (Number.isFinite(rawPayloadStatus) ? rawPayloadStatus : undefined)
     ?? order.status
   );
+  const resolvedOperationalState = latestSource?.state || null;
   const latestAt = latestSource?.at || order.last_event_at || order.sold_at;
-  let state = null;
+  let state = resolvedOperationalState;
   let confidence = "confirmed";
   let reason = "último status recebido diretamente do webhook";
 
-  if (sourceStatus === 1) state = "received";
-  else if (sourceStatus === 2) state = "preparing";
-  else if (sourceStatus === 3) {
-    state = "ready";
-    reason = "status 3 recebido do webhook; no Next Delivery, Pronto é o estado final";
-  } else if (sourceStatus === 4) state = "cancelled";
-  else {
-    state = "awaiting_confirmation";
-    confidence = "uncertain";
-    reason = "código de status não mapeado";
+  if (!state) {
+    if (sourceStatus === 1) state = "received";
+    else if (sourceStatus === 2) state = "preparing";
+    else if (sourceStatus === 3) {
+      state = "ready";
+      reason = "status 3 recebido do webhook; no Next Delivery, Pronto é o estado final";
+    } else if (sourceStatus === 4) state = "cancelled";
+    else {
+      state = "awaiting_confirmation";
+      confidence = "uncertain";
+      reason = "código de status não mapeado";
+    }
+  } else if (state === "cancelled" && sourceStatus !== 4) {
+    reason = "estado operacional cancelado preservado pelo snapshot consolidado";
   }
 
   const age = minutesSince(latestAt);
