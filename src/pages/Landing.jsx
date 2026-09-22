@@ -80,7 +80,7 @@ export default function Landing() {
               <TrendingUp className="h-4 w-4" /> Exemplo real de leitura
             </div>
             <p className="mt-3 text-sm leading-relaxed text-slate-300">
-              Na Degustar, a torta era o produto nº 1 e a coxinha vinha em 2º. Com a onda do morango do amor, o ranking mudou. Depois, com o morango cravejado, mudou novamente.
+              Na Dgustar, a torta era o produto nº 1 e a coxinha vinha em 2º. Com a onda do morango do amor, o ranking mudou. Depois, com o morango cravejado, mudou novamente.
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-xl border border-white/8 bg-black/30 p-3"><p className="text-[10px] text-slate-500">Antes</p><strong className="mt-1 block text-xs">Torta</strong></div>
