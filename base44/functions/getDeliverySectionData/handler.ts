@@ -64,8 +64,9 @@ export async function handleRequest(req: Request) {
     const result: any = { stores: await storesPromise, orders: Array.isArray(orders) ? orders : [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [], range };
 
     if (section === "overview") {
-      [result.snapshots, result.goals] = await Promise.all([
+      [result.snapshots, result.history, result.goals] = await Promise.all([
         related(entities.OrderStateSnapshot, organizationId, orderIds, "-last_source_event_at", 5000),
+        related(entities.OrderStatusHistory, organizationId, orderIds, "-event_at", 10000),
         entities.OperationGoal.filter({ organization_id: organizationId }, "-month", 24).catch(() => []),
       ]);
     } else if (section === "orders") {
