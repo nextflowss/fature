@@ -547,7 +547,28 @@ export default function Dashboard() {
         try {
           const response = await base44.functions.invoke("getDeliverySectionData", { section, organization_id: selectedOrganization, ...serverRange });
           if (response?.data?.ok === false) throw new Error(response.data.error || "DELIVERY_DATA_FAILED");
-          if (response?.data?.ok) return response.data;
+          if (response?.data?.ok) {
+            if (section === "goals") {
+              const endpointData = response.data;
+              const missingOrders = !Array.isArray(endpointData.orders) || endpointData.orders.length === 0;
+              const missingPayables = !Array.isArray(endpointData.payables) || endpointData.payables.length === 0;
+              const missingGoals = !Array.isArray(endpointData.goals) || endpointData.goals.length === 0;
+              if (missingOrders || missingPayables || missingGoals) {
+                const [ordersFallback, payablesFallback, goalsFallback] = await Promise.all([
+                  missingOrders ? base44.entities.InstaOrder.filter({ organization_id: selectedOrganization }, "-sold_at", 5000) : Promise.resolve(endpointData.orders),
+                  missingPayables ? base44.entities.Payable.filter({ organization_id: selectedOrganization }, "-due_date", 2000) : Promise.resolve(endpointData.payables),
+                  missingGoals ? base44.entities.OperationGoal.filter({ organization_id: selectedOrganization }, "-month", 24) : Promise.resolve(endpointData.goals),
+                ]);
+                return {
+                  ...endpointData,
+                  orders: Array.isArray(ordersFallback) ? ordersFallback : endpointData.orders || [],
+                  payables: Array.isArray(payablesFallback) ? payablesFallback : endpointData.payables || [],
+                  goals: Array.isArray(goalsFallback) ? goalsFallback : endpointData.goals || [],
+                };
+              }
+            }
+            return response.data;
+          }
         } catch (error) {
           // The section endpoint is an optimization, not the source of truth.
           // If it is unavailable after a deploy, fall back to the canonical entities
