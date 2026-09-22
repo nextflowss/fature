@@ -865,17 +865,20 @@ export default function Dashboard() {
     const avgDailyRevenue = last7.length ? last7.reduce((sum, row) => sum + Number(row.vendas || 0), 0) / last7.length : 0;
     const todayRevenue = last7.find((row) => row.key === today)?.vendas || 0;
     const insights = [];
-    if (targetRevenue > 0) insights.push({ tone: paceDelta >= 0 ? "good" : "attention", title: paceDelta >= 0 ? "Meta no ritmo" : "Meta precisa de atenção", detail: paceDelta >= 0 ? `Você está ${money.format(paceDelta)} acima do ritmo esperado do mês.` : `Faltam ${money.format(Math.abs(paceDelta))} para alcançar o ritmo esperado até hoje.` });
-    if (cancelPct > maxCancel) insights.push({ tone: "danger", title: "Cancelamentos acima da meta", detail: `Atual: ${cancelPct.toFixed(1).replace(".", ",")}%\u00A0· limite definido: ${maxCancel.toFixed(1).replace(".", ",")}%` });
-    else if (monthOrders.length) insights.push({ tone: "good", title: "Cancelamentos controlados", detail: `${cancelPct.toFixed(1).replace(".", ",")}% no mês\u00A0· limite: ${maxCancel.toFixed(1).replace(".", ",")}%` });
+    if (targetRevenue > 0) insights.push({ tone: paceDelta >= 0 ? "good" : "attention", title: paceDelta >= 0 ? "Meta no ritmo" : "Meta abaixo do ritmo", detail: paceDelta >= 0 ? `${money.format(paceDelta)} acima do esperado.` : `Faltam ${money.format(Math.abs(paceDelta))} até o ritmo esperado.` });
+    if (cancelPct > maxCancel) insights.push({ tone: "danger", title: "Cancelamentos altos", detail: `${cancelPct.toFixed(1).replace(".", ",")}% no mês. Limite: ${maxCancel.toFixed(1).replace(".", ",")}%` });
+    else if (monthOrders.length) insights.push({ tone: "good", title: "Cancelamentos controlados", detail: `${cancelPct.toFixed(1).replace(".", ",")}% no mês.` });
     if (avgDailyRevenue > 0) {
       const delta = (todayRevenue / avgDailyRevenue - 1) * 100;
-      insights.push({ tone: delta >= 0 ? "good" : "neutral", title: delta >= 0 ? "Hoje acima da média" : "Hoje abaixo da média recente", detail: `${Math.abs(delta).toFixed(0)}% ${delta >= 0 ? "acima" : "abaixo"} da média diária dos últimos 7 dias.` });
+      if (todayRevenue > 0 || delta >= 0) insights.push({ tone: delta >= 0 ? "good" : "neutral", title: delta >= 0 ? "Hoje acima da média" : "Hoje abaixo da média", detail: `${Math.abs(delta).toFixed(0)}% ${delta >= 0 ? "acima" : "abaixo"} dos últimos 7 dias.` });
     }
     if (!insights.length) insights.push({ tone: "neutral", title: "Operação acompanhada", detail: "Assim que houver histórico e meta suficientes, o Next Delivery destacará o que exige sua atenção." });
     const advanced = analyticsData.decisions?.insights || [];
-    const combined = [...insights, ...advanced.filter((item) => !insights.some((existing) => existing.title === item.title))];
-    return combined.slice(0, 6);
+    const compactAdvanced = advanced
+      .filter((item) => !insights.some((existing) => existing.title === item.title))
+      .map((item) => ({ ...item, detail: String(item.detail || "").split(".")[0] + (item.detail ? "." : ""), action: undefined }));
+    const combined = [...insights, ...compactAdvanced];
+    return combined.slice(0, 4);
   }, [orders, data.goals, selectedOrganization, analyticsData.decisions]);
 
   const chartData = useMemo(() => {
