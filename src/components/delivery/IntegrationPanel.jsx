@@ -68,7 +68,7 @@ export function createIntegrationPanel(ctx) {
             <RefreshCw className={`mt-0.5 h-5 w-5 shrink-0 text-cyan-300 ${dataQuery.isFetching ? "animate-spin" : ""}`} />
             <div>
               <h2 className="font-semibold text-white">Atualização automática</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-400">Quando o webhook grava um pedido, o painel atualiza sozinho. O tempo real é priorizado e a conferência automática usa uma frequência adequada para cada tela.</p>
+              <p className="mt-1 text-sm text-slate-500">Sincronização automática</p>
             </div>
           </div>
           <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-black/15 p-3 text-xs"><span className="text-slate-500">Estado atual</span><strong className={dataQuery.isFetching ? "text-amber-300" : "text-emerald-300"}>{dataQuery.isFetching ? "Sincronizando" : "Dados atualizados"}</strong></div>
@@ -88,9 +88,9 @@ export function createIntegrationPanel(ctx) {
       />
 
       <details className="rounded-2xl border border-white/8 bg-white/[0.03] p-4 sm:p-5">
-        <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-white">Diagnóstico e conferência</h2><p className="mt-1 text-sm text-slate-500">Informações técnicas para verificar a integridade dos dados.</p></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
+        <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-white">Diagnóstico</h2></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
         <div className="mt-5"><div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div><h2 className="font-semibold text-white">Conferência dos dados</h2><p className="mt-1 text-sm text-slate-500">O painel compara o que foi salvo com o último payload de cada pedido antes de somar.</p></div>
+          <div><h2 className="font-semibold text-white">Conferência dos dados</h2></div>
           <span className="text-xs text-slate-500">{dataAudit.orders} pedido(s) reais auditados</span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -107,7 +107,7 @@ export function createIntegrationPanel(ctx) {
       <details className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.025]">
         <summary className="cursor-pointer list-none p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><div className="rounded-xl bg-violet-400/10 p-2.5 text-violet-300"><Activity className="h-5 w-5" /></div><div className="min-w-0"><h2 className="font-semibold text-white">Histórico de eventos</h2><p className="mt-0.5 truncate text-xs text-slate-500">Abra para consultar os registros recebidos do InstaDelivery</p></div></div>
+            <div className="flex min-w-0 items-center gap-3"><div className="rounded-xl bg-violet-400/10 p-2.5 text-violet-300"><Activity className="h-5 w-5" /></div><div className="min-w-0"><h2 className="font-semibold text-white">Histórico de eventos</h2></div></div>
             <span className="shrink-0 text-xs text-slate-500">{data.events.length}</span>
           </div>
         </summary>
