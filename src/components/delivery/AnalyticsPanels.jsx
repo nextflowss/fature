@@ -25,11 +25,11 @@ export function createAnalyticsPanels(ctx) {
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
           <select aria-label="Ordenar clientes" value={customerSort} onChange={(event) => setCustomerSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
-            <option value="orders_desc">Mais pedidos</option><option value="orders_asc">Menos pedidos</option><option value="value_desc">Maior valor comprado</option><option value="value_asc">Menor valor comprado</option><option value="recent">Mais recentes</option>
+            <option value="value_desc">Maior valor gasto</option><option value="value_asc">Menor valor gasto</option><option value="recent">Mais recentes</option>
           </select>
         </div>
         <DateRangeFields period={customerPeriod} start={customerStart} end={customerEnd} onStart={setCustomerStart} onEnd={setCustomerEnd} />
-        {(customerSearch || customerPeriod !== "30d" || customerSort !== "orders_desc") && <button onClick={() => { setCustomerSearch(""); setCustomerPeriod("30d"); setCustomerSort("orders_desc"); setCustomerStart(defaultDate); setCustomerEnd(defaultDate); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
+        {(customerSearch || customerPeriod !== "30d" || customerSort !== "value_desc") && <button onClick={() => { setCustomerSearch(""); setCustomerPeriod("30d"); setCustomerSort("value_desc"); setCustomerStart(defaultDate); setCustomerEnd(defaultDate); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
       </div>
 
       <section className={`rounded-2xl border p-4 sm:p-5 ${customerInsights.recurrenceRate >= 30 ? "border-emerald-400/20 bg-emerald-400/[0.05]" : "border-amber-400/20 bg-amber-400/[0.05]"}`}><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Leitura de clientes</p><h3 className="mt-1 text-lg font-bold leading-snug text-white [text-wrap:balance]">{customerInsights.recurrenceRate >= 30 ? "Sua base está gerando recompra" : "Há espaço para aumentar a recompra"}</h3><p className="mt-2 text-sm leading-relaxed text-slate-400 [text-wrap:pretty]"><strong className="text-white">{customerInsights.recurrenceRate.toFixed(1).replace(".", ",")}%</strong> dos clientes do período fizeram 2 ou mais pedidos. {customerInsights.topValue ? <span>O cliente de maior valor gerou <strong className="text-emerald-300">{money.format(customerInsights.topValue.total_spent)}</strong>.</span> : null}</p></section>
