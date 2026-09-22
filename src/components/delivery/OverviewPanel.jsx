@@ -27,9 +27,9 @@ export function createOverviewPanel(ctx) {
       </div>
 
       <section className="rounded-2xl border border-cyan-400/15 bg-gradient-to-br from-cyan-400/[0.07] to-transparent p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold text-white">Pontos de atenção</h2><Activity className="h-5 w-5 shrink-0 text-cyan-300" /></div>
+        <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold leading-snug text-white [text-wrap:balance]">Pontos de atenção</h2><Activity className="h-5 w-5 shrink-0 text-cyan-300" /></div>
         <div className="mt-4 grid gap-2.5 lg:grid-cols-3">
-          {decisionInsights.map((insight, index) => <div key={`${insight.title}-${index}`} className={`rounded-xl border p-3.5 ${insight.tone === "danger" ? "border-rose-400/20 bg-rose-400/[0.07]" : insight.tone === "attention" ? "border-amber-400/20 bg-amber-400/[0.07]" : insight.tone === "good" ? "border-emerald-400/20 bg-emerald-400/[0.06]" : insight.tone === "opportunity" ? "border-violet-400/20 bg-violet-400/[0.06]" : "border-white/10 bg-white/[0.035]"}`}><p className="text-sm font-bold text-white">{insight.title}</p><p className="mt-1 text-xs leading-4 text-slate-400">{insight.detail}</p>{insight.action && <p className="mt-2 text-[11px] font-semibold leading-4 text-cyan-200/80">{insight.action}</p>}</div>)}
+          {decisionInsights.map((insight, index) => <div key={`${insight.title}-${index}`} className={`rounded-xl border p-3.5 ${insight.tone === "danger" ? "border-rose-400/20 bg-rose-400/[0.07]" : insight.tone === "attention" ? "border-amber-400/20 bg-amber-400/[0.07]" : insight.tone === "good" ? "border-emerald-400/20 bg-emerald-400/[0.06]" : insight.tone === "opportunity" ? "border-violet-400/20 bg-violet-400/[0.06]" : "border-white/10 bg-white/[0.035]"}`}><p className="text-sm font-bold leading-snug text-white [text-wrap:balance]">{insight.title}</p><p className="mt-1 text-xs leading-relaxed text-slate-400 [text-wrap:pretty]">{insight.detail}</p>{insight.action && <p className="mt-2 text-[11px] font-semibold leading-relaxed text-cyan-200/80 [text-wrap:pretty]">{insight.action}</p>}</div>)}
         </div>
       </section>
 
@@ -59,8 +59,8 @@ export function createOverviewPanel(ctx) {
       <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="font-semibold text-white">Vendas por dia da semana</h2>
-            <p className="mt-1 text-sm text-slate-500">{weekdayMonthLabel} · faturamento bruto dos pedidos registrados no mês</p>
+            <h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Vendas por dia da semana</h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500 [text-wrap:pretty]">{weekdayMonthLabel} · faturamento bruto dos pedidos registrados no mês</p>
           </div>
           <BarChart3 className="h-5 w-5 shrink-0 text-emerald-300" />
         </div>
@@ -100,7 +100,7 @@ export function createOverviewPanel(ctx) {
         <div className="order-2 rounded-2xl border border-white/8 bg-white/[0.035] p-5">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-white">Receita líquida nos últimos 7 dias</h2>
+              <h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Receita líquida nos últimos 7 dias</h2>
               
             </div>
             <BarChart3 className="h-5 w-5 text-cyan-300" />
@@ -127,8 +127,8 @@ export function createOverviewPanel(ctx) {
         <div className="order-1 rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h2 className="font-semibold text-white">Volume de pedidos por horário</h2>
-              <p className="mt-1 text-sm text-slate-500">{overviewPeriodLabel} · {hourlyOrdersTotal} pedido(s) válido(s) com horário conhecido distribuído(s) pelas 24h</p>
+              <h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Volume de pedidos por horário</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-500 [text-wrap:pretty]">{overviewPeriodLabel} · {hourlyOrdersTotal} pedido(s) válido(s) com horário conhecido distribuído(s) pelas 24h</p>
             </div>
             <Activity className="h-5 w-5 shrink-0 text-fuchsia-300" />
           </div>
