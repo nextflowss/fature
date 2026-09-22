@@ -573,12 +573,12 @@ export default function Dashboard() {
     staleTime: 600000,
     gcTime: 3600000,
     retry: 1,
-    // Realtime entity subscriptions already invalidate active data. Polling here
-    // duplicated the same work and was a major source of Base44 rate pressure.
+    // Realtime subscriptions are the primary update path. Reconnect refreshes
+    // once so mobile users returning from a lost connection never keep stale data.
     refetchInterval: false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    refetchOnReconnect: true,
   });
 
   useEffect(() => {
@@ -606,8 +606,17 @@ export default function Dashboard() {
       base44.entities.IntegrationCredential.subscribe(invalidate),
     ];
 
+    const refreshOnResume = () => {
+      if (document.visibilityState === "visible") invalidate();
+    };
+    const refreshOnOnline = () => invalidate();
+    document.addEventListener("visibilitychange", refreshOnResume);
+    window.addEventListener("online", refreshOnOnline);
+
     return () => {
       window.clearTimeout(refreshTimer);
+      document.removeEventListener("visibilitychange", refreshOnResume);
+      window.removeEventListener("online", refreshOnOnline);
       unsubscribers.forEach((unsubscribe) => unsubscribe?.());
     };
   }, [selectedOrganization]);
