@@ -393,6 +393,7 @@ export default function Dashboard() {
   const [analyticsError, setAnalyticsError] = useState("");
   const [analyticsRefreshToken, setAnalyticsRefreshToken] = useState(0);
   const analyticsLoadedRef = useRef({ products: { key: "", at: 0 }, customers: { key: "", at: 0 } });
+  const analyticsCacheRef = useRef(new Map());
   const [selectedProductHistory, setSelectedProductHistory] = useState([]);
   const [selectedProductHistoryLoading, setSelectedProductHistoryLoading] = useState(false);
   const [overviewPeriod, setOverviewPeriod] = useState("today");
@@ -592,9 +593,18 @@ export default function Dashboard() {
       }, 80);
     };
 
+    const invalidateAnalyticsFromOrderEvent = () => {
+      // Existing analytics stay cached indefinitely. Only a NEW/UPDATED order event
+      // invalidates analytics so the next render reconciles the delta from the webhook.
+      analyticsCacheRef.current.clear();
+      analyticsLoadedRef.current = { products: { key: "", at: 0 }, customers: { key: "", at: 0 } };
+      if (section === "analytics") setAnalyticsRefreshToken((value) => value + 1);
+      invalidate();
+    };
+
     const unsubscribers = [
       base44.entities.Store.subscribe(invalidate),
-      base44.entities.InstaOrder.subscribe(invalidate),
+      base44.entities.InstaOrder.subscribe(invalidateAnalyticsFromOrderEvent),
       base44.entities.Customer.subscribe(invalidate),
       base44.entities.OrderItem.subscribe(invalidate),
       base44.entities.OrderPayment.subscribe(invalidate),
@@ -1374,8 +1384,15 @@ export default function Dashboard() {
     const start = analyticsTab === "products" ? productStart : customerStart;
     const end = analyticsTab === "products" ? productEnd : customerEnd;
     const requestKey = `${selectedOrganization}:${analyticsTab}:${period}:${start}:${end}`;
+    const cachedPayload = analyticsCacheRef.current.get(requestKey);
+    if (cachedPayload && analyticsRefreshToken === 0) {
+      setAnalyticsData((current) => ({ ...current, [analyticsTab]: cachedPayload }));
+      setAnalyticsError("");
+      setAnalyticsLoading(false);
+      return;
+    }
     const cached = analyticsLoadedRef.current[analyticsTab];
-    if (cached?.key === requestKey && Date.now() - cached.at < 300000 && analyticsData[analyticsTab]) {
+    if (cached?.key === requestKey && analyticsData[analyticsTab] && analyticsRefreshToken === 0) {
       setAnalyticsError("");
       return;
     }
@@ -1388,6 +1405,7 @@ export default function Dashboard() {
         if (cancelled) return;
         if (response?.data?.ok && response.data[analyticsTab]) {
           analyticsLoadedRef.current[analyticsTab] = { key: requestKey, at: Date.now() };
+          analyticsCacheRef.current.set(requestKey, response.data[analyticsTab]);
           setAnalyticsData((current) => ({ ...current, [analyticsTab]: response.data[analyticsTab] }));
           return;
         }
