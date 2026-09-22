@@ -132,7 +132,7 @@ export function createAnalyticsPanels(ctx) {
         <MetricCard icon={CircleDollarSign} label="Faturamento" value={money.format(productSummary.revenue)} color="green" />
         <MetricCard icon={Package} label="Unidades vendidas" value={productSummary.quantity} color="cyan" />
         <MetricCard icon={BarChart3} label="Top 5" value={`${productSummary.top5Share.toFixed(1).replace(".", ",")}%`} color="violet" />
-        <MetricCard icon={ShoppingBag} label="Campeão de faturamento" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? `1º lugar · ${money.format(productSummary.champion.revenue)} faturados` : "Sem vendas no período"} color="pink" />
+        <MetricCard icon={ShoppingBag} label="Campeão de faturamento" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? <><span>1º lugar</span><br /><span>{money.format(productSummary.champion.revenue)} faturados</span></> : "Sem vendas no período"} color="pink" />
       </div>
 
       {filteredProductStats.length ? (
