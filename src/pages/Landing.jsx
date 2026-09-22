@@ -8,7 +8,7 @@ const benefits = [
 ];
 
 export default function Landing() {
-  const go = () => { window.location.href = "/login"; };
+  const go = () => { window.location.href = "/entrar"; };
   return (
     <main className="min-h-screen bg-black text-white">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
