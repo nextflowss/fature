@@ -8,6 +8,7 @@ import ScrollToTop from './components/ScrollToTop';
 import Dashboard from '@/pages/Dashboard';
 import Login from '@/pages/Login';
 import Landing from '@/pages/Landing';
+import ResearchQuiz from '@/pages/ResearchQuiz';
 import { Toaster as SonnerToaster } from 'sonner';
 
 const AuthenticatedApp = () => {
@@ -32,6 +33,7 @@ const AuthenticatedApp = () => {
     return (
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/pesquisa" element={<ResearchQuiz />} />
         <Route path="*" element={<Login />} />
       </Routes>
     );
