@@ -124,11 +124,14 @@ const operationalStateFromSource = (order, snapshot = null, events = []) => {
     .sort((a, b) => String(a.received_at || "").localeCompare(String(b.received_at || "")));
   const latestEvent = sortedEvents[sortedEvents.length - 1] || null;
   const rawPayloadStatus = Number(order?.raw_last_payload?.status);
+  // The state snapshot is the canonical consolidated status when the raw order
+  // payload is stale. This is especially important for cancellations: a later
+  // status=4 must not be overridden by an older raw_last_payload/order.status.
   const sourceStatus = Number(
     latestEvent?.status
+    ?? snapshot?.source_status
     ?? (Number.isFinite(rawPayloadStatus) ? rawPayloadStatus : undefined)
     ?? order.status
-    ?? snapshot?.source_status
   );
   const latestAt = latestEvent?.received_at || order.last_event_at || snapshot?.last_source_event_at || order.sold_at;
   let state = null;
