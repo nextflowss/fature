@@ -136,7 +136,12 @@ const operationalStateFromSource = (order, snapshot = null, events = [], history
     ?? (Number.isFinite(rawPayloadStatus) ? rawPayloadStatus : undefined)
     ?? order.status
   );
-  const resolvedOperationalState = latestSource?.state || null;
+  // Status is derived from the newest event itself. Snapshot state must not
+  // freeze an older transition (for example Cancelado -> Pronto).
+  const latestStatus = Number(latestSource?.status);
+  const resolvedOperationalState = Number.isFinite(latestStatus)
+    ? (latestStatus === 4 ? "cancelled" : null)
+    : (latestSource?.state || null);
   const latestAt = latestSource?.at || order.last_event_at || order.sold_at;
   let state = resolvedOperationalState;
   let confidence = "confirmed";
@@ -154,8 +159,6 @@ const operationalStateFromSource = (order, snapshot = null, events = [], history
       confidence = "uncertain";
       reason = "código de status não mapeado";
     }
-  } else if (state === "cancelled" && sourceStatus !== 4) {
-    reason = "estado operacional cancelado preservado pelo snapshot consolidado";
   }
 
   const age = minutesSince(latestAt);
