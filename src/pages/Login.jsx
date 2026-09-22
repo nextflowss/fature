@@ -1,41 +1,45 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Button } from "@/components/ui/button";
-import { LogIn, Loader2, ShieldCheck } from "lucide-react";
-import AuthLayout from "@/components/AuthLayout";
-import GoogleIcon from "@/components/GoogleIcon";
-import { safeReturnTo } from "@/lib/authReturnTo";
+import { ArrowRight, Loader2, PackageOpen } from "lucide-react";
 
 export default function Login() {
   const [loading, setLoading] = useState(false);
-  // Post-login destination (e.g. the MCP OAuth consent page sends users here
-  // with returnTo so the grant flow can resume). Same-origin paths only.
-  const returnTo = safeReturnTo();
 
-  const handleGoogle = () => {
+  const handleLogin = () => {
     setLoading(true);
-    base44.auth.loginWithProvider("google", returnTo);
+    base44.auth.redirectToLogin(`${window.location.origin}/entrar`);
   };
 
   return (
-    <AuthLayout
-      icon={LogIn}
-      title="Acesse o Next Delivery"
-      subtitle="Entre com a conta Google autorizada para sua empresa."
-      footer="O acesso é liberado pelo administrador da sua empresa."
-    >
-      <Button
-        variant="outline"
-        className="w-full h-12 text-sm font-medium mb-6"
-        onClick={handleGoogle}
-      >
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Entrando...</> : "Continuar com Google"}
-      </Button>
+    <main className="min-h-screen bg-black px-4 py-8 text-white">
+      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-sm items-center justify-center">
+        <div className="w-full text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-cyan-300/20 bg-cyan-300/10 shadow-[0_0_40px_rgba(103,232,249,0.08)]">
+            <PackageOpen className="h-8 w-8 text-cyan-300" />
+          </div>
 
-      <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-        <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><div><p className="font-medium text-foreground">Acesso controlado por empresa</p><p className="mt-1 leading-6">Use o mesmo Google informado no cadastro do Next Delivery. Se sua conta ainda não estiver liberada, o sistema vai orientar você a procurar o administrador.</p></div></div>
+          <p className="mt-5 text-xs font-bold uppercase tracking-[.16em] text-cyan-300">Next Delivery</p>
+          <h1 className="mt-2 text-3xl font-black leading-tight text-balance">Acesse sua gestão</h1>
+          <p className="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
+            Entre para acompanhar sua operação em tempo real.
+          </p>
+
+          <button
+            type="button"
+            onClick={handleLogin}
+            disabled={loading}
+            className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3.5 text-sm font-black text-black transition hover:brightness-110 disabled:cursor-wait disabled:opacity-70"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {loading ? "Abrindo acesso..." : "Entrar"}
+            {!loading ? <ArrowRight className="h-4 w-4" /> : null}
+          </button>
+
+          <p className="mt-4 text-[10px] leading-relaxed text-slate-700">
+            O login seguro é concluído pelo autenticador do Base44.
+          </p>
+        </div>
       </div>
-    </AuthLayout>
+    </main>
   );
 }
