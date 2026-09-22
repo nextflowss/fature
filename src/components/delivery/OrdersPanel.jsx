@@ -1,4 +1,5 @@
-import { Search, CircleDollarSign, ShoppingBag, Truck, Store } from "lucide-react";
+import { useState } from "react";
+import { Search, CircleDollarSign, ShoppingBag, Truck, Store, ChevronDown } from "lucide-react";
 
 export function createOrdersPanel(ctx) {
   const {
@@ -9,6 +10,8 @@ export function createOrdersPanel(ctx) {
   } = ctx;
 
   const renderOrders = () => {
+    const [openMonths, setOpenMonths] = useState({});
+    const toggleMonth = (monthLabel) => setOpenMonths((current) => ({ ...current, [monthLabel]: !current[monthLabel] }));
     const toneClasses = {
       slate: "border-white/10 bg-white/[0.035] text-slate-300",
       amber: "border-amber-400/20 bg-amber-400/[0.07] text-amber-200",
@@ -73,15 +76,21 @@ export function createOrdersPanel(ctx) {
             if (!groups[key]) groups[key] = [];
             groups[key].push(order);
             return groups;
-          }, {})).map(([monthLabel, monthOrders]) => (
-            <section key={monthLabel} className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-              <div className="border-b border-white/8 px-4 py-3 sm:px-5">
-                <h3 className="text-sm font-bold capitalize text-white">{monthLabel}</h3>
-                <p className="mt-0.5 text-xs text-slate-500">{monthOrders.length} pedido(s)</p>
-              </div>
-              <OrderTable orders={monthOrders} onSelect={setSelectedOrder} />
-            </section>
-          )) : <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5"><Empty title="Nenhum pedido encontrado" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
+          }, {})).map(([monthLabel, monthOrders]) => {
+            const isOpen = Boolean(openMonths[monthLabel]);
+            return (
+              <section key={monthLabel} className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+                <button type="button" onClick={() => toggleMonth(monthLabel)} aria-expanded={isOpen} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-white/[0.025] sm:px-5">
+                  <div>
+                    <h3 className="text-sm font-bold capitalize text-white">{monthLabel}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">{monthOrders.length} pedido(s)</p>
+                  </div>
+                  <ChevronDown className={`h-5 w-5 shrink-0 text-slate-500 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                </button>
+                {isOpen && <div className="border-t border-white/8"><OrderTable orders={monthOrders} onSelect={setSelectedOrder} /></div>}
+              </section>
+            );
+          }) : <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5"><Empty title="Nenhum pedido encontrado" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
         </div>
       </div>
     );
