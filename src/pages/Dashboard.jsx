@@ -1534,16 +1534,25 @@ export default function Dashboard() {
     integration: renderIntegration,
   };
 
+  const navigateFromMenu = (id) => {
+    const toggle = document.getElementById("next-delivery-mobile-menu");
+    if (toggle) toggle.checked = false;
+    if (section === id) return;
+    // Let the native drawer close paint first; then switch the heavy dashboard section.
+    window.requestAnimationFrame(() => setSection(id));
+  };
+
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-black text-slate-200">
-      <aside className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-white/8 bg-black/95 p-5 backdrop-blur-xl transition-transform duration-150 ease-out will-change-transform lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
+      <input id="next-delivery-mobile-menu" type="checkbox" className="peer sr-only" tabIndex={-1} aria-hidden="true" />
+      <aside className="fixed inset-y-0 left-0 z-40 w-72 -translate-x-full border-r border-white/8 bg-black p-5 transition-transform duration-100 ease-out will-change-transform peer-checked:translate-x-0 lg:translate-x-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 to-fuchsia-400 font-black text-slate-950">N</div><div><p className="font-bold tracking-tight text-white">Next Delivery</p><p className="text-xs text-slate-500">Control</p></div></div>
-          <button className="lg:hidden" onClick={() => setMenuOpen(false)}><X className="h-5 w-5" /></button>
+          <label htmlFor="next-delivery-mobile-menu" aria-label="Fechar menu" className="touch-manipulation cursor-pointer p-1 lg:hidden"><X className="h-5 w-5" /></label>
         </div>
         <nav className="mt-10 space-y-1.5">
           {nav.map(({ id, label, icon: Icon }) => (
-            <button key={id} onPointerDown={() => { if (section !== id) setSection(id); setMenuOpen(false); }} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-100 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
+            <button key={id} onPointerDown={() => navigateFromMenu(id)} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-75 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
               <Icon className={`h-4.5 w-4.5 ${section === id ? "text-cyan-300" : ""}`} />{label}
             </button>
           ))}
@@ -1559,12 +1568,12 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      {menuOpen && <button aria-label="Fechar menu" className="fixed inset-0 z-30 touch-manipulation bg-black/60 lg:hidden" onPointerDown={() => setMenuOpen(false)} />}
+      <label htmlFor="next-delivery-mobile-menu" aria-label="Fechar menu" className="fixed inset-0 z-30 hidden cursor-pointer touch-manipulation bg-black/60 peer-checked:block lg:hidden" />
       <main className="relative min-w-0 max-w-full lg:ml-72">
-        <header className="sticky top-0 z-20 border-b border-white/8 bg-black/90 px-4 py-4 backdrop-blur-xl sm:px-7">
+        <header className="sticky top-0 z-20 border-b border-white/8 bg-black/95 px-4 py-4 sm:px-7">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between">
             <div className="flex items-center gap-3">
-              <button className="touch-manipulation rounded-lg p-2 hover:bg-white/5 lg:hidden" onPointerDown={() => setMenuOpen(true)}><Menu className="h-5 w-5" /></button>
+              <label htmlFor="next-delivery-mobile-menu" aria-label="Abrir menu" className="touch-manipulation cursor-pointer rounded-lg p-2 hover:bg-white/5 lg:hidden"><Menu className="h-5 w-5" /></label>
               <div><h1 className="text-lg font-bold text-white">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">Operação espelhada do InstaDelivery</p></div>
             </div>
             <div className="flex items-center gap-2">
