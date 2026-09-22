@@ -1598,7 +1598,7 @@ export default function Dashboard() {
         </div>
         <footer className="mx-auto max-w-[1500px] px-4 pb-8 sm:px-7 sm:pb-10">
           <div className="flex flex-col gap-3 border-t border-white/8 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-            <div><span className="font-semibold text-slate-300">Um produto Next</span><span className="mx-2 text-slate-700">•</span><span>Next Flows</span></div>
+            <div><span className="font-semibold text-slate-300">Um produto Next</span></div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <a href="https://instagram.com/nextflowss" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 transition hover:text-fuchsia-300"><Instagram className="h-3.5 w-3.5" />@nextflowss</a>
               <a href="https://wa.me/5598991733625" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 transition hover:text-emerald-300"><MessageCircle className="h-3.5 w-3.5" />WhatsApp (98) 99173-3625</a>
