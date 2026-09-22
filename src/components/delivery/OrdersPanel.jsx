@@ -26,7 +26,7 @@ export function createOrdersPanel(ctx) {
         <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="font-semibold text-white">Controle operacional</h2>
+              <h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Controle operacional</h2>
             </div>
             <p className="text-xs text-slate-500">{filteredOrders.length} pedido(s) exibido(s)</p>
           </div>
@@ -52,7 +52,7 @@ export function createOrdersPanel(ctx) {
             {orderStatusCards.map((card) => (
               <button key={card.value} onClick={() => setStatusFilter(card.value)} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${toneClasses[card.tone]} ${statusFilter === card.value ? "ring-2 ring-white/20" : "opacity-80"}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="truncate text-xs font-semibold">{card.label}</p>
+                  <p className="text-xs font-semibold leading-snug [text-wrap:balance]">{card.label}</p>
                   <strong className="text-lg leading-none text-white">{card.count}</strong>
                 </div>
               </button>
