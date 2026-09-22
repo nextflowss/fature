@@ -44,9 +44,10 @@ export function createOverviewPanel(ctx) {
         <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-sm font-semibold text-white">Operação</h2><Activity className="h-4 w-4 text-cyan-300" /></div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
+            { value: "all", label: "Todos", count: overviewOrders.length, tone: "border-white/10 bg-white/[0.035] text-slate-300" },
+            { value: "cancelled", label: "Cancelados", count: overviewCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
             { value: "preparing", label: "Aceitos", count: overviewPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
             { value: "ready", label: "Prontos", count: overviewReadyOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
-            { value: "cancelled", label: "Cancelados", count: overviewCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
           ].map((item) => <button key={item.value} onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter(item.value); setSection("orders"); }} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition hover:brightness-125 ${item.tone}`}><span className="truncate text-xs font-semibold">{item.label}</span><strong className="text-lg text-white">{item.count}</strong></button>)}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
