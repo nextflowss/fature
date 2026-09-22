@@ -1441,7 +1441,8 @@ export default function Dashboard() {
     overviewPeriod, setOverviewPeriod, overviewStart, setOverviewStart, overviewEnd, setOverviewEnd,
     productPeriodOptions, DateRangeFields, overviewPeriodLabel, overviewRevenue, overviewAverageTicket, overviewValidOrders, overviewCancelledOrders,
     overviewDeliveryFees, chartData, overviewReceivedOrders, overviewPreparingOrders, overviewReadyOrders, overviewCancelledValue, decisionInsights,
-    hourlyData, hourlyOrdersTotal, peakHour, secondPeakHour, overviewOrders, setOrderPeriod, setOrderStart, setOrderEnd, setStatusFilter, setSection,
+    hourlyData, hourlyOrdersTotal, peakHour, secondPeakHour, monthlyWeekdayData, monthlyWeekdayTotal, monthlyWeekdayOrders, bestWeekday, weekdayMonthLabel,
+    overviewOrders, setOrderPeriod, setOrderStart, setOrderEnd, setStatusFilter, setSection,
     setSelectedOrder, MetricCard, OrderTable, Empty, HourlyTooltip, money
   });
 
