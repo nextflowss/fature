@@ -49,23 +49,41 @@ export function createAnalyticsPanels(ctx) {
         </div>
       </div>}
 
-      {customerStats.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {customerStats.map((customer, index) => (
-          <div key={customer.id} className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-fuchsia-400/10 font-bold text-fuchsia-300">{(customer.name || "?").slice(0, 1).toUpperCase()}</div><div><span className="text-[10px] font-semibold uppercase tracking-wider text-slate-600">#{index + 1} no ranking</span><p className={`mt-1 text-[11px] font-semibold ${customer.relationship === "Frequente" ? "text-emerald-300" : customer.relationship === "Recorrente" ? "text-cyan-300" : "text-violet-300"}`}>{customer.relationship}</p></div></div>
-              <span className="text-right text-xs leading-5 text-slate-600">{customer.orders_count} pedido(s){customer.cancelled_count ? <><br /><span className="text-rose-300/70">{customer.cancelled_count} cancelado(s)</span></> : null}</span>
-            </div>
-            <h3 className="mt-4 font-semibold text-white">{customer.name || "Cliente sem nome"}</h3>
-            <p className="mt-1 text-sm text-slate-400">{maskPhone(customer.phone)}</p>
-            <div className="mt-4 border-t border-white/8 pt-4 text-sm">
-              <div className="flex justify-between"><span className="text-slate-500">Total comprado</span><strong className="text-emerald-300">{money.format(customer.total_spent)}</strong></div>
-              <div className="mt-2 flex justify-between"><span className="text-slate-500">Ticket médio</span><span className="text-slate-300">{money.format(customer.average_ticket)}</span></div>
-              <div className="mt-2 flex justify-between"><span className="text-slate-500">Último pedido</span><span className="text-slate-300">{safeDate(customer.last_order_at)}</span></div>
-            </div>
-          </div>
-        ))}
-      </div> : <Empty title="Nenhum cliente encontrado" detail="Altere o período ou a busca para visualizar outros clientes." />}
+      {customerStats.length ? <section className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-semibold text-white">Top 10 clientes</h2>
+          <span className="text-xs text-slate-500">{Math.min(customerStats.length, 10)} exibido(s)</span>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {customerStats.slice(0, 10).map((customer, index) => {
+            const medalClass = index === 0
+              ? "border-amber-400/30 bg-amber-400/[0.08] text-amber-200"
+              : index === 1
+                ? "border-slate-300/25 bg-slate-300/[0.07] text-slate-200"
+                : index === 2
+                  ? "border-orange-400/25 bg-orange-400/[0.07] text-orange-200"
+                  : "border-white/8 bg-black/15 text-slate-400";
+            return (
+              <div key={customer.id} className="rounded-xl border border-white/8 bg-black/15 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-black ${medalClass}`}>#{index + 1}</div>
+                    <div className="min-w-0">
+                      <h3 className="truncate font-semibold text-white">{customer.name || "Cliente sem nome"}</h3>
+                      <p className="mt-0.5 text-xs text-slate-500">{maskPhone(customer.phone)}</p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-right text-xs text-slate-500">{customer.orders_count} pedido(s)</span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/8 pt-3 text-sm">
+                  <div><p className="text-xs text-slate-500">Total comprado</p><strong className="mt-1 block text-emerald-300">{money.format(customer.total_spent)}</strong></div>
+                  <div className="text-right"><p className="text-xs text-slate-500">Ticket médio</p><span className="mt-1 block text-slate-300">{money.format(customer.average_ticket)}</span></div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section> : <Empty title="Nenhum cliente encontrado" detail="Altere o período ou a busca para visualizar outros clientes." />}
     </div>
   );
 
@@ -110,54 +128,34 @@ export function createAnalyticsPanels(ctx) {
         <MetricCard icon={ShoppingBag} label="Campeão de faturamento" value={productSummary.champion?.description || "—"} helper={productSummary.champion ? `1º lugar · ${money.format(productSummary.champion.revenue)} faturados` : "Sem vendas no período"} color="pink" />
       </div>
 
-      {productSummary.top5?.length ? <section className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5"><div><h2 className="font-semibold text-white">Top 5 por faturamento</h2></div><div className="mt-4 space-y-2.5">{productSummary.top5.map((item, index) => <button key={item.key || `${item.description}-${index}`} onClick={() => setSelectedProduct(item)} className="flex w-full items-center gap-3 rounded-xl border border-white/8 bg-black/20 p-3 text-left transition hover:bg-white/[0.04]"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-black ${index === 0 ? "bg-amber-400/15 text-amber-200" : "bg-white/[0.05] text-slate-300"}`}>{index + 1}º</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{item.description}</p><p className="mt-0.5 text-xs text-slate-500">{item.quantity} unidade(s) · {item.orders} pedido(s)</p></div><strong className="shrink-0 text-emerald-300">{money.format(item.revenue)}</strong></button>)}</div></section> : null}
-
       {filteredProductStats.length ? (
-        <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-          <div className="divide-y divide-white/5 md:hidden">
-            {filteredProductStats.map((item, index) => (
-              <button key={item.key} onClick={() => setSelectedProduct(item)} className="block w-full p-4 text-left transition active:bg-white/[0.05]">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs text-slate-600">#{index + 1} · {item.group_name}</p>
-                    <h3 className="mt-1 break-words font-semibold text-white">{item.description}</h3>
+        <section className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold text-white">Top 10 produtos</h2>
+            <span className="text-xs text-slate-500">{Math.min(filteredProductStats.length, 10)} exibido(s)</span>
+          </div>
+          <div className="mt-4 space-y-2.5">
+            {filteredProductStats.slice(0, 10).map((item, index) => {
+              const medalClass = index === 0
+                ? "border-amber-400/30 bg-amber-400/[0.12] text-amber-200"
+                : index === 1
+                  ? "border-slate-300/25 bg-slate-300/[0.09] text-slate-200"
+                  : index === 2
+                    ? "border-orange-400/25 bg-orange-400/[0.09] text-orange-200"
+                    : "border-white/8 bg-white/[0.04] text-slate-300";
+              return (
+                <button key={item.key || `${item.description}-${index}`} onClick={() => setSelectedProduct(item)} className="flex w-full items-center gap-3 rounded-xl border border-white/8 bg-black/20 p-3 text-left transition hover:bg-white/[0.04]">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-black ${medalClass}`}>#{index + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-white">{item.description}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{item.quantity} unidade(s) · {item.orders} pedido(s) · {item.group_name}</p>
                   </div>
                   <strong className="shrink-0 text-emerald-300">{money.format(item.revenue)}</strong>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <ProductFact label="Unidades" value={item.quantity} tone="cyan" />
-                  <ProductFact label="Pedidos" value={item.orders} />
-                  <ProductFact label="Preço médio" value={money.format(item.average_price)} />
-                  <ProductFact label="Ticket médio" value={money.format(item.average_ticket)} tone="violet" />
-                </div>
-                <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-slate-500">
-                  <span>{item.revenue_share.toFixed(1).replace(".", ",")}% do faturamento</span>
-                  <span>Última venda: {safeDate(item.last_sold_at)}</span>
-                </div>
-                <p className="mt-3 flex items-center justify-end gap-1 text-xs font-semibold text-cyan-300">Ver histórico <ChevronRight className="h-3.5 w-3.5" /></p>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[1050px] text-left text-sm">
-              <thead className="border-b border-white/8 bg-white/[0.025] text-xs uppercase tracking-wider text-slate-500">
-                <tr><th className="px-5 py-4">Produto</th><th className="px-5 py-4">Grupo</th><th className="px-5 py-4">Unidades</th><th className="px-5 py-4">Pedidos</th><th className="px-5 py-4">Preço médio</th><th className="px-5 py-4">Ticket médio</th><th className="px-5 py-4 text-right">Faturamento</th><th className="px-5 py-4 text-right">Última venda</th></tr>
-              </thead>
-              <tbody>{filteredProductStats.map((item, index) => (
-                <tr key={item.key} onClick={() => setSelectedProduct(item)} className="cursor-pointer border-b border-white/5 last:border-0 hover:bg-white/[0.025]">
-                  <td className="px-5 py-4"><span className="mr-3 text-slate-600">#{index + 1}</span><span className="font-medium text-white">{item.description}</span><p className="mt-1 pl-7 text-xs text-slate-600">{item.revenue_share.toFixed(1).replace(".", ",")}% do faturamento</p></td>
-                  <td className="px-5 py-4 text-slate-400">{item.group_name}</td>
-                  <td className="px-5 py-4 font-semibold text-cyan-300">{item.quantity}</td>
-                  <td className="px-5 py-4 text-slate-300">{item.orders}</td>
-                  <td className="px-5 py-4 text-slate-300">{money.format(item.average_price)}</td>
-                  <td className="px-5 py-4 font-semibold text-violet-300">{money.format(item.average_ticket)}</td>
-                  <td className="px-5 py-4 text-right font-semibold text-emerald-300">{money.format(item.revenue)}</td>
-                  <td className="px-5 py-4 text-right text-xs text-slate-400">{safeDate(item.last_sold_at)}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        </div>
+        </section>
       ) : (
         <Empty title="Nenhum produto encontrado" detail="Altere o período, o grupo ou a busca para visualizar outros resultados." />
       )}
