@@ -43,7 +43,6 @@ export function createOverviewPanel(ctx) {
         <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-white">Operação no período</h2><p className="mt-0.5 text-xs text-slate-500">Toque em um status para abrir os pedidos de {overviewPeriodLabel.toLowerCase()}.</p></div><Activity className="h-4 w-4 text-cyan-300" /></div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
-            { value: "received", label: "Recebidos", count: overviewReceivedOrders.length, tone: "border-amber-400/15 bg-amber-400/[0.06] text-amber-200" },
             { value: "preparing", label: "Aceitos", count: overviewPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
             { value: "ready", label: "Prontos", count: overviewReadyOrders.length, tone: "border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-200" },
             { value: "cancelled", label: "Cancelados", count: overviewCancelledOrders.length, tone: "border-rose-400/15 bg-rose-400/[0.06] text-rose-200" },
@@ -126,17 +125,7 @@ export function createOverviewPanel(ctx) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/8 bg-white/[0.035]">
-        <div className="flex items-center justify-between border-b border-white/8 p-5">
-          <div><h2 className="font-semibold text-white">Pedidos recentes</h2><p className="mt-1 text-sm text-slate-500">Últimos pedidos capturados</p></div>
-          <button onClick={() => { setOrderPeriod(overviewPeriod); setOrderStart(overviewStart); setOrderEnd(overviewEnd); setStatusFilter("all"); setSection("orders"); }} className="text-sm font-semibold text-cyan-300 hover:text-cyan-200">Ver todos</button>
-        </div>
-        {overviewOrders.length ? (
-          <OrderTable orders={[...overviewOrders].sort((a, b) => String(b.sold_at || "").localeCompare(String(a.sold_at || ""))).slice(0, 6)} onSelect={setSelectedOrder} />
-        ) : (
-          <div className="p-5"><Empty title="Nenhum pedido recebido" detail="Configure o webhook e use o botão “Enviar pedido teste” no InstaDelivery." /></div>
-        )}
-      </div>
+
     </div>
   );
 
