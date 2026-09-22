@@ -148,7 +148,7 @@ export function createAnalyticsPanels(ctx) {
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-black ${medalClass}`}>#{index + 1}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-white">{item.description}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">{item.quantity} unidade(s)\u00A0· {item.orders} pedido(s)\u00A0· {item.group_name}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{item.quantity} unidade(s)\u00A0· {item.orders} pedido(s)</p>
                   </div>
                   <strong className="shrink-0 text-emerald-300">{money.format(item.revenue)}</strong>
                 </button>
