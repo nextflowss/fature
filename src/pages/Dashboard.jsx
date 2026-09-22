@@ -420,7 +420,7 @@ export default function Dashboard() {
   const [customerStart, setCustomerStart] = useState(defaultDate);
   const [customerEnd, setCustomerEnd] = useState(defaultDate);
   const [customerSearch, setCustomerSearch] = useState("");
-  const [customerSort, setCustomerSort] = useState("orders_desc");
+  const [customerSort, setCustomerSort] = useState("value_desc");
   const [financialPeriod, setFinancialPeriod] = useState("today");
   const [financialStart, setFinancialStart] = useState(defaultDate);
   const [financialEnd, setFinancialEnd] = useState(defaultDate);
@@ -1416,7 +1416,7 @@ export default function Dashboard() {
       value_asc: (a, b) => a.total_spent - b.total_spent || a.orders_count - b.orders_count,
       recent: (a, b) => String(b.last_order_at || "").localeCompare(String(a.last_order_at || "")),
     };
-    return sourceRows.filter((customer) => !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term))).sort(sorters[customerSort] || sorters.orders_desc);
+    return sourceRows.filter((customer) => !term || [customer.name, customer.phone].some((value) => String(value || "").toLowerCase().includes(term))).sort(sorters[customerSort] || sorters.value_desc);
   }, [analyticsData.customers, customerSearch, customerSort]);
 
 
