@@ -1,9 +1,9 @@
-import { ArrowRight, BarChart3, Check, CircleDot, LineChart, PackageSearch, ShieldCheck, Smartphone, TrendingUp, Users } from "lucide-react";
+import { ArrowRight, BarChart3, Check, CircleDot, Gift, LineChart, PackageCheck, PackageSearch, ShieldCheck, Smartphone, TrendingUp, Users } from "lucide-react";
 
 const benefits = [
   { icon: BarChart3, title: "Leitura gerencial", text: "Faturamento, pedidos e financeiro em uma visão simples." },
   { icon: PackageSearch, title: "Ranking que muda com a venda", text: "Veja quais produtos estão puxando o faturamento agora." },
-  { icon: Users, title: "Clientes em destaque", text: "Acompanhe recorrência, ticket médio e quem mais compra." },
+  { icon: Users, title: "Clientes em destaque", text: "Veja quem mais compra, quem volta e quem merece uma ação de fidelização." },
   { icon: Smartphone, title: "Decisão na palma da mão", text: "Abra no celular e encontre o que importa em poucos cliques." },
 ];
 
@@ -87,6 +87,47 @@ export default function Landing() {
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
               O Next Delivery ajuda a perceber esse movimento rapidamente para ajustar destaque, produção, divulgação e decisão comercial.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-5xl px-4 pb-10 sm:px-5 sm:pb-14">
+        <div className="mb-5">
+          <p className="text-[10px] font-bold uppercase tracking-[.18em] text-cyan-300">Dados que viram ação</p>
+          <h2 className="mt-2 text-2xl font-black sm:text-3xl">Não é só acompanhar. É agir mais rápido.</h2>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-white/8 bg-white/[0.025] p-4">
+            <PackageCheck className="h-5 w-5 text-emerald-300" />
+            <h3 className="mt-3 text-sm font-bold">Reposição antes de faltar</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              Se um salgado começa a sair muito acima do normal, a gestão percebe o volume e pode mandar produzir mais antes de acabar.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/8 bg-white/[0.025] p-4">
+            <Gift className="h-5 w-5 text-cyan-300" />
+            <h3 className="mt-3 text-sm font-bold">Valorize quem mais compra</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              Identifique seus melhores clientes e use essa informação para criar brindes, vantagens ou ações para quem realmente é fiel.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/8 bg-white/[0.025] p-4">
+            <TrendingUp className="h-5 w-5 text-violet-300" />
+            <h3 className="mt-3 text-sm font-bold">Reaja ao que está vendendo agora</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              Um produto ganhou força? Você enxerga a mudança de ranking e pode ajustar destaque, divulgação e produção.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/8 bg-white/[0.025] p-4">
+            <BarChart3 className="h-5 w-5 text-amber-300" />
+            <h3 className="mt-3 text-sm font-bold">Enxergue o negócio por inteiro</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              Faturamento, cancelamentos, ticket médio, produtos e clientes reunidos para facilitar decisões operacionais e comerciais.
             </p>
           </div>
         </div>
