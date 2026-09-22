@@ -154,22 +154,12 @@ async function normalizeOrder(base44: any, payload: any, event: any, receivedAt:
   const proposedState = operationalFromSource(status, sourceOccurrence);
   const snapshotRows = await entities.OrderStateSnapshot.filter(orderQuery, "-last_source_event_at", 2).catch(() => []);
   const currentSnapshot = Array.isArray(snapshotRows) ? snapshotRows[0] : null;
-  let operational = proposedState;
-  if (currentSnapshot?.operational_state === "cancelled" && proposedState.state !== "cancelled") {
-    operational = {
-      state: currentSnapshot.operational_state,
-      label: currentSnapshot.operational_label || "Cancelado",
-      confidence: currentSnapshot.confidence || "confirmed",
-      reason: "estado final cancelado preservado contra regressão",
-    };
-  } else if (currentSnapshot && proposedState.state !== "cancelled" && (stateRank[currentSnapshot.operational_state] || 0) > (stateRank[proposedState.state] || 0)) {
-    operational = {
-      state: currentSnapshot.operational_state,
-      label: currentSnapshot.operational_label || proposedState.label,
-      confidence: currentSnapshot.confidence || proposedState.confidence,
-      reason: "estado operacional mais avançado preservado contra evento regressivo",
-    };
-  }
+
+  // The newest source event is authoritative. Any later valid status change
+  // must replace the previous operational state, regardless of direction:
+  // Aceito -> Pronto, Pronto -> Cancelado, Cancelado -> Pronto, etc.
+  // We still keep the full history below, but never freeze an older state.
+  const operational = proposedState;
 
   await upsert(entities.OrderStateSnapshot, orderQuery, {
     ...orderQuery,
