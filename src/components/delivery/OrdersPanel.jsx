@@ -24,7 +24,6 @@ export function createOrdersPanel(ctx) {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="font-semibold text-white">Controle operacional</h2>
-              <p className="mt-1 text-sm text-slate-500">Filtre por status, modalidade, origem e período.</p>
             </div>
             <p className="text-xs text-slate-500">{filteredOrders.length} pedido(s) exibido(s)</p>
           </div>
@@ -53,22 +52,17 @@ export function createOrdersPanel(ctx) {
                   <p className="truncate text-xs font-semibold">{card.label}</p>
                   <strong className="text-lg leading-none text-white">{card.count}</strong>
                 </div>
-                <p className="mt-1 truncate text-[10px] text-slate-500">{card.helper}</p>
               </button>
             ))}
-          </div>
-
-          <div className="mt-3 rounded-xl border border-white/8 bg-black/10 px-3 py-2.5 text-[11px] leading-5 text-slate-500">
-            <span className="font-semibold text-slate-300">Fluxo do webhook:</span> Recebido → Aceito → Pronto. No Next Delivery, <strong className="text-emerald-300">Pronto é o estado final</strong>. Cancelados ficam separados.
           </div>
 
           {filtersActive && <button onClick={() => { setSearch(""); setStatusFilter("all"); setOrderPeriod("today"); setOrderStart(defaultDate); setOrderEnd(defaultDate); setServiceFilter("all"); setOriginFilter("all"); setOrderSort("recent"); }} className="mt-3 text-xs font-semibold text-cyan-300 hover:text-cyan-200">Limpar filtros</button>}
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(orderSummary.revenue)} helper={`${periodDisplayLabel(orderPeriod, orderStart, orderEnd)} · cancelados excluídos`} color="green" />
-          <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={orderSummary.valid} helper={`${orderSummary.total} recebido(s) no período`} color="cyan" />
-          <MetricCard icon={Truck} label="Delivery" value={orderSummary.delivery} helper="Com endereço ou taxa de entrega" color="violet" />
+          <MetricCard icon={CircleDollarSign} label="Receita líquida" value={money.format(orderSummary.revenue)} color="green" />
+          <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={orderSummary.valid} color="cyan" />
+          <MetricCard icon={Truck} label="Delivery" value={orderSummary.delivery} color="violet" />
           <MetricCard icon={Store} label="Retirada" value={orderSummary.pickup + orderSummary.counter_express} helper={`${orderSummary.pickup} Retirada balcão · ${orderSummary.counter_express} Balcão Express${orderSummary.table ? ` · ${orderSummary.table} Mesa` : ""}`} color="pink" />
         </div>
 
