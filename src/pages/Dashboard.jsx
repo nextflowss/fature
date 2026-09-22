@@ -320,9 +320,9 @@ function MetricCard({ icon: Icon, label, value, helper, color = "cyan" }) {
       <div className={`mb-3 inline-flex rounded-xl border bg-gradient-to-br p-2.5 sm:mb-5 ${colors[color]}`}>
         <Icon className="h-5 w-5" />
       </div>
-      <p className="text-sm text-slate-400">{label}</p>
-      <p className={`mt-1 break-words text-xl font-bold tracking-tight sm:text-2xl ${valueColors[color] || "text-white"}`}>{value}</p>
-      <p className="mt-2 text-xs leading-5 text-slate-500">{helper}</p>
+      <p className="text-sm leading-snug text-slate-400 [text-wrap:balance]">{label}</p>
+      <p className={`mt-1 break-words text-xl font-bold leading-tight tracking-tight sm:text-2xl ${valueColors[color] || "text-white"}`}>{value}</p>
+      <p className="mt-2 text-xs leading-relaxed text-slate-500 [text-wrap:pretty]">{helper}</p>
     </div>
   );
 }
@@ -339,8 +339,8 @@ function Empty({ title, detail }) {
   return (
     <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
       <Database className="mb-3 h-8 w-8 text-slate-600" />
-      <p className="font-semibold text-slate-200">{title}</p>
-      <p className="mt-1 max-w-md text-sm text-slate-500">{detail}</p>
+      <p className="font-semibold leading-snug text-slate-200 [text-wrap:balance]">{title}</p>
+      <p className="mt-1 max-w-md text-sm leading-relaxed text-slate-500 [text-wrap:pretty]">{detail}</p>
     </div>
   );
 }
@@ -1590,7 +1590,7 @@ export default function Dashboard() {
           <div className="mx-auto flex max-w-[1500px] items-center justify-between">
             <div className="flex items-center gap-3">
               <label htmlFor="next-delivery-mobile-menu" aria-label="Abrir menu" className="touch-manipulation cursor-pointer rounded-lg p-2 hover:bg-white/5 lg:hidden"><Menu className="h-5 w-5" /></label>
-              <div><h1 className="text-lg font-bold text-white">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">Operação espelhada do InstaDelivery</p></div>
+              <div><h1 className="text-lg font-bold leading-tight text-white [text-wrap:balance]">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">Operação espelhada do InstaDelivery</p></div>
             </div>
             <div className="flex items-center gap-2">
               {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:max-w-[220px]">
