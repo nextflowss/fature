@@ -550,13 +550,13 @@ export default function Dashboard() {
       return next;
     },
     placeholderData: (previousData) => previousData,
-    staleTime: section === "overview" || section === "orders" ? 15000 : 30000,
+    staleTime: 120000,
     // Realtime entity subscriptions already invalidate active data. Polling here
     // duplicated the same work and was a major source of Base44 rate pressure.
     refetchInterval: false,
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   useEffect(() => {
@@ -1467,14 +1467,14 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-black text-slate-200">
-      <aside className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-white/8 bg-black/95 p-5 backdrop-blur-xl transition-transform lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-white/8 bg-black/95 p-5 backdrop-blur-xl transition-transform duration-150 ease-out will-change-transform lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 to-fuchsia-400 font-black text-slate-950">N</div><div><p className="font-bold tracking-tight text-white">Next Delivery</p><p className="text-xs text-slate-500">Control</p></div></div>
           <button className="lg:hidden" onClick={() => setMenuOpen(false)}><X className="h-5 w-5" /></button>
         </div>
         <nav className="mt-10 space-y-1.5">
           {nav.map(({ id, label, icon: Icon }) => (
-            <button key={id} onClick={() => { setSection(id); setMenuOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
+            <button key={id} onPointerDown={() => { if (section !== id) setSection(id); setMenuOpen(false); }} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-100 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
               <Icon className={`h-4.5 w-4.5 ${section === id ? "text-cyan-300" : ""}`} />{label}
             </button>
           ))}
@@ -1490,12 +1490,12 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      {menuOpen && <button aria-label="Fechar menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setMenuOpen(false)} />}
+      {menuOpen && <button aria-label="Fechar menu" className="fixed inset-0 z-30 touch-manipulation bg-black/60 lg:hidden" onPointerDown={() => setMenuOpen(false)} />}
       <main className="relative min-w-0 max-w-full lg:ml-72">
         <header className="sticky top-0 z-20 border-b border-white/8 bg-black/90 px-4 py-4 backdrop-blur-xl sm:px-7">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between">
             <div className="flex items-center gap-3">
-              <button className="rounded-lg p-2 hover:bg-white/5 lg:hidden" onClick={() => setMenuOpen(true)}><Menu className="h-5 w-5" /></button>
+              <button className="touch-manipulation rounded-lg p-2 hover:bg-white/5 lg:hidden" onPointerDown={() => setMenuOpen(true)}><Menu className="h-5 w-5" /></button>
               <div><h1 className="text-lg font-bold text-white">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">Operação espelhada do InstaDelivery</p></div>
             </div>
             <div className="flex items-center gap-2">
