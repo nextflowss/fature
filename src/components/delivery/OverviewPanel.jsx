@@ -15,7 +15,7 @@ export function createOverviewPanel(ctx) {
     <div className="space-y-6">
       <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div><h2 className="font-semibold text-white">Período do dashboard</h2><p className="mt-1 text-sm text-slate-500">Todos os cards e gráficos abaixo acompanham este período.</p></div>
+          <div><h2 className="font-semibold text-white">Período</h2></div>
           <p className="text-xs font-semibold text-cyan-300">{overviewPeriodLabel}</p>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
@@ -27,21 +27,21 @@ export function createOverviewPanel(ctx) {
       </div>
 
       <section className="rounded-2xl border border-cyan-400/15 bg-gradient-to-br from-cyan-400/[0.07] to-transparent p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">Poder de decisão</p><h2 className="mt-1 text-lg font-bold text-white">Hoje, fique de olho</h2><p className="mt-1 text-sm text-slate-500">O Next Delivery cruza meta, vendas, produtos, clientes e cancelamentos para mostrar onde agir primeiro.</p></div><Activity className="mt-1 h-5 w-5 shrink-0 text-cyan-300" /></div>
+        <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold text-white">Pontos de atenção</h2><Activity className="h-5 w-5 shrink-0 text-cyan-300" /></div>
         <div className="mt-4 grid gap-2.5 lg:grid-cols-3">
-          {decisionInsights.map((insight, index) => <div key={`${insight.title}-${index}`} className={`rounded-xl border p-3.5 ${insight.tone === "danger" ? "border-rose-400/20 bg-rose-400/[0.07]" : insight.tone === "attention" ? "border-amber-400/20 bg-amber-400/[0.07]" : insight.tone === "good" ? "border-emerald-400/20 bg-emerald-400/[0.06]" : insight.tone === "opportunity" ? "border-violet-400/20 bg-violet-400/[0.06]" : "border-white/10 bg-white/[0.035]"}`}><p className="text-sm font-bold text-white">{insight.title}</p><p className="mt-1 text-xs leading-5 text-slate-400">{insight.detail}</p>{insight.action && <p className="mt-2 border-t border-white/8 pt-2 text-[11px] font-medium leading-5 text-cyan-200/80"><strong>Ação:</strong> {insight.action}</p>}</div>)}
+          {decisionInsights.map((insight, index) => <div key={`${insight.title}-${index}`} className={`rounded-xl border p-3.5 ${insight.tone === "danger" ? "border-rose-400/20 bg-rose-400/[0.07]" : insight.tone === "attention" ? "border-amber-400/20 bg-amber-400/[0.07]" : insight.tone === "good" ? "border-emerald-400/20 bg-emerald-400/[0.06]" : insight.tone === "opportunity" ? "border-violet-400/20 bg-violet-400/[0.06]" : "border-white/10 bg-white/[0.035]"}`}><p className="text-sm font-bold text-white">{insight.title}</p><p className="mt-1 text-xs leading-4 text-slate-400">{insight.detail}</p>{insight.action && <p className="mt-2 text-[11px] font-semibold leading-4 text-cyan-200/80">{insight.action}</p>}</div>)}
         </div>
       </section>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <MetricCard icon={CircleDollarSign} label="Receita" value={money.format(overviewRevenue)} helper={`${overviewPeriodLabel} · cancelados excluídos`} color="green" />
-        <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={overviewValidOrders.length} helper={`${overviewOrders.length} pedido(s) no período`} color="cyan" />
-        <MetricCard icon={BarChart3} label="Ticket médio" value={money.format(overviewAverageTicket)} helper="Somente pedidos válidos" color="violet" />
-        <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(overviewDeliveryFees)} helper={`Pedidos válidos · ${overviewPeriodLabel}`} color="pink" />
+        <MetricCard icon={CircleDollarSign} label="Receita" value={money.format(overviewRevenue)} color="green" />
+        <MetricCard icon={ShoppingBag} label="Pedidos válidos" value={overviewValidOrders.length} color="cyan" />
+        <MetricCard icon={BarChart3} label="Ticket médio" value={money.format(overviewAverageTicket)} color="violet" />
+        <MetricCard icon={Truck} label="Taxas de entrega" value={money.format(overviewDeliveryFees)} color="pink" />
       </div>
 
       <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
-        <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-white">Operação no período</h2><p className="mt-0.5 text-xs text-slate-500">Toque em um status para abrir os pedidos de {overviewPeriodLabel.toLowerCase()}.</p></div><Activity className="h-4 w-4 text-cyan-300" /></div>
+        <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-sm font-semibold text-white">Operação</h2><Activity className="h-4 w-4 text-cyan-300" /></div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {[
             { value: "preparing", label: "Aceitos", count: overviewPreparingOrders.length, tone: "border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-200" },
@@ -92,7 +92,7 @@ export function createOverviewPanel(ctx) {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-1 text-center text-[11px] text-slate-600">Segunda a domingo · acumulado do mês · inclui registros históricos recuperados dos relatórios InstaDelivery</p>
+        
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
@@ -100,7 +100,7 @@ export function createOverviewPanel(ctx) {
           <div className="mb-6 flex items-center justify-between">
             <div>
               <h2 className="font-semibold text-white">Receita líquida nos últimos 7 dias</h2>
-              <p className="mt-1 text-sm text-slate-500">Pedidos cancelados não entram no gráfico</p>
+              
             </div>
             <BarChart3 className="h-5 w-5 text-cyan-300" />
           </div>
@@ -162,7 +162,7 @@ export function createOverviewPanel(ctx) {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-1 text-center text-[11px] text-slate-600">Soma das barras: {hourlyOrdersTotal} pedido(s) · horários de Brasília · cancelados e registros históricos sem horário excluídos</p>
+          
         </div>
       </div>
 
