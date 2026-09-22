@@ -8,7 +8,9 @@ const benefits = [
 ];
 
 export default function Landing() {
-  const go = () => { window.location.href = "/entrar"; };
+  const whatsappUrl = "https://wa.me/559891733625?text=" + encodeURIComponent("Oi! Tenho interesse em assinar o Next Delivery por R$ 29,90/mês. Gostaria de saber como faço para ativar meu acesso.");
+  const subscribe = () => { window.open(whatsappUrl, "_blank", "noopener,noreferrer"); };
+  const login = () => { window.location.href = "/entrar"; };
 
   return (
     <main className="min-h-screen bg-black text-white">
@@ -18,7 +20,7 @@ export default function Landing() {
             <strong className="text-base sm:text-lg">Next Delivery</strong>
             <p className="text-[10px] text-slate-500">Gestão em tempo real</p>
           </div>
-          <button onClick={go} className="rounded-xl border border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/5">
+          <button onClick={login} className="rounded-xl border border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/5">
             Entrar
           </button>
         </div>
@@ -45,7 +47,7 @@ export default function Landing() {
             <strong className="text-4xl font-black sm:text-5xl">R$ 29,90</strong>
             <span className="pb-1 text-xs text-slate-500">/mês</span>
           </div>
-          <button onClick={go} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-black transition hover:brightness-110">
+          <button onClick={subscribe} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-black transition hover:brightness-110">
             Quero acessar o Next Delivery <ArrowRight className="h-4 w-4" />
           </button>
         </div>
@@ -159,7 +161,7 @@ export default function Landing() {
           <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-slate-400 sm:text-sm">
             Gestão em tempo real para acompanhar, comparar e decidir com mais clareza.
           </p>
-          <button onClick={go} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-black">
+          <button onClick={subscribe} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-black">
             Assinar por R$ 29,90/mês <ArrowRight className="h-4 w-4" />
           </button>
           <div className="mt-3 flex items-center justify-center gap-2 text-[10px] text-slate-500">
