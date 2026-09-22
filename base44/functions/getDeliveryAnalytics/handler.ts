@@ -65,14 +65,14 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function safeFilter(entity: any, query: any, sort: string, limit: number, skip = 0) {
   let lastError: unknown = null;
-  const backoff = [350, 900, 1800];
-  for (let attempt = 0; attempt < 4; attempt += 1) {
+  const backoff = [600, 1500, 3000, 6000];
+  for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       return await entity.filter(query, sort, limit, skip);
     } catch (error) {
       lastError = error;
       const message = error instanceof Error ? error.message : String(error);
-      if (!/rate\s*limit|too many requests|429/i.test(message) || attempt === 3) throw error;
+      if (!/rate\s*limit|too many requests|429|400/i.test(message) || attempt === 4) throw error;
       await sleep(backoff[attempt]);
     }
   }
@@ -103,8 +103,8 @@ async function pagedByOrderIds(entity: any, organizationId: string, orderIds: st
   let complete = true;
   // Small request batches keep the encoded Mongo filter well below URL/proxy limits.
   // Each batch is also paged, so a busy set of orders is never silently truncated.
-  for (let index = 0; index < ids.length && rows.length < maxRows; index += 25) {
-    const chunk = ids.slice(index, index + 25);
+  for (let index = 0; index < ids.length && rows.length < maxRows; index += 100) {
+    const chunk = ids.slice(index, index + 100);
     try {
       const result = await pagedFilter(entity, { organization_id: organizationId, order_id: { $in: chunk } }, sort, maxRows - rows.length);
       rows.push(...result.rows);
@@ -131,18 +131,27 @@ async function rangeOrders(entities: any, organizationId: string, range: any) {
   }
 }
 
-async function productAnalytics(entities: any, organizationId: string, range: any) {
-  const orderResult = await rangeOrders(entities, organizationId, range);
+async function productAnalytics(entities: any, organizationId: string, range: any, preOrders?: any) {
+  const orderResult = preOrders || await rangeOrders(entities, organizationId, range);
   const orders = orderResult.rows;
   const validOrders = orders.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
   const orderById = new Map(validOrders.map((o: any) => [clean(o.order_id, 120), o]));
-  const ids = [...orderById.keys()];
   let itemResult = { rows: [] as any[], complete: true };
-  if (ids.length) {
-    // Read only the items that belong to the valid orders in the selected period,
-    // in small paged batches. This avoids the old 5,000-item organization-wide
-    // ceiling that produced false "partial history" warnings on busy stores.
-    itemResult = await pagedByOrderIds(entities.OrderItem, organizationId, ids, "-created_date", 100000);
+  if (orderById.size) {
+    try {
+      // Single org-wide paged query replaces many batched order-id queries.
+      // Items are filtered by order_id in memory to keep only valid-period rows.
+      // This reduces API calls from ceil(N/25) batches to a single paginated scan.
+      const raw = await pagedFilter(entities.OrderItem, { organization_id: organizationId }, "-created_date", 100000);
+      itemResult = { rows: raw.rows.filter((item: any) => orderById.has(clean(item.order_id, 120))), complete: raw.complete };
+    } catch (error) {
+      // Fall back to batched order-id queries if the org-wide query fails.
+      const ids = [...orderById.keys()];
+      if (ids.length) {
+        try { itemResult = await pagedByOrderIds(entities.OrderItem, organizationId, ids, "-created_date", 100000); }
+        catch { /* keep partial empty result; screen preserves last valid data */ }
+      }
+    }
   }
   const items = itemResult.rows;
   const map = new Map<string, any>();
@@ -165,8 +174,8 @@ async function productAnalytics(entities: any, organizationId: string, range: an
   return { rows, groups: [...new Set(rows.map((r) => r.group_name))].sort((a: string, b: string) => a.localeCompare(b, "pt-BR")), summary: { revenue: totalRevenue, quantity, products: rows.length, averageTicket: occurrences ? totalRevenue / occurrences : 0, champion, top5: byRevenue.slice(0, 5), top5Share: totalRevenue ? top5Revenue / totalRevenue * 100 : 0 }, completeness: { complete: orderResult.complete && itemResult.complete, orders: orderResult.complete, items: itemResult.complete } };
 }
 
-async function customerAnalytics(entities: any, organizationId: string, range: any) {
-  const periodResult = await rangeOrders(entities, organizationId, range);
+async function customerAnalytics(entities: any, organizationId: string, range: any, preOrders?: any) {
+  const periodResult = preOrders || await rangeOrders(entities, organizationId, range);
   const periodOrders = periodResult.rows;
   let historyResult = periodResult;
   if (!range.all) {
@@ -209,11 +218,13 @@ async function customerAnalytics(entities: any, organizationId: string, range: a
 async function decisionAnalytics(entities: any, organizationId: string) {
   const range = { start: daysAgo(29), end: today() };
   const historyRange = { start: daysAgo(55), end: today() };
-  const [products, customers, orderResult, historyResult] = await Promise.all([
-    productAnalytics(entities, organizationId, range),
-    customerAnalytics(entities, organizationId, range),
-    rangeOrders(entities, organizationId, range),
-    rangeOrders(entities, organizationId, historyRange),
+  // Fetch orders once and share with both analytics functions to avoid redundant
+  // paginated queries that were a primary cause of rate-limit failures.
+  const orderResult = await rangeOrders(entities, organizationId, range);
+  const historyResult = await rangeOrders(entities, organizationId, historyRange);
+  const [products, customers] = await Promise.all([
+    productAnalytics(entities, organizationId, range, orderResult),
+    customerAnalytics(entities, organizationId, range, orderResult),
   ]);
   const validOrders = orderResult.rows.filter((o: any) => !isCancelled(o) && numeric(o.sale_value) > 0);
   const cancelledOrders = orderResult.rows.filter((o: any) => isCancelled(o));

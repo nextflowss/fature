@@ -20,11 +20,11 @@ export function createAnalyticsPanels(ctx) {
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
           <input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Buscar cliente ou telefone" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
         </label>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-          <select aria-label="Período dos clientes" value={customerPeriod} onChange={(event) => setCustomerPeriod(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <select aria-label="Período dos clientes" value={customerPeriod} onChange={(event) => setCustomerPeriod(event.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <select aria-label="Ordenar clientes" value={customerSort} onChange={(event) => setCustomerSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Ordenar clientes" value={customerSort} onChange={(event) => setCustomerSort(event.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="value_desc">Maior valor gasto</option><option value="value_asc">Menor valor gasto</option><option value="recent">Mais recentes</option>
           </select>
         </div>
@@ -98,15 +98,15 @@ export function createAnalyticsPanels(ctx) {
           <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
           <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Buscar produto ou grupo" className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/40" />
         </label>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-          <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); setSelectedProduct(null); }} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
+          <select aria-label="Período dos produtos" value={productPeriod} onChange={(event) => { setProductPeriod(event.target.value); setProductGroup("all"); setSelectedProduct(null); }} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             {productPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Grupo dos produtos" value={productGroup} onChange={(event) => setProductGroup(event.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
             <option value="all">Todos os grupos</option>
             {productGroups.map((group) => <option key={group} value={group}>{group}</option>)}
           </select>
-          <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-cyan-400/40">
+          <select aria-label="Classificação dos produtos" value={productSort} onChange={(event) => setProductSort(event.target.value)} className="col-span-2 min-w-0 rounded-lg border border-white/10 bg-black px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40 md:col-span-1">
             <option value="quantity">Mais vendidos</option>
             <option value="revenue">Maior faturamento</option>
             <option value="ticket">Maior ticket médio</option>
