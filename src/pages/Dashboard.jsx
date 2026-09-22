@@ -835,6 +835,40 @@ export default function Dashboard() {
   const peakHour = rankedHourlyData[0] || null;
   const secondPeakHour = rankedHourlyData[1] || null;
 
+  const monthlyWeekdayData = useMemo(() => {
+    const currentMonth = dayKey(new Date()).slice(0, 7);
+    const buckets = [
+      { dayIndex: 1, label: "Segunda", vendas: 0, pedidos: 0 },
+      { dayIndex: 2, label: "Terça", vendas: 0, pedidos: 0 },
+      { dayIndex: 3, label: "Quarta", vendas: 0, pedidos: 0 },
+      { dayIndex: 4, label: "Quinta", vendas: 0, pedidos: 0 },
+      { dayIndex: 5, label: "Sexta", vendas: 0, pedidos: 0 },
+      { dayIndex: 6, label: "Sábado", vendas: 0, pedidos: 0 },
+      { dayIndex: 0, label: "Domingo", vendas: 0, pedidos: 0 },
+    ];
+
+    // O relatório oficial de "melhores dias" usa faturamento bruto dos pedidos.
+    // Mantemos a mesma base aqui para o gráfico fechar exatamente com o relatório.
+    orders.forEach((order) => {
+      const key = dayKey(order.sold_at);
+      if (!key || !key.startsWith(currentMonth)) return;
+      const weekday = new Date(`${key}T12:00:00-03:00`).getDay();
+      const bucket = buckets.find((row) => row.dayIndex === weekday);
+      if (!bucket) return;
+      bucket.vendas += Number(order.sale_value || 0);
+      bucket.pedidos += 1;
+    });
+
+    return buckets.map(({ dayIndex, ...row }) => row);
+  }, [orders]);
+
+  const monthlyWeekdayTotal = monthlyWeekdayData.reduce((sum, row) => sum + row.vendas, 0);
+  const monthlyWeekdayOrders = monthlyWeekdayData.reduce((sum, row) => sum + row.pedidos, 0);
+  const bestWeekday = [...monthlyWeekdayData].sort((a, b) => b.vendas - a.vendas || b.pedidos - a.pedidos)[0] || null;
+  const weekdayMonthLabel = new Intl.DateTimeFormat("pt-BR", {
+    month: "long", year: "numeric", timeZone: "America/Sao_Paulo",
+  }).format(new Date());
+
   const financialPaymentRows = useMemo(() => {
     const paymentsByOrder = new Map();
     const cancellationByOrder = new Map();
