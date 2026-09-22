@@ -54,7 +54,7 @@ const maskDocument = (value = "") => {
 };
 const isCancelled = (order) => order?._operational?.state === "cancelled" || Number(order?.status) === 4 || /cancel/i.test(String(order?.status_label || ""));
 const orderStatusLabel = (status, label) => {
-  const known = { 1: "Recebido", 2: "Aceito / em preparação", 3: "Pronto", 4: "Cancelado" };
+  const known = { 1: "Recebido", 2: "Aceito\u00A0/ em preparação", 3: "Pronto", 4: "Cancelado" };
   return known[Number(status)] || label || `Status ${status ?? "—"}`;
 };
 const orderHasDeliveryAddress = (order) => {
@@ -97,7 +97,7 @@ const orderServiceType = (order) => orderFulfillmentType(order) === "delivery"
     : "unknown";
 const operationalLabels = {
   received: "Recebido",
-  preparing: "Aceito / em preparação",
+  preparing: "Aceito\u00A0/ em preparação",
   ready: "Pronto",
   out_for_delivery: "Pronto",
   completed: "Pronto",
@@ -183,8 +183,8 @@ const paymentMethodLabels = {
   "15": "Boleto bancário",
   "16": "Depósito bancário",
   "17": "PIX",
-  "18": "Transferência / carteira digital",
-  "19": "Fidelidade / cashback / crédito virtual",
+  "18": "Transferência\u00A0/ carteira digital",
+  "19": "Fidelidade\u00A0/ cashback\u00A0/ crédito virtual",
   "90": "Sem pagamento",
   "99": "Outros",
 };
@@ -196,8 +196,8 @@ const paymentMethodLabel = (code) => {
 };
 const originLabels = {
   "1": "Cardápio online",
-  "2": "PDV / lançamento manual",
-  "99": "Teste / origem não mapeada",
+  "2": "PDV\u00A0/ lançamento manual",
+  "99": "Teste\u00A0/ origem não mapeada",
 };
 const orderOriginKey = (order) => order?.marketplace_id
   ? `marketplace:${order.marketplace_id}`
@@ -858,8 +858,8 @@ export default function Dashboard() {
     const todayRevenue = last7.find((row) => row.key === today)?.vendas || 0;
     const insights = [];
     if (targetRevenue > 0) insights.push({ tone: paceDelta >= 0 ? "good" : "attention", title: paceDelta >= 0 ? "Meta no ritmo" : "Meta precisa de atenção", detail: paceDelta >= 0 ? `Você está ${money.format(paceDelta)} acima do ritmo esperado do mês.` : `Faltam ${money.format(Math.abs(paceDelta))} para alcançar o ritmo esperado até hoje.` });
-    if (cancelPct > maxCancel) insights.push({ tone: "danger", title: "Cancelamentos acima da meta", detail: `Atual: ${cancelPct.toFixed(1).replace(".", ",")}% · limite definido: ${maxCancel.toFixed(1).replace(".", ",")}%` });
-    else if (monthOrders.length) insights.push({ tone: "good", title: "Cancelamentos controlados", detail: `${cancelPct.toFixed(1).replace(".", ",")}% no mês · limite: ${maxCancel.toFixed(1).replace(".", ",")}%` });
+    if (cancelPct > maxCancel) insights.push({ tone: "danger", title: "Cancelamentos acima da meta", detail: `Atual: ${cancelPct.toFixed(1).replace(".", ",")}%\u00A0· limite definido: ${maxCancel.toFixed(1).replace(".", ",")}%` });
+    else if (monthOrders.length) insights.push({ tone: "good", title: "Cancelamentos controlados", detail: `${cancelPct.toFixed(1).replace(".", ",")}% no mês\u00A0· limite: ${maxCancel.toFixed(1).replace(".", ",")}%` });
     if (avgDailyRevenue > 0) {
       const delta = (todayRevenue / avgDailyRevenue - 1) * 100;
       insights.push({ tone: delta >= 0 ? "good" : "neutral", title: delta >= 0 ? "Hoje acima da média" : "Hoje abaixo da média recente", detail: `${Math.abs(delta).toFixed(0)}% ${delta >= 0 ? "acima" : "abaixo"} da média diária dos últimos 7 dias.` });
@@ -1511,7 +1511,7 @@ export default function Dashboard() {
     { value: "all", label: "Todos", helper: "No período", count: orderSummary.total, tone: "slate" },
     { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
     { value: "preparing", label: "Aceitos", helper: "Em preparação", count: orderSummary.preparing, tone: "cyan" },
-    { value: "ready", label: "Prontos", helper: "Finalizados / concluídos", count: orderSummary.ready, tone: "emerald" },
+    { value: "ready", label: "Prontos", helper: "Finalizados\u00A0/ concluídos", count: orderSummary.ready, tone: "emerald" },
     ...(statusFilter === "received" ? [{ value: "received", label: "Recebidos", helper: "Ainda não aceitos", count: orderSummary.received, tone: "amber" }] : []),
   ];
 
@@ -1706,7 +1706,7 @@ export default function Dashboard() {
               <Detail label="Taxa de entrega" value={money.format(Number(selectedOrder.delivery_fee || 0))} />
               <Detail label="Cliente" value={selectedOrder.customer_name || "—"} />
               <Detail label="Telefone" value={maskPhone(selectedOrder.customer_phone)} />
-              <Detail label="Origem do pedido" value={`${orderOriginLabel(selectedOrder)}${selectedOrder.origin == null ? "" : ` · código ${selectedOrder.origin}`}`} />
+              <Detail label="Origem do pedido" value={`${orderOriginLabel(selectedOrder)}${selectedOrder.origin == null ? "" : `\u00A0· código ${selectedOrder.origin}`}`} />
               {orderServiceType(selectedOrder) === "delivery" && <Detail label="Responsável pela entrega" value={Number(selectedOrder.delivery_responsible) === 2 ? "Marketplace" : Number(selectedOrder.delivery_responsible) === 1 ? "Loja" : "Não informado"} />}
               {orderServiceType(selectedOrder) === "delivery" && <div className="sm:col-span-2"><Detail label="Endereço de entrega" value={orderAddress(selectedOrder)} /></div>}
               {selectedOrder.scheduled_for && <div className="sm:col-span-2"><Detail label="Agendamento" value={selectedOrder.scheduled_for} /></div>}
@@ -1755,7 +1755,7 @@ export default function Dashboard() {
               <div className="min-w-0">
                 <p className="text-xs uppercase tracking-[.2em] text-cyan-300">Histórico do produto</p>
                 <h2 className="mt-1 break-words text-2xl font-bold text-white">{selectedProduct.description}</h2>
-                <p className="mt-2 text-sm text-slate-500">{selectedProduct.group_name} · {periodDisplayLabel(productPeriod, productStart, productEnd)}</p>
+                <p className="mt-2 text-sm text-slate-500">{selectedProduct.group_name}\u00A0· {periodDisplayLabel(productPeriod, productStart, productEnd)}</p>
               </div>
               <button onClick={() => setSelectedProduct(null)} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white"><X className="h-5 w-5" /></button>
             </div>
@@ -1784,7 +1784,7 @@ export default function Dashboard() {
                   <button key={entry.order.id} onClick={() => { setSelectedOrder(entry.order); setSelectedProduct(null); }} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-left transition hover:bg-white/[0.055]">
                     <div className="min-w-0">
                       <p className="font-mono text-sm font-semibold text-white">#{entry.order.order_id}</p>
-                      <p className="mt-1 truncate text-xs text-slate-500">{entry.order.customer_name || "Cliente sem nome"} · {safeDate(entry.order.sold_at)}</p>
+                      <p className="mt-1 truncate text-xs text-slate-500">{entry.order.customer_name || "Cliente sem nome"}\u00A0· {safeDate(entry.order.sold_at)}</p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="font-semibold text-emerald-300">{money.format(entry.revenue)}</p>
