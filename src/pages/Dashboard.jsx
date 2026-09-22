@@ -927,6 +927,10 @@ export default function Dashboard() {
         const payment = normalizedByIndex.get(index) || null;
         const methodCode = String(payment?.method_code || rawMethods[index] || "");
         const rawAmount = Number(rawAmounts[index]);
+        // O total financeiro precisa fechar com sale_value, que é a fonte canônica
+        // do faturamento do pedido. OrderPayment pode conter valor pago/troco e divergir
+        // do valor efetivamente faturado. Mantemos a forma de pagamento, mas reconciliamos
+        // o valor total das parcelas com sale_value abaixo.
         const amount = payment
           ? Number(payment.amount || 0)
           : Number.isFinite(rawAmount)
@@ -949,7 +953,16 @@ export default function Dashboard() {
         recoveredFromPayload: false,
       }];
 
-      const entryRows = paymentRows.map((row) => ({
+      const canonicalSaleValue = Number(order.sale_value || 0);
+      const paymentTotal = paymentRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+      const reconciledPaymentRows = paymentRows.map((row, index) => ({
+        ...row,
+        amount: index === paymentRows.length - 1
+          ? Number(row.amount || 0) + (canonicalSaleValue - paymentTotal)
+          : Number(row.amount || 0),
+      }));
+
+      const entryRows = reconciledPaymentRows.map((row) => ({
         ...row,
         key: `entry-${row.baseKey}`,
         type: "entry",
@@ -960,7 +973,7 @@ export default function Dashboard() {
       if (!isCancelled(order)) return entryRows;
 
       const cancellationAt = cancellationByOrder.get(String(order.order_id)) || order.last_event_at || order.sold_at;
-      const cancellationRows = paymentRows.map((row) => ({
+      const cancellationRows = reconciledPaymentRows.map((row) => ({
         ...row,
         key: `cancel-${row.baseKey}`,
         type: "cancelled",
