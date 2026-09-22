@@ -1369,10 +1369,10 @@ export default function Dashboard() {
   }, [orders]);
   const orderStatusCards = [
     { value: "all", label: "Todos", helper: "No período", count: orderSummary.total, tone: "slate" },
-    { value: "received", label: "Recebidos", helper: "Ainda não aceitos", count: orderSummary.received, tone: "amber" },
+    { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
     { value: "preparing", label: "Aceitos", helper: "Em preparação", count: orderSummary.preparing, tone: "cyan" },
     { value: "ready", label: "Prontos", helper: "Finalizados / concluídos", count: orderSummary.ready, tone: "emerald" },
-    { value: "cancelled", label: "Cancelados", helper: "Fora da receita", count: orderSummary.cancelled, tone: "rose" },
+    ...(statusFilter === "received" ? [{ value: "received", label: "Recebidos", helper: "Ainda não aceitos", count: orderSummary.received, tone: "amber" }] : []),
   ];
 
   const orderItems = selectedOrder ? validItems.filter((item) => String(item.order_id) === String(selectedOrder.order_id)) : [];
