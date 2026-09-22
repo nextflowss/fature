@@ -74,6 +74,7 @@ const orderFulfillmentType = (order) => {
     raw.mesa || raw.numero_mesa || raw.id_mesa || raw.mesa_id || raw.comanda
     || /(^|\b)mesa\s*\d*\b/i.test(`${name} ${notes}`)
   );
+  if (["delivery", "pickup", "counter_express", "table"].includes(raw._fulfillment_type)) return raw._fulfillment_type;
   if (explicitTable) return "table";
   if (orderHasDeliveryAddress(order)) return "delivery";
   if (origin === 2 && (/balc[aã]o\s*express/i.test(name) || phone === "11111111111")) return "counter_express";
@@ -197,6 +198,7 @@ const orderOriginKey = (order) => order?.marketplace_id
   : `origin:${String(order?.origin ?? "unknown")}`;
 const orderOriginLabel = (order) => {
   if (order?.marketplace_id) return `Marketplace ${order.marketplace_id}`;
+  if (order?.raw_last_payload?._imported_pdf) return "Relatório InstaDelivery";
   const raw = String(order?.origin ?? "unknown");
   if (raw === "unknown") return "Origem não informada";
   return originLabels[raw] || `Origem não mapeada (${raw})`;
@@ -814,6 +816,10 @@ export default function Dashboard() {
     // Cada pedido válido do período selecionado entra exatamente uma vez
     // na faixa correspondente ao horário da venda, sempre no fuso de Brasília.
     overviewValidOrders.forEach((order) => {
+      // Pedidos recuperados dos PDFs possuem a data real, mas o relatório não
+      // informa o horário. Eles entram nos totais diários/mensais, mas não no
+      // gráfico por hora para não criar um pico artificial.
+      if (order.raw_last_payload?._time_unknown) return;
       const hour = hourKey(order.sold_at);
       if (!Number.isInteger(hour) || hour < 0 || hour > 23) return;
       buckets[hour].pedidos += 1;
