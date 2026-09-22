@@ -592,13 +592,18 @@ export default function Dashboard() {
   }, [selectedOrganization]);
 
   const rawData = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [] };
-  const scopeRows = (rows = []) => selectedOrganization ? rows.filter((row) => row.organization_id === selectedOrganization) : rows;
-  const data = {
-    stores: scopeRows(rawData.stores), orders: scopeRows(rawData.orders), customers: scopeRows(rawData.customers),
-    items: scopeRows(rawData.items), payments: scopeRows(rawData.payments), events: scopeRows(rawData.events),
-    history: scopeRows(rawData.history), snapshots: scopeRows(rawData.snapshots), payables: scopeRows(rawData.payables),
-    goals: scopeRows(rawData.goals), credentials: scopeRows(rawData.credentials),
-  };
+  // IMPORTANT: keep the scoped arrays referentially stable. Previously every
+  // harmless UI render (including opening the mobile menu) rebuilt every array,
+  // invalidating all downstream useMemo calculations over thousands of rows.
+  const data = useMemo(() => {
+    const scopeRows = (rows = []) => selectedOrganization ? rows.filter((row) => row.organization_id === selectedOrganization) : rows;
+    return {
+      stores: scopeRows(rawData.stores), orders: scopeRows(rawData.orders), customers: scopeRows(rawData.customers),
+      items: scopeRows(rawData.items), payments: scopeRows(rawData.payments), events: scopeRows(rawData.events),
+      history: scopeRows(rawData.history), snapshots: scopeRows(rawData.snapshots), payables: scopeRows(rawData.payables),
+      goals: scopeRows(rawData.goals), credentials: scopeRows(rawData.credentials),
+    };
+  }, [rawData, selectedOrganization]);
 
   const snapshotsByOrder = useMemo(() => new Map((data.snapshots || []).map((snapshot) => [String(snapshot.order_id), snapshot])), [data.snapshots]);
   const eventsByOrder = useMemo(() => {
@@ -732,14 +737,38 @@ export default function Dashboard() {
   }, [orders, selectedOrder?.id, selectedOrder?.updated_date, selectedOrder?.last_event_at, selectedOrder?.status, selectedOrder?._operational?.state]);
   const overviewPeriodLabel = periodDisplayLabel(overviewPeriod, overviewStart, overviewEnd);
   const overviewOrders = useMemo(() => orders.filter((order) => matchesProductPeriod(order.sold_at, overviewPeriod, overviewStart, overviewEnd)), [orders, overviewPeriod, overviewStart, overviewEnd]);
-  const overviewCancelledOrders = overviewOrders.filter(isCancelled);
-  const overviewValidOrders = overviewOrders.filter((order) => !isCancelled(order));
-  const overviewReceivedOrders = overviewOrders.filter((order) => order._operational?.state === "received");
-  const overviewPreparingOrders = overviewOrders.filter((order) => order._operational?.state === "preparing");
-  const overviewReadyOrders = overviewOrders.filter((order) => ["ready", "out_for_delivery", "completed"].includes(order._operational?.state));
-  const overviewRevenue = overviewValidOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
-  const overviewCancelledValue = overviewCancelledOrders.reduce((sum, order) => sum + Number(order.sale_value || 0), 0);
-  const overviewDeliveryFees = overviewValidOrders.reduce((sum, order) => sum + Number(order.delivery_fee || 0), 0);
+  const overviewSummary = useMemo(() => {
+    const cancelled = [];
+    const valid = [];
+    const received = [];
+    const preparing = [];
+    const ready = [];
+    let revenue = 0;
+    let cancelledValue = 0;
+    let deliveryFees = 0;
+    overviewOrders.forEach((order) => {
+      if (isCancelled(order)) {
+        cancelled.push(order);
+        cancelledValue += Number(order.sale_value || 0);
+      } else {
+        valid.push(order);
+        revenue += Number(order.sale_value || 0);
+        deliveryFees += Number(order.delivery_fee || 0);
+      }
+      if (order._operational?.state === "received") received.push(order);
+      if (order._operational?.state === "preparing") preparing.push(order);
+      if (["ready", "out_for_delivery", "completed"].includes(order._operational?.state)) ready.push(order);
+    });
+    return { cancelled, valid, received, preparing, ready, revenue, cancelledValue, deliveryFees };
+  }, [overviewOrders]);
+  const overviewCancelledOrders = overviewSummary.cancelled;
+  const overviewValidOrders = overviewSummary.valid;
+  const overviewReceivedOrders = overviewSummary.received;
+  const overviewPreparingOrders = overviewSummary.preparing;
+  const overviewReadyOrders = overviewSummary.ready;
+  const overviewRevenue = overviewSummary.revenue;
+  const overviewCancelledValue = overviewSummary.cancelledValue;
+  const overviewDeliveryFees = overviewSummary.deliveryFees;
   const overviewAverageTicket = overviewValidOrders.length ? overviewRevenue / overviewValidOrders.length : 0;
   const lastEvent = data.events[0];
   const connected = data.stores.some((store) => store.connection_status === "connected");
