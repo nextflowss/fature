@@ -476,8 +476,22 @@ export default function Dashboard() {
       if (period === "custom") return { start: start || end || today, end: end || start || today };
       const d = new Date(); d.setDate(d.getDate() - (period === "7d" ? 6 : 29)); return { start: dayKey(d), end: today };
     };
-    if (section === "orders") return rangeFor(orderPeriod, orderStart, orderEnd);
-    if (section === "finance") return rangeFor(financialPeriod, financialStart, financialEnd);
+
+    // Pedidos e Financeiro usam uma janela quente única para os filtros mais usados.
+    // Hoje/Ontem/7d/30d/Mês passam a trocar somente no cliente, sem nova consulta.
+    const hotRangeFor = (period, start, end) => {
+      if (period === "all" || period === "custom") return rangeFor(period, start, end);
+      const now = new Date();
+      const today = dayKey(now);
+      const last30 = new Date(now);
+      last30.setDate(last30.getDate() - 29);
+      const monthStart = `${today.slice(0, 7)}-01`;
+      const last30Key = dayKey(last30);
+      return { start: last30Key < monthStart ? last30Key : monthStart, end: today };
+    };
+
+    if (section === "orders") return hotRangeFor(orderPeriod, orderStart, orderEnd);
+    if (section === "finance") return hotRangeFor(financialPeriod, financialStart, financialEnd);
     if (section === "overview") return rangeFor(overviewPeriod, overviewStart, overviewEnd);
     return {};
   }, [section, orderPeriod, orderStart, orderEnd, financialPeriod, financialStart, financialEnd, overviewPeriod, overviewStart, overviewEnd]);
@@ -638,7 +652,13 @@ export default function Dashboard() {
   // database results immediately instead of waiting for a fresh network round trip.
   useEffect(() => {
     if (!selectedOrganization || accessQuery.isLoading || !dataQuery.data) return;
-    const today = dayKey(new Date());
+    const now = new Date();
+    const today = dayKey(now);
+    const last30 = new Date(now);
+    last30.setDate(last30.getDate() - 29);
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const last30Key = dayKey(last30);
+    const hotRange = { start: last30Key < monthStart ? last30Key : monthStart, end: today };
     const warm = async (targetSection, range = {}) => {
       const key = ["flowcontrol-data", selectedOrganization, targetSection, range.start || "", range.end || "", range.all_history ? "all" : "range"];
       if (queryClientInstance.getQueryData(key)) return;
@@ -658,10 +678,10 @@ export default function Dashboard() {
       }).catch(() => null);
     };
     const timer = window.setTimeout(() => {
-      void warm("orders", { start: today, end: today });
-      window.setTimeout(() => { void warm("finance", { start: today, end: today }); }, 250);
-      window.setTimeout(() => { void warm("goals"); }, 500);
-    }, 500);
+      void warm("orders", hotRange);
+      window.setTimeout(() => { void warm("finance", hotRange); }, 180);
+      window.setTimeout(() => { void warm("goals"); }, 360);
+    }, 350);
     return () => window.clearTimeout(timer);
   }, [selectedOrganization, accessQuery.isLoading, dataQuery.data]);
 
