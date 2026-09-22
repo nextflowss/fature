@@ -46,7 +46,7 @@ export function createOrdersPanel(ctx) {
           {orderAdvancedFiltersOpen && <div className="mt-3 grid grid-cols-2 gap-2.5 md:max-w-2xl"><select aria-label="Origem do pedido" value={originFilter} onChange={(event) => setOriginFilter(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none"><option value="all">Todas as origens</option>{orderOriginOptions.map((origin) => <option key={origin.key} value={origin.key}>{origin.label}</option>)}</select><select aria-label="Ordenação dos pedidos" value={orderSort} onChange={(event) => setOrderSort(event.target.value)} className="min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-slate-200 outline-none"><option value="recent">Mais recentes</option><option value="oldest">Mais antigos</option><option value="highest_value">Maior valor</option><option value="lowest_value">Menor valor</option></select></div>}
           <DateRangeFields period={orderPeriod} start={orderStart} end={orderEnd} onStart={setOrderStart} onEnd={setOrderEnd} />
 
-          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-2 xl:grid-cols-2">
             {orderStatusCards.map((card) => (
               <button key={card.value} onClick={() => setStatusFilter(card.value)} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${toneClasses[card.tone]} ${statusFilter === card.value ? "ring-2 ring-white/20" : "opacity-80"}`}>
                 <div className="flex items-start justify-between gap-2">
@@ -72,8 +72,22 @@ export function createOrdersPanel(ctx) {
           <MetricCard icon={Store} label="Retirada" value={orderSummary.pickup + orderSummary.counter_express} helper={`${orderSummary.pickup} Retirada balcão · ${orderSummary.counter_express} Balcão Express${orderSummary.table ? ` · ${orderSummary.table} Mesa` : ""}`} color="pink" />
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
-          {filteredOrders.length ? <OrderTable orders={filteredOrders} onSelect={setSelectedOrder} /> : <div className="p-5"><Empty title="Nenhum pedido encontrado" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
+        <div className="space-y-4">
+          {filteredOrders.length ? Object.entries(filteredOrders.reduce((groups, order) => {
+            const date = new Date(order.sold_at || order.created_date || 0);
+            const key = Number.isNaN(date.getTime()) ? "Sem data" : date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+            if (!groups[key]) groups[key] = [];
+            groups[key].push(order);
+            return groups;
+          }, {})).map(([monthLabel, monthOrders]) => (
+            <section key={monthLabel} className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.035]">
+              <div className="border-b border-white/8 px-4 py-3 sm:px-5">
+                <h3 className="text-sm font-bold capitalize text-white">{monthLabel}</h3>
+                <p className="mt-0.5 text-xs text-slate-500">{monthOrders.length} pedido(s)</p>
+              </div>
+              <OrderTable orders={monthOrders} onSelect={setSelectedOrder} />
+            </section>
+          )) : <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5"><Empty title="Nenhum pedido encontrado" detail="Altere os filtros ou aguarde novos pedidos." /></div>}
         </div>
       </div>
     );
