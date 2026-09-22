@@ -7,7 +7,7 @@ export default function Login() {
 
   const handleLogin = () => {
     setLoading(true);
-    base44.auth.redirectToLogin(`${window.location.origin}/entrar`);
+    base44.auth.loginWithProvider("google", `${window.location.origin}/entrar`);
   };
 
   return (
