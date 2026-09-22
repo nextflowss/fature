@@ -31,13 +31,13 @@ export default function Landing() {
           <CircleDot className="h-3.5 w-3.5" /> Dados atualizados em tempo real
         </div>
 
-        <h1 className="mx-auto mt-5 max-w-4xl text-3xl font-black leading-[1.06] tracking-tight sm:text-6xl">
+        <h1 className="mx-auto mt-5 max-w-4xl text-[2.15rem] font-black leading-[1.05] tracking-[-.025em] text-balance sm:text-6xl">
           Acompanhe sua gestão.
           <br />
           <span className="text-cyan-300">Decida com os dados acontecendo.</span>
         </h1>
 
-        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-400 sm:mt-6 sm:text-lg">
+        <p className="mx-auto mt-4 max-w-[22rem] text-sm leading-relaxed text-slate-400 text-pretty sm:mt-6 sm:max-w-2xl sm:text-lg">
           O Next Delivery é uma ferramenta de acompanhamento e tomada de decisão para quem usa InstaDelivery. Enquanto os pedidos entram, sua leitura de faturamento, produtos, clientes e financeiro é atualizada.
         </p>
 
@@ -69,7 +69,7 @@ export default function Landing() {
         <div className="grid gap-5 md:grid-cols-[0.9fr_1.1fr] md:items-center">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[.18em] text-cyan-300">Por que tempo real importa</p>
-            <h2 className="mt-2 text-2xl font-black leading-tight sm:text-3xl">O ranking muda. Sua decisão também.</h2>
+            <h2 className="mt-2 text-2xl font-black leading-tight text-balance sm:text-3xl">O ranking muda. Sua decisão também.</h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
               Você deixa de olhar apenas um relatório fechado e passa a acompanhar como a operação está se comportando enquanto vende.
             </p>
@@ -97,7 +97,7 @@ export default function Landing() {
       <section className="mx-auto max-w-5xl px-4 pb-10 sm:px-5 sm:pb-14">
         <div className="mb-5">
           <p className="text-[10px] font-bold uppercase tracking-[.18em] text-cyan-300">Dados que viram ação</p>
-          <h2 className="mt-2 text-2xl font-black sm:text-3xl">Não é só acompanhar. É agir mais rápido.</h2>
+          <h2 className="mt-2 text-2xl font-black leading-tight text-balance sm:text-3xl">Não é só acompanhar. É agir mais rápido.</h2>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -139,7 +139,7 @@ export default function Landing() {
         <div className="grid gap-5 rounded-3xl border border-white/8 bg-white/[0.025] p-5 md:grid-cols-2 md:items-center sm:p-7">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[.18em] text-cyan-300">Menos relatório. Mais decisão.</p>
-            <h2 className="mt-2 text-2xl font-black">Abra. Entenda. Decida.</h2>
+            <h2 className="mt-2 text-2xl font-black leading-tight text-balance">Abra. Entenda. Decida.</h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
               O foco não é substituir o InstaDelivery. É transformar os dados da operação em uma leitura gerencial mais rápida para o dia a dia.
             </p>
@@ -157,7 +157,7 @@ export default function Landing() {
       <section className="mx-auto max-w-3xl px-4 pb-16 text-center sm:px-5 sm:pb-20">
         <div className="rounded-3xl border border-cyan-400/20 bg-cyan-400/[0.06] p-5 sm:p-8">
           <LineChart className="mx-auto h-6 w-6 text-cyan-300" />
-          <h2 className="mt-3 text-2xl font-black sm:text-3xl">Veja sua operação enquanto ela acontece.</h2>
+          <h2 className="mx-auto mt-3 max-w-xl text-2xl font-black leading-tight text-balance sm:text-3xl">Veja sua operação enquanto ela acontece.</h2>
           <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-slate-400 sm:text-sm">
             Gestão em tempo real para acompanhar, comparar e decidir com mais clareza.
           </p>
