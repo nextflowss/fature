@@ -59,7 +59,7 @@ export function createOverviewPanel(ctx) {
       <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="font-semibold text-white">Vendas por dia da semana · acumulado mensal</h2>
+            <h2 className="font-semibold text-white">Vendas por dia da semana</h2>
             <p className="mt-1 text-sm text-slate-500">{weekdayMonthLabel} · faturamento bruto dos pedidos registrados no mês</p>
           </div>
           <BarChart3 className="h-5 w-5 shrink-0 text-emerald-300" />
