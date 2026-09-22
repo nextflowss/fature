@@ -1,4 +1,5 @@
 import { ArrowRight, BarChart3, Check, CircleDot, Gift, LineChart, PackageCheck, PackageSearch, ShieldCheck, Smartphone, TrendingUp, Users } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 
 const benefits = [
   { icon: BarChart3, title: "Leitura gerencial", text: "Faturamento, pedidos e financeiro em uma visão simples." },
@@ -10,7 +11,7 @@ const benefits = [
 export default function Landing() {
   const whatsappUrl = "https://wa.me/559891733625?text=" + encodeURIComponent("Oi! Tenho interesse em assinar o Next Delivery por R$ 29,90/mês. Gostaria de saber como faço para ativar meu acesso.");
   const subscribe = () => { window.open(whatsappUrl, "_blank", "noopener,noreferrer"); };
-  const login = () => { window.location.href = "/entrar"; };
+  const login = () => { base44.auth.redirectToLogin(`${window.location.origin}/entrar`); };
 
   return (
     <main className="min-h-screen bg-black text-white">
