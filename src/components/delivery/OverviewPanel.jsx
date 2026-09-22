@@ -60,7 +60,7 @@ export function createOverviewPanel(ctx) {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Vendas por dia da semana</h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500 [text-wrap:pretty]">{weekdayMonthLabel}\u00A0· faturamento bruto dos pedidos registrados no mês</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500 [text-wrap:pretty]"><span className="block">{weekdayMonthLabel}</span><span className="block">faturamento bruto dos pedidos registrados no mês</span></p>
           </div>
           <BarChart3 className="h-5 w-5 shrink-0 text-emerald-300" />
         </div>
@@ -69,7 +69,7 @@ export function createOverviewPanel(ctx) {
           <div className="min-w-0 rounded-xl border border-emerald-400/15 bg-emerald-400/[0.06] p-3">
             <p className="text-[11px] text-emerald-200/60">Melhor dia da semana</p>
             <p className="mt-1 truncate text-sm font-bold text-white">{bestWeekday?.label || "Sem vendas"}</p>
-            <p className="mt-1 text-xs text-slate-500">{bestWeekday ? `${money.format(bestWeekday.vendas)}\u00A0· ${bestWeekday.pedidos} pedido(s)` : "—"}</p>
+            <p className="mt-1 text-xs text-slate-500">{bestWeekday ? <><span className="block">{money.format(bestWeekday.vendas)}</span><span className="block">{bestWeekday.pedidos} pedido(s)</span></> : "—"}</p>
           </div>
           <div className="min-w-0 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.05] p-3">
             <p className="text-[11px] text-cyan-200/60">Acumulado do mês</p>
@@ -128,7 +128,7 @@ export function createOverviewPanel(ctx) {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Volume de pedidos por horário</h2>
-              <p className="mt-1 text-sm leading-relaxed text-slate-500 [text-wrap:pretty]">{overviewPeriodLabel}\u00A0· {hourlyOrdersTotal} pedido(s) válido(s) com horário conhecido distribuído(s) pelas 24h</p>
+              <p className="mt-1 text-sm leading-relaxed text-slate-500 [text-wrap:pretty]"><span className="block">{overviewPeriodLabel}</span><span className="block">{hourlyOrdersTotal} pedido(s) válido(s) com horário conhecido distribuído(s) pelas 24h</span></p>
             </div>
             <Activity className="h-5 w-5 shrink-0 text-fuchsia-300" />
           </div>
@@ -137,12 +137,12 @@ export function createOverviewPanel(ctx) {
             <div className="min-w-0 rounded-xl border border-fuchsia-400/15 bg-fuchsia-400/[0.06] p-3">
               <p className="text-[11px] text-fuchsia-200/60">Maior pico</p>
               <p className="mt-1 truncate text-sm font-bold text-white">{peakHour?.label || "Sem vendas"}</p>
-              <p className="mt-1 text-xs text-slate-500">{peakHour ? `${peakHour.pedidos} pedido(s)\u00A0· ${hourlyOrdersTotal ? ((peakHour.pedidos / hourlyOrdersTotal) * 100).toFixed(1).replace(".", ",") : "0"}% do período` : "—"}</p>
+              <p className="mt-1 text-xs text-slate-500">{peakHour ? <><span className="block">{peakHour.pedidos} pedido(s)</span><span className="block">{hourlyOrdersTotal ? ((peakHour.pedidos / hourlyOrdersTotal) * 100).toFixed(1).replace(".", ",") : "0"}% do período</span></> : "—"}</p>
             </div>
             <div className="min-w-0 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.05] p-3">
               <p className="text-[11px] text-cyan-200/60">2º maior pico</p>
               <p className="mt-1 truncate text-sm font-bold text-white">{secondPeakHour?.label || "Sem vendas"}</p>
-              <p className="mt-1 text-xs text-slate-500">{secondPeakHour ? `${secondPeakHour.pedidos} pedido(s)\u00A0· ${hourlyOrdersTotal ? ((secondPeakHour.pedidos / hourlyOrdersTotal) * 100).toFixed(1).replace(".", ",") : "0"}% do período` : "—"}</p>
+              <p className="mt-1 text-xs text-slate-500">{secondPeakHour ? <><span className="block">{secondPeakHour.pedidos} pedido(s)</span><span className="block">{hourlyOrdersTotal ? ((secondPeakHour.pedidos / hourlyOrdersTotal) * 100).toFixed(1).replace(".", ",") : "0"}% do período</span></> : "—"}</p>
             </div>
           </div>
 
