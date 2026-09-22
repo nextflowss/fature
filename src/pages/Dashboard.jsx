@@ -118,22 +118,25 @@ const minutesSince = (value) => {
   const time = new Date(value).getTime();
   return Number.isFinite(time) ? Math.max(0, (Date.now() - time) / 60000) : Infinity;
 };
-const operationalStateFromSource = (order, snapshot = null, events = []) => {
-  const sortedEvents = [...events]
-    .filter((event) => String(event.order_id) === String(order.order_id) && event.processing_status !== "error")
-    .sort((a, b) => String(a.received_at || "").localeCompare(String(b.received_at || "")));
-  const latestEvent = sortedEvents[sortedEvents.length - 1] || null;
+const operationalStateFromSource = (order, snapshot = null, events = [], history = []) => {
+  const candidates = [
+    ...events
+      .filter((event) => String(event.order_id) === String(order.order_id) && event.processing_status !== "error")
+      .map((event) => ({ status: event.status, at: event.received_at })),
+    ...history
+      .filter((entry) => String(entry.order_id) === String(order.order_id))
+      .map((entry) => ({ status: entry.status, at: entry.event_at })),
+    ...(snapshot ? [{ status: snapshot.source_status, at: snapshot.last_source_event_at }] : []),
+  ].filter((entry) => Number.isFinite(Number(entry.status)));
+  candidates.sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
+  const latestSource = candidates[candidates.length - 1] || null;
   const rawPayloadStatus = Number(order?.raw_last_payload?.status);
-  // The state snapshot is the canonical consolidated status when the raw order
-  // payload is stale. This is especially important for cancellations: a later
-  // status=4 must not be overridden by an older raw_last_payload/order.status.
   const sourceStatus = Number(
-    latestEvent?.status
-    ?? snapshot?.source_status
+    latestSource?.status
     ?? (Number.isFinite(rawPayloadStatus) ? rawPayloadStatus : undefined)
     ?? order.status
   );
-  const latestAt = latestEvent?.received_at || order.last_event_at || snapshot?.last_source_event_at || order.sold_at;
+  const latestAt = latestSource?.at || order.last_event_at || order.sold_at;
   let state = null;
   let confidence = "confirmed";
   let reason = "último status recebido diretamente do webhook";
@@ -609,6 +612,17 @@ export default function Dashboard() {
   }, [rawData, selectedOrganization]);
 
   const snapshotsByOrder = useMemo(() => new Map((data.snapshots || []).map((snapshot) => [String(snapshot.order_id), snapshot])), [data.snapshots]);
+  const historyByOrder = useMemo(() => {
+    const map = new Map();
+    (data.history || []).forEach((entry) => {
+      const key = String(entry.order_id || "");
+      if (!key) return;
+      const current = map.get(key) || [];
+      current.push(entry);
+      map.set(key, current);
+    });
+    return map;
+  }, [data.history]);
   const eventsByOrder = useMemo(() => {
     const map = new Map();
     (data.events || []).forEach((event) => {
@@ -628,8 +642,9 @@ export default function Dashboard() {
         order,
         snapshotsByOrder.get(String(order.order_id)) || null,
         eventsByOrder.get(String(order.order_id)) || [],
+        historyByOrder.get(String(order.order_id)) || [],
       ),
-    })), [data.orders, snapshotsByOrder, eventsByOrder]);
+    })), [data.orders, snapshotsByOrder, eventsByOrder, historyByOrder]);
 
   const orderById = useMemo(() => new Map(orders.map((order) => [String(order.order_id), order])), [orders]);
   const validItems = useMemo(() => data.items.filter((item) => {
