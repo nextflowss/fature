@@ -17,6 +17,7 @@ import { createIntegrationPanel } from "@/components/delivery/IntegrationPanel";
 import { createFinancePanel } from "@/components/delivery/FinancePanel";
 import { createProductsPanel } from "@/components/delivery/ProductsPanel";
 import { createStorePanel } from "@/components/delivery/StorePanel";
+import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
@@ -269,6 +270,7 @@ const periodDisplayLabel = (period, customStart = "", customEnd = "") => {
 const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
+  { id: "native_orders", label: "Cardápio online", icon: ShoppingBag },
   { id: "finance", label: "Financeiro", icon: WalletCards },
   { id: "goals", label: "Metas", icon: Target },
   { id: "analytics", label: "Análises", icon: BarChart3 },
@@ -1689,6 +1691,7 @@ export default function Dashboard() {
   const sections = {
     overview: renderOverview,
     orders: renderOrders,
+    native_orders: () => <NativeOrdersPanel selectedOrganization={selectedOrganization} />,
     finance: renderFinance,
     goals: renderGoals,
     analytics: renderAnalytics,

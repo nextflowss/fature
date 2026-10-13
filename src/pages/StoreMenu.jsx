@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCircle, ShoppingBag } from "lucide-react";
+import { CheckoutFlow } from "@/components/delivery/CheckoutFlow";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -17,6 +18,7 @@ export default function StoreMenu() {
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -224,12 +226,34 @@ export default function StoreMenu() {
                   <span className="text-slate-500">Total</span>
                   <strong className="text-lg text-slate-800">{money.format(cartTotal)}</strong>
                 </div>
-                <button className="w-full rounded-xl py-3 text-white font-bold text-sm" style={{ background: primaryColor }}>
-                  Continuar para entrega
+                <button onClick={() => setCheckoutOpen(true)} className="w-full rounded-xl py-3 text-white font-bold text-sm" style={{ background: primaryColor }}>
+                  Finalizar pedido
                 </button>
-                <p className="text-center text-xs text-slate-400">Etapa 2 — checkout em desenvolvimento</p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Checkout modal */}
+      {checkoutOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setCheckoutOpen(false)} />
+          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto flex flex-col">
+            <div className="sticky top-0 flex items-center justify-between p-4 border-b border-slate-100 bg-white z-10">
+              <h3 className="font-bold text-slate-800">Finalizar pedido</h3>
+              <button onClick={() => setCheckoutOpen(false)} className="p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <CheckoutFlow
+                store={store}
+                cart={cart}
+                cartTotal={cartTotal}
+                primaryColor={primaryColor}
+                onBack={() => { setCheckoutOpen(false); setCart([]); setCartOpen(false); }}
+                onSuccess={() => { setCart([]); setCartOpen(false); }}
+              />
+            </div>
           </div>
         </div>
       )}
