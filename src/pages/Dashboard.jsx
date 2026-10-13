@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, RefreshCw, ShoppingBag, Store, Truck,
-  Users, WalletCards, LogOut, X, Target, Monitor
+  Users, WalletCards, LogOut, X, Target, Monitor, Receipt
 } from "lucide-react";
 
 import { base44 } from "@/api/base44Client";
@@ -19,6 +19,7 @@ import { createProductsPanel } from "@/components/delivery/ProductsPanel";
 import { createStorePanel } from "@/components/delivery/StorePanel";
 import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
 import PosPanel from "@/components/delivery/PosPanel";
+import PosReportPanel from "@/components/delivery/PosReportPanel";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
@@ -273,6 +274,7 @@ const nav = [
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
   { id: "native_orders", label: "Cardápio online", icon: ShoppingBag },
   { id: "pos", label: "PDV / Caixa", icon: Monitor },
+  { id: "pos_report", label: "Relatório PDV", icon: Receipt },
   { id: "finance", label: "Financeiro", icon: WalletCards },
   { id: "goals", label: "Metas", icon: Target },
   { id: "analytics", label: "Análises", icon: BarChart3 },
@@ -1695,6 +1697,7 @@ export default function Dashboard() {
     orders: renderOrders,
     native_orders: () => <NativeOrdersPanel selectedOrganization={selectedOrganization} />,
     pos: () => <PosPanel selectedOrganization={selectedOrganization} currentUser={currentUser} />,
+    pos_report: () => <PosReportPanel selectedOrganization={selectedOrganization} />,
     finance: renderFinance,
     goals: renderGoals,
     analytics: renderAnalytics,
