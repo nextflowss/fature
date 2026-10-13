@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { CircleDollarSign, ShoppingBag, Store, Utensils, Wallet, TrendingUp, Clock, Receipt } from "lucide-react";
+import { CircleDollarSign, ShoppingBag, Store, Utensils, Wallet, TrendingUp, Clock, Receipt, FileDown } from "lucide-react";
+import { jsPDF } from "jspdf";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -99,6 +100,108 @@ export default function PosReportPanel({ selectedOrganization }) {
 
   const sortedSales = useMemo(() => [...filteredSales].sort((a, b) => String(b.closed_at || b.created_date || "").localeCompare(String(a.closed_at || a.created_date || ""))), [filteredSales]);
 
+  const periodLabel = PERIOD_OPTIONS.find((o) => o.value === period)?.label || "Período";
+
+  const exportPDF = () => {
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    const pageW = doc.internal.pageSize.getWidth();
+    const margin = 14;
+    let y = 16;
+
+    // Header
+    doc.setFillColor(0, 0, 0);
+    doc.rect(0, 0, pageW, 28, "F");
+    doc.setTextColor(103, 232, 249);
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.text("Next Delivery - Relatório de Vendas PDV", margin, 12);
+    doc.setTextColor(180, 180, 180);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Período: ${periodLabel}`, margin, 18);
+    doc.text(`Gerado em: ${new Date().toLocaleString("pt-BR")}`, margin, 23);
+    y = 36;
+
+    // Summary
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.text("Resumo", margin, y);
+    y += 6;
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    const summaryLines = [
+      `Faturamento total: ${money.format(summary.revenue)}`,
+      `Total de vendas: ${summary.count}  |  Ticket médio: ${money.format(summary.avgTicket)}`,
+      `Balcão: ${summary.counterCount} venda(s) - ${money.format(summary.counterRevenue)}`,
+      `Mesas: ${summary.tableCount} venda(s) - ${money.format(summary.tableRevenue)}`,
+    ];
+    summaryLines.forEach((line) => { doc.text(line, margin, y); y += 5; });
+    y += 3;
+
+    // Payment methods
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("Formas de pagamento", margin, y);
+    y += 6;
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    summary.methodRows.forEach(([method, data]) => {
+      const pct = summary.revenue ? (data.revenue / summary.revenue) * 100 : 0;
+      doc.text(`${method}: ${data.count} venda(s) - ${money.format(data.revenue)} (${pct.toFixed(1).replace(".", ",")}%)`, margin, y);
+      y += 5;
+    });
+    y += 3;
+
+    // Top products
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("Produtos mais vendidos", margin, y);
+    y += 6;
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    summary.topProducts.forEach((p, i) => {
+      if (y > 275) { doc.addPage(); y = 16; }
+      doc.text(`${i + 1}. ${p.name} - ${p.quantity} un. - ${money.format(p.revenue)}`, margin, y);
+      y += 5;
+    });
+    y += 3;
+
+    // Sales table
+    if (y > 260) { doc.addPage(); y = 16; }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("Vendas detalhadas", margin, y);
+    y += 6;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.text("Data", margin, y);
+    doc.text("Tipo", 60, y);
+    doc.text("Mesa", 80, y);
+    doc.text("Pagamento", 100, y);
+    doc.text("Itens", 145, y);
+    doc.text("Total", pageW - margin - 4, y, { align: "right" });
+    y += 4;
+    doc.setDrawColor(200, 200, 200);
+    doc.line(margin, y, pageW - margin, y);
+    y += 4;
+    doc.setFont("helvetica", "normal");
+    sortedSales.forEach((s) => {
+      if (y > 280) { doc.addPage(); y = 16; }
+      const date = s.closed_at ? dateTime.format(new Date(s.closed_at)) : "—";
+      const type = s.sale_type === "table" ? "Mesa" : "Balcão";
+      doc.text(date, margin, y);
+      doc.text(type, 60, y);
+      doc.text(s.table_label || "—", 80, y);
+      doc.text(s.payment_method || "—", 100, y);
+      doc.text(String((s.items || []).length), 145, y);
+      doc.text(money.format(Number(s.total || 0)), pageW - margin - 4, y, { align: "right" });
+      y += 4.5;
+    });
+
+    doc.save(`relatorio-pdv-${dayKey(new Date())}.pdf`);
+  };
+
   return (
     <div className="space-y-5">
       {/* Filters */}
@@ -108,9 +211,14 @@ export default function PosReportPanel({ selectedOrganization }) {
             <h2 className="font-semibold text-white">Relatório de vendas PDV</h2>
             <p className="mt-1 text-sm text-slate-500">Vendas de balcão e mesas finalizadas no período.</p>
           </div>
-          <select aria-label="Período" value={period} onChange={(e) => setPeriod(e.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-3 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
-            {PERIOD_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          <div className="flex items-center gap-2">
+            <select aria-label="Período" value={period} onChange={(e) => setPeriod(e.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-3 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
+              {PERIOD_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <button onClick={exportPDF} disabled={filteredSales.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/20 disabled:opacity-40">
+              <FileDown className="h-3.5 w-3.5" /> PDF
+            </button>
+          </div>
         </div>
       </div>
 
