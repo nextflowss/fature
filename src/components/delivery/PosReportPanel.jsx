@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { CircleDollarSign, ShoppingBag, Store, Utensils, Wallet, TrendingUp, Clock, Receipt, FileDown } from "lucide-react";
+import { CircleDollarSign, ShoppingBag, Store, Utensils, Wallet, TrendingUp, Clock, Receipt, FileDown, BarChart3 } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -101,6 +102,24 @@ export default function PosReportPanel({ selectedOrganization }) {
   const sortedSales = useMemo(() => [...filteredSales].sort((a, b) => String(b.closed_at || b.created_date || "").localeCompare(String(a.closed_at || a.created_date || ""))), [filteredSales]);
 
   const periodLabel = PERIOD_OPTIONS.find((o) => o.value === period)?.label || "Período";
+
+  const chartData = useMemo(() => {
+    const map = new Map();
+    filteredSales.forEach((s) => {
+      const key = dayKey(s.closed_at || s.opened_at || s.created_date);
+      if (!key) return;
+      const cur = map.get(key) || { date: key, revenue: 0, count: 0 };
+      cur.revenue += Number(s.total || 0);
+      cur.count += 1;
+      map.set(key, cur);
+    });
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, val]) => {
+      const [y2, m, d] = key.split("-");
+      return { ...val, label: `${d}/${m}` };
+    });
+  }, [filteredSales]);
+
+  const chartHeight = Math.max(200, Math.min(400, chartData.length * 32));
 
   const exportPDF = () => {
     const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -239,6 +258,22 @@ export default function PosReportPanel({ selectedOrganization }) {
             <SummaryCard icon={Store} label="Balcão" value={summary.counterCount} helper={money.format(summary.counterRevenue)} color="violet" />
             <SummaryCard icon={Utensils} label="Mesas" value={summary.tableCount} helper={money.format(summary.tableRevenue)} color="pink" />
           </div>
+
+          {/* Daily chart */}
+          <section className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+            <h3 className="flex items-center gap-2 font-semibold text-white"><BarChart3 className="h-4 w-4 text-cyan-300" />Vendas por dia</h3>
+            <div className="mt-4" style={{ height: chartHeight }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} />
+                  <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v) => `R$ ${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                  <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} contentStyle={{ background: "#0a0a0a", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12 }} labelStyle={{ color: "#fff" }} formatter={(value, name) => name === "revenue" ? [money.format(value), "Faturamento"] : [value, "Vendas"]} />
+                  <Bar dataKey="revenue" fill="#22d3ee" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
 
           <div className="grid gap-4 lg:grid-cols-2">
             {/* Payment methods */}
