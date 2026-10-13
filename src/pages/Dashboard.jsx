@@ -15,6 +15,8 @@ import { createGoalsPanel } from "@/components/delivery/GoalsPanel";
 import { createOverviewPanel } from "@/components/delivery/OverviewPanel";
 import { createIntegrationPanel } from "@/components/delivery/IntegrationPanel";
 import { createFinancePanel } from "@/components/delivery/FinancePanel";
+import { createProductsPanel } from "@/components/delivery/ProductsPanel";
+import { createStorePanel } from "@/components/delivery/StorePanel";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
@@ -270,8 +272,10 @@ const nav = [
   { id: "finance", label: "Financeiro", icon: WalletCards },
   { id: "goals", label: "Metas", icon: Target },
   { id: "analytics", label: "Análises", icon: BarChart3 },
+  { id: "products", label: "Produtos", icon: Package },
+  { id: "store", label: "Configurações", icon: Store },
   { id: "integration", label: "Integrações", icon: PlugZap },
-];
+  ];
 
 function StatusPill({ status, label, order = null }) {
   const rawState = order?._operational?.state || ({ 1: "received", 2: "preparing", 3: "ready", 4: "cancelled" }[Number(status)] ?? "awaiting_confirmation");
@@ -1679,12 +1683,17 @@ export default function Dashboard() {
     dayKey, isCancelled, money, MetricCard, base44, queryClientInstance, toast
   });
 
+  const { ProductsPanel } = createProductsPanel({ selectedOrganization, currentUser });
+  const { StorePanel } = createStorePanel({ selectedOrganization, currentUser });
+
   const sections = {
     overview: renderOverview,
     orders: renderOrders,
     finance: renderFinance,
     goals: renderGoals,
     analytics: renderAnalytics,
+    products: ProductsPanel,
+    store: StorePanel,
     integration: renderIntegration,
   };
 

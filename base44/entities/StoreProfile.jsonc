@@ -1,0 +1,146 @@
+{
+  "name": "StoreProfile",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "logo_url": {
+      "type": "string"
+    },
+    "banner_url": {
+      "type": "string"
+    },
+    "primary_color": {
+      "type": "string"
+    },
+    "accent_color": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "document": {
+      "type": "string"
+    },
+    "address_street": {
+      "type": "string"
+    },
+    "address_number": {
+      "type": "string"
+    },
+    "address_district": {
+      "type": "string"
+    },
+    "address_city": {
+      "type": "string"
+    },
+    "address_postal_code": {
+      "type": "string"
+    },
+    "opening_hours": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "is_open": {
+      "type": "boolean",
+      "default": true
+    },
+    "accept_delivery": {
+      "type": "boolean",
+      "default": true
+    },
+    "accept_pickup": {
+      "type": "boolean",
+      "default": true
+    },
+    "accept_dine_in": {
+      "type": "boolean",
+      "default": false
+    },
+    "min_order_value": {
+      "type": "number"
+    },
+    "delivery_fee_default": {
+      "type": "number"
+    },
+    "estimated_delivery_time": {
+      "type": "string"
+    },
+    "whatsapp_number": {
+      "type": "string"
+    },
+    "instagram_handle": {
+      "type": "string"
+    },
+    "payment_methods": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "organization_id",
+    "slug",
+    "display_name"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

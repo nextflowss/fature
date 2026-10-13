@@ -9,6 +9,7 @@ import Dashboard from '@/pages/Dashboard';
 import Login from '@/pages/Login';
 import Landing from '@/pages/Landing';
 import ResearchQuiz from '@/pages/ResearchQuiz';
+import StoreMenu from '@/pages/StoreMenu';
 import { Toaster as SonnerToaster } from 'sonner';
 
 const PrivateApp = () => {
@@ -48,6 +49,7 @@ function App() {
         <ScrollToTop />
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route path="/loja/:slug" element={<StoreMenu />} />
           <Route path="/pesquisa" element={<ResearchQuiz />} />
           <Route path="/entrar" element={<ProtectedApp />} />
           <Route path="/login" element={<Navigate to="/entrar" replace />} />

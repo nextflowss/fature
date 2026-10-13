@@ -1,0 +1,282 @@
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCircle, ShoppingBag } from "lucide-react";
+
+const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+export default function StoreMenu() {
+  const { slug } = useParams();
+  const [store, setStore] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState(null);
+  const [cart, setCart] = useState([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await base44.functions.invoke("getPublicMenu", { slug });
+        if (cancelled) return;
+        if (res.data?.error) { setError(res.data.error); setLoading(false); return; }
+        setStore(res.data.store);
+        setCategories(res.data.categories || []);
+        setProducts(res.data.products || []);
+        if (res.data.categories?.length) setActiveCategory("all");
+      } catch (e) {
+        if (!cancelled) setError(e.message || "Erro ao carregar cardápio");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [slug]);
+
+  const filteredProducts = products.filter((p) => {
+    const matchSearch = !search || p.name?.toLowerCase().includes(search.toLowerCase()) || p.description?.toLowerCase().includes(search.toLowerCase());
+    const matchCategory = activeCategory === "all" || activeCategory === null || p.category_id === activeCategory;
+    return matchSearch && matchCategory;
+  });
+
+  const featuredProducts = products.filter((p) => p.featured && p.available);
+
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+  const addToCart = (product) => {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.id === product.id);
+      if (existing) return prev.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item);
+      return [...prev, { id: product.id, name: product.name, price: product.price, quantity: 1 }];
+    });
+    setCartOpen(true);
+  };
+
+  const updateQty = (id, delta) => {
+    setCart((prev) => prev.map((item) => item.id === id ? { ...item, quantity: Math.max(0, item.quantity + delta) } : item).filter((item) => item.quantity > 0));
+  };
+
+  if (loading) return (
+    <div className="min-h-screen flex items-center justify-center bg-white">
+      <div className="w-8 h-8 border-4 border-slate-200 border-t-cyan-500 rounded-full animate-spin" />
+    </div>
+  );
+
+  if (error) return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-white p-6 text-center">
+      <ShoppingBag className="h-12 w-12 text-slate-300 mb-4" />
+      <h1 className="text-xl font-bold text-slate-800 mb-2">Loja não encontrada</h1>
+      <p className="text-slate-500 text-sm">{error}</p>
+      <Link to="/" className="mt-4 text-cyan-600 font-semibold text-sm">Voltar ao início</Link>
+    </div>
+  );
+
+  const primaryColor = store?.primary_color || "#0ea5e9";
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      {/* Header / Banner */}
+      <div className="relative h-48 sm:h-64 bg-slate-800 overflow-hidden">
+        {store?.banner_url ? (
+          <img src={store.banner_url} alt={store.display_name} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full" style={{ background: `linear-gradient(135deg, ${primaryColor}, #1e293b)` }} />
+        )}
+        <div className="absolute inset-0 bg-black/30" />
+        <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6">
+          <div className="mx-auto max-w-3xl flex items-end gap-4">
+            {store?.logo_url ? (
+              <img src={store.logo_url} alt={store.display_name} className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-4 border-white shadow-lg" />
+            ) : (
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-4 border-white shadow-lg flex items-center justify-center text-white font-black text-2xl" style={{ background: primaryColor }}>
+                {store?.display_name?.charAt(0) || "N"}
+              </div>
+            )}
+            <div className="pb-1 flex-1 min-w-0">
+              <h1 className="text-xl sm:text-2xl font-black text-white truncate">{store?.display_name}</h1>
+              <div className="flex items-center gap-2 mt-1">
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${store?.is_open ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"}`}>
+                  {store?.is_open ? "Aberto agora" : "Fechado"}
+                </span>
+                {store?.accept_delivery && <span className="hidden sm:inline text-xs text-white/80">Delivery</span>}
+                {store?.accept_pickup && <span className="hidden sm:inline text-xs text-white/80">Retirada</span>}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-3xl px-4 py-4">
+        {/* Info bar */}
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mb-4">
+          {store?.address_city && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{store.address_district ? `${store.address_district}, ` : ""}{store.address_city}</span>}
+          {store?.phone && <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{store.phone}</span>}
+          {store?.estimated_delivery_time && <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{store.estimated_delivery_time}</span>}
+          {store?.whatsapp_number && <a href={`https://wa.me/55${store.whatsapp_number.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><MessageCircle className="h-3.5 w-3.5" />WhatsApp</a>}
+        </div>
+
+        {/* Search */}
+        <div className="relative mb-4">
+          <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar no cardápio..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-cyan-400" />
+        </div>
+
+        {/* Category chips */}
+        {categories.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-4 px-4">
+            <button onClick={() => setActiveCategory("all")} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${activeCategory === "all" ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={activeCategory === "all" ? { background: primaryColor } : {}}>Todos</button>
+            {categories.map((cat) => (
+              <button key={cat.id} onClick={() => setActiveCategory(cat.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${activeCategory === cat.id ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={activeCategory === cat.id ? { background: primaryColor } : {}}>{cat.name}</button>
+            ))}
+          </div>
+        )}
+
+        {/* Featured */}
+        {!search && activeCategory === "all" && featuredProducts.length > 0 && (
+          <div className="mb-6">
+            <h2 className="text-sm font-bold text-slate-800 mb-3">Destaques</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {featuredProducts.slice(0, 4).map((product) => (
+                <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => addToCart(product)} onSelect={() => setSelectedProduct(product)} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Products by category */}
+        {categories.length > 0 ? categories.map((category) => {
+          const catProducts = filteredProducts.filter((p) => p.category_id === category.id);
+          if (catProducts.length === 0) return null;
+          return (
+            <div key={category.id} className="mb-6">
+              <h2 className="text-base font-bold text-slate-800 mb-3">{category.name}</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {catProducts.map((product) => (
+                  <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => addToCart(product)} onSelect={() => setSelectedProduct(product)} />
+                ))}
+              </div>
+            </div>
+          );
+        }) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {filteredProducts.map((product) => (
+              <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => addToCart(product)} onSelect={() => setSelectedProduct(product)} />
+            ))}
+          </div>
+        )}
+
+        {filteredProducts.length === 0 && (
+          <div className="text-center py-12">
+            <ShoppingBag className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+            <p className="text-slate-500 text-sm">Nenhum produto encontrado</p>
+          </div>
+        )}
+      </div>
+
+      {/* Cart bar */}
+      {cartCount > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 z-40 p-4">
+          <div className="mx-auto max-w-3xl">
+            <button onClick={() => setCartOpen(true)} className="w-full flex items-center justify-between rounded-xl px-4 py-3 text-white font-bold shadow-lg" style={{ background: primaryColor }}>
+              <span className="flex items-center gap-2"><ShoppingCart className="h-5 w-5" />{cartCount} {cartCount === 1 ? "item" : "itens"}</span>
+              <span>{money.format(cartTotal)}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Cart drawer */}
+      {cartOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setCartOpen(false)} />
+          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b border-slate-100">
+              <h3 className="font-bold text-slate-800">Seu carrinho</h3>
+              <button onClick={() => setCartOpen(false)} className="p-1 text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {cart.length === 0 ? (
+                <p className="text-center text-slate-400 text-sm py-8">Carrinho vazio</p>
+              ) : cart.map((item) => (
+                <div key={item.id} className="flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-slate-800 truncate">{item.name}</p>
+                    <p className="text-xs text-slate-500">{money.format(item.price)}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => updateQty(item.id, -1)} className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600"><Minus className="h-3 w-3" /></button>
+                    <span className="text-sm font-bold w-6 text-center">{item.quantity}</span>
+                    <button onClick={() => updateQty(item.id, 1)} className="w-7 h-7 rounded-lg flex items-center justify-center text-white" style={{ background: primaryColor }}><Plus className="h-3 w-3" /></button>
+                  </div>
+                  <strong className="text-sm w-16 text-right text-slate-800">{money.format(item.price * item.quantity)}</strong>
+                </div>
+              ))}
+            </div>
+            {cart.length > 0 && (
+              <div className="border-t border-slate-100 p-4 space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-slate-500">Total</span>
+                  <strong className="text-lg text-slate-800">{money.format(cartTotal)}</strong>
+                </div>
+                <button className="w-full rounded-xl py-3 text-white font-bold text-sm" style={{ background: primaryColor }}>
+                  Continuar para entrega
+                </button>
+                <p className="text-center text-xs text-slate-400">Etapa 2 — checkout em desenvolvimento</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Product detail modal */}
+      {selectedProduct && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setSelectedProduct(null)} />
+          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl max-h-[80vh] flex flex-col">
+            <button onClick={() => setSelectedProduct(null)} className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/30 backdrop-blur flex items-center justify-center text-white"><X className="h-4 w-4" /></button>
+            {selectedProduct.image_url && <img src={selectedProduct.image_url} alt={selectedProduct.name} className="w-full h-48 object-cover rounded-t-2xl" />}
+            <div className="flex-1 overflow-y-auto p-4">
+              <h3 className="font-bold text-lg text-slate-800">{selectedProduct.name}</h3>
+              {selectedProduct.description && <p className="mt-1 text-sm text-slate-500">{selectedProduct.description}</p>}
+              <p className="mt-3 text-xl font-bold" style={{ color: primaryColor }}>{money.format(selectedProduct.price)}</p>
+            </div>
+            <div className="border-t border-slate-100 p-4">
+              <button onClick={() => { addToCart(selectedProduct); setSelectedProduct(null); }} className="w-full rounded-xl py-3 text-white font-bold text-sm" style={{ background: primaryColor }}>
+                Adicionar ao carrinho
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom spacer for cart bar */}
+      {cartCount > 0 && <div className="h-20" />}
+    </div>
+  );
+}
+
+function ProductCard({ product, primaryColor, onAdd, onSelect }) {
+  return (
+    <div className="flex gap-3 rounded-xl border border-slate-100 bg-white p-3 transition hover:shadow-md">
+      <button onClick={onSelect} className="flex-1 text-left min-w-0">
+        <div className="flex items-start gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-sm text-slate-800 leading-snug">{product.name}</p>
+            {product.description && <p className="mt-0.5 text-xs text-slate-500 line-clamp-2">{product.description}</p>}
+            <p className="mt-1.5 text-sm font-bold" style={{ color: primaryColor }}>{money.format(product.price)}</p>
+          </div>
+          {product.image_url && <img src={product.image_url} alt={product.name} className="w-16 h-16 rounded-lg object-cover shrink-0" />}
+        </div>
+      </button>
+      <button onClick={onAdd} disabled={!product.available} className="shrink-0 self-end w-8 h-8 rounded-lg flex items-center justify-center text-white disabled:opacity-30" style={{ background: primaryColor }}>
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
