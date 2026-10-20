@@ -1,5 +1,8 @@
 # Base44 Project
 
+> **SDA — PRIORIDADE EM TODA PROGRAMAÇÃO:** antes de criar, corrigir, otimizar, refatorar ou publicar, ler a [Skill SDA — Desenvolvimento Seguro](.agents/skills/sda-desenvolvimento-seguro/SKILL.md) e o [AGENTS.md](AGENTS.md). Preservar os fluxos operantes; mapear impactos e permissões; aplicar a menor mudança reversível; testar a correção e regressões; relatar GO/NO-GO e o status real de publicação. Pedidos somente de auditoria ou planejamento não autorizam alterações. Regras mais restritivas continuam válidas.
+
+
 Use this repository to run and edit the app locally, then publish changes back through Base44.
 
 Any change pushed to the repo will also be reflected in the Base44 Builder.
