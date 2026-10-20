@@ -1,5 +1,10 @@
 # AGENTS.md
 
+## SDA — regra obrigatória de engenharia
+
+**Antes de programar, corrigir bugs, otimizar, refatorar ou publicar**, ler e aplicar a Skill [SDA — Desenvolvimento Seguro](.agents/skills/sda-desenvolvimento-seguro/SKILL.md). Primeiro preservar dados, permissões, integrações, isolamento por organização/loja e funcionalidades existentes; depois corrigir a causa raiz e só então otimizar. Documentar dependências, baseline, testes de regressão, evidências e GO/NO-GO; não publicar com regressão crítica nem declarar testes não realizados como aprovados. Se for pedido apenas diagnóstico, não alterar nada. Prevalecem as instruções mais restritivas.
+
+
 ## Project Context
 
 This is a Base44 app repository. Treat it as user-owned application code, keep changes focused on the user's request, and preserve existing project conventions.
