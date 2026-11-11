@@ -23,7 +23,6 @@ import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
 import PosPanel from "@/components/delivery/PosPanel";
 import PosReportPanel from "@/components/delivery/PosReportPanel";
 import KitchenPanel from "@/components/delivery/kitchen/KitchenPanel";
-import { ChefHat } from "lucide-react";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {

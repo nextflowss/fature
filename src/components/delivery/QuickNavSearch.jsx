@@ -41,10 +41,10 @@ export default function QuickNavSearch({ items, currentSection, onNavigate, user
     return next;
   });
   return <div className="relative" ref={root}>
-    <div className="flex w-[42px] items-center rounded-xl border border-white/10 bg-white/[0.035] sm:w-[185px] lg:w-[235px]">
+    <div className={`flex items-center rounded-xl border border-white/10 bg-white/[0.035] ${open ? "w-[min(65vw,230px)]" : "w-[42px]"} sm:w-[185px] lg:w-[235px]`}>
       <Search className="ml-3 h-4 w-4 shrink-0 text-slate-400" />
-      <input aria-label="Pesquisar páginas" value={query} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} className="w-full min-w-0 bg-transparent px-2 py-2.5 text-xs text-white outline-none placeholder:text-slate-500 max-sm:sr-only" placeholder="Pesquisar páginas" />
-      <button type="button" className="absolute inset-0 sm:hidden" aria-label="Abrir busca rápida" onClick={() => setOpen(value => !value)} />
+      <input aria-label="Pesquisar páginas" value={query} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} className={`w-full min-w-0 bg-transparent px-2 py-2.5 text-xs text-white outline-none placeholder:text-slate-500 ${open ? "" : "max-sm:sr-only"}`} placeholder="Pesquisar páginas" />
+      {!open && <button type="button" className="absolute inset-0 sm:hidden" aria-label="Abrir busca rápida" onClick={() => setOpen(true)} />}
     </div>
     {open && <div className="absolute right-0 top-full z-50 mt-2 w-[min(88vw,320px)] rounded-2xl border border-white/15 bg-[#101015] p-2 shadow-2xl">
       <div className="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{query ? "Resultados" : "Acessos rápidos e favoritos"}</div>
