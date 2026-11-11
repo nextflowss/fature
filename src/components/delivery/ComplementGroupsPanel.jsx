@@ -28,7 +28,7 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
       const min = Number(value.min_select);
       const max = Number(value.max_select);
       if (!name || name.length > 100) throw new Error("Informe um nome de até 100 caracteres.");
-      if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min || max > 30) throw new Error("Confira o mínimo e o máximo de escolhas.");
+      if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < 1 || max < min || max > 30) throw new Error("Confira o mínimo e o máximo de escolhas.");
       if (value.active && activeOptions.length < min) throw new Error("O mínimo de escolhas supera as opções ativas.");
       if (value.options.length > 30 || value.options.some(o => !o.name.trim() || o.name.length > 100 || !Number.isFinite(Number(o.price)) || Number(o.price) < 0 || Number(o.price) > 100000)) throw new Error("Confira os nomes e preços das opções.");
       const seen = new Set();
