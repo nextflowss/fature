@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { ArrowLeft, Check, Loader2, Phone, User, Truck, Store, MessageCircle } from "lucide-react";
 
@@ -9,6 +9,7 @@ export function CheckoutFlow({ store, cart, cartTotal, primaryColor, onBack, onS
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState(null);
+  const requestIdRef = useRef(crypto.randomUUID());
 
   const [form, setForm] = useState({
     customer_name: "",
@@ -32,6 +33,7 @@ export function CheckoutFlow({ store, cart, cartTotal, primaryColor, onBack, onS
   const grandTotal = cartTotal + deliveryFee;
 
   const submit = async () => {
+    if (submitting) return;
     setSubmitting(true);
     setError("");
     try {
@@ -46,7 +48,8 @@ export function CheckoutFlow({ store, cart, cartTotal, primaryColor, onBack, onS
         address_city: form.address_city,
         address_postal_code: form.address_postal_code,
         address_reference: form.address_reference,
-        items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+        items: cart.map((item) => ({ product_id: item.product_id || item.id, quantity: item.quantity, selections: item.selections || [], notes: item.notes || "" })),
+        client_request_id: requestIdRef.current,
         payment_method: form.payment_method,
         notes: form.notes,
       });
@@ -55,7 +58,7 @@ export function CheckoutFlow({ store, cart, cartTotal, primaryColor, onBack, onS
       setConfirmation(data);
       onSuccess?.();
     } catch (e) {
-      setError(e.message || "Não foi possível finalizar o pedido. Tente novamente.");
+      setError(e.response?.data?.error || e.message || "Não foi possível finalizar o pedido. Tente novamente.");
     } finally {
       setSubmitting(false);
     }
