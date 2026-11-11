@@ -18,15 +18,19 @@ export default async function(req: Request): Promise<Response> {
 
     const orgId = profile.organization_id;
 
-    // Load categories and products in parallel
-    const [categoriesResult, productsResult] = await Promise.all([
+    // The public menu only reads data from the resolved store organization.
+    const [categoriesResult, productsResult, groupsResult] = await Promise.all([
       base44.asServiceRole.entities.ProductCategory.filter(
         { organization_id: orgId, active: true },
         { sort: "sort_order", limit: 200, fields: ["name", "sort_order", "description"] }
       ),
       base44.asServiceRole.entities.Product.filter(
         { organization_id: orgId, active: true },
-        { sort: "sort_order", limit: 500, fields: ["name", "description", "price", "image_url", "category_id", "available", "featured", "sort_order", "variations", "additionals"] }
+        { sort: "sort_order", limit: 500, fields: ["name", "description", "price", "image_url", "category_id", "available", "featured", "sort_order", "variations", "additionals", "stock_enabled", "stock_quantity"] }
+      ),
+      base44.asServiceRole.entities.ComplementGroup.filter(
+        { organization_id: orgId, active: true },
+        { sort: "sort_order", limit: 200 }
       ),
     ]);
 
@@ -52,7 +56,17 @@ export default async function(req: Request): Promise<Response> {
         payment_methods: profile.payment_methods,
       },
       categories: categoriesResult.items || [],
-      products: productsResult.items || [],
+      products: (productsResult.items || []).map((p) => ({
+        id: p.id, name: p.name, description: p.description, price: p.price,
+        category_id: p.category_id, image_url: p.image_url, featured: p.featured,
+        sort_order: p.sort_order, available: p.available !== false && (p.stock_enabled !== true || Number(p.stock_quantity || 0) > 0),
+      })),
+      complement_groups: (groupsResult.items || []).map((g) => ({
+        id: g.id, name: g.name, description: g.description || "",
+        min_select: g.min_select ?? 0, max_select: g.max_select ?? 1,
+        sort_order: g.sort_order || 0, product_ids: g.product_ids || [],
+        options: (Array.isArray(g.options) ? g.options : []).filter((o) => o.active !== false).map((o) => ({ id: o.id, name: o.name, price: o.price, sort_order: o.sort_order || 0 })),
+      })),
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
