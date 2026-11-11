@@ -72,6 +72,12 @@
     "notes": {
       "type": "string"
     },
+    "client_request_id": {
+      "type": "string"
+    },
+    "request_fingerprint": {
+      "type": "string"
+    },
     "source": {
       "type": "string",
       "default": "native"
