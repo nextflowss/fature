@@ -20,10 +20,16 @@
           "type": "object",
           "properties": {
             "product_id": { "type": "string" },
-            "quantity": { "type": "integer" }
+            "quantity": { "type": "integer" },
+            "notes": { "type": "string" },
+            "selections": {
+              "type": "array",
+              "items": { "type": "object", "properties": { "group_id": { "type": "string" }, "option_ids": { "type": "array", "items": { "type": "string" } } } }
+            }
           }
         }
       },
+      "client_request_id": { "type": "string", "description": "Stable UUID reused for retries of the same checkout." },
       "payment_method": { "type": "string" },
       "notes": { "type": "string" }
     },
