@@ -25,8 +25,9 @@ export default function ProductCustomizer({ product, groups, primaryColor, onClo
   const submit = () => {
     if (!complete || product.available === false) return;
     const selections = relevantGroups.filter(g => (selected[g.id] || []).length).map(g => ({ group_id: g.id, option_ids: selected[g.id] }));
-    const optionLabels = relevantGroups.flatMap(g => (g.options || []).filter(o => (selected[g.id] || []).includes(o.id)).map(o => o.name));
-    onAdd({ id: crypto.randomUUID(), product_id: product.id, name: product.name, price: unitPrice, quantity, selections, option_labels: optionLabels, notes: notes.trim().slice(0, 300) });
+    const selectedComplements = relevantGroups.filter(g => (selected[g.id] || []).length).map(g => ({ group_id: g.id, group_name: g.name, options: (g.options || []).filter(o => (selected[g.id] || []).includes(o.id)).map(o => ({ id: o.id, name: o.name, price: Number(o.price || 0) })) }));
+    const optionLabels = selectedComplements.flatMap(g => g.options.map(o => o.name));
+    onAdd({ id: crypto.randomUUID(), product_id: product.id, name: product.name, price: unitPrice, quantity, selections, selected_complements: selectedComplements, option_labels: optionLabels, notes: notes.trim().slice(0, 300) });
     onClose();
   };
   return <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
