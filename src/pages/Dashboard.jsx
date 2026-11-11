@@ -12,6 +12,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { createAnalyticsPanels } from "@/components/delivery/AnalyticsPanels";
 import { createOrdersPanel } from "@/components/delivery/OrdersPanel";
 import { createGoalsPanel } from "@/components/delivery/GoalsPanel";
+import QuickNavSearch from "@/components/delivery/QuickNavSearch";
+import OrdersWorkspace from "@/components/delivery/OrdersWorkspace";
 import { createOverviewPanel } from "@/components/delivery/OverviewPanel";
 import { createIntegrationPanel } from "@/components/delivery/IntegrationPanel";
 import { createFinancePanel } from "@/components/delivery/FinancePanel";
@@ -272,19 +274,17 @@ const periodDisplayLabel = (period, customStart = "", customEnd = "") => {
 };
 
 const nav = [
-  { id: "overview", label: "Visão geral", icon: LayoutDashboard },
-  { id: "orders", label: "Pedidos", icon: ShoppingBag },
-  { id: "native_orders", label: "Cardápio online", icon: ShoppingBag },
-  { id: "kitchen", label: "Cozinha", icon: ChefHat },
-  { id: "pos", label: "PDV / Caixa", icon: Monitor },
-  { id: "pos_report", label: "Relatório PDV", icon: Receipt },
-  { id: "finance", label: "Financeiro", icon: WalletCards },
+  { id: "overview", label: "Dashboard", icon: LayoutDashboard },
   { id: "goals", label: "Metas", icon: Target },
+  { id: "orders", label: "Pedidos", icon: ShoppingBag },
+  { id: "pos", label: "PDV e Mesas", icon: Monitor },
+  { id: "products", label: "Cardápio", icon: Package },
+  { id: "finance", label: "Financeiro", icon: WalletCards },
+  { id: "pos_report", label: "Relatório PDV", icon: Receipt },
   { id: "analytics", label: "Análises", icon: BarChart3 },
-  { id: "products", label: "Produtos", icon: Package },
-  { id: "store", label: "Configurações", icon: Store },
   { id: "integration", label: "Integrações", icon: PlugZap },
-  ];
+  { id: "store", label: "Configurações", icon: Store },
+];
 
 function StatusPill({ status, label, order = null }) {
   const rawState = order?._operational?.state || ({ 1: "received", 2: "preparing", 3: "ready", 4: "cancelled" }[Number(status)] ?? "awaiting_confirmation");
@@ -1697,7 +1697,7 @@ export default function Dashboard() {
 
   const sections = {
     overview: renderOverview,
-    orders: renderOrders,
+    orders: () => <OrdersWorkspace key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} renderExternalOrders={renderOrders} />,
     native_orders: () => <NativeOrdersPanel selectedOrganization={selectedOrganization} />,
     kitchen: () => <KitchenPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
@@ -1750,9 +1750,10 @@ export default function Dashboard() {
           <div className="mx-auto flex max-w-[1500px] items-center justify-between">
             <div className="flex items-center gap-3">
               <label htmlFor="next-delivery-mobile-menu" aria-label="Abrir menu" className="touch-manipulation cursor-pointer rounded-lg p-2 hover:bg-white/5 lg:hidden"><Menu className="h-5 w-5" /></label>
-              <div><h1 className="text-lg font-bold leading-tight text-white [text-wrap:balance]">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">{section === "kitchen" ? "Pedidos e preparo da sua operação" : "Operação espelhada do InstaDelivery"}</p></div>
+              <div><h1 className="text-lg font-bold leading-tight text-white [text-wrap:balance]">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">{section === "orders" ? "Pedidos próprios e recebidos por integração" : "Gestão do seu estabelecimento"}</p></div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <QuickNavSearch items={nav} currentSection={section} onNavigate={navigateFromMenu} userKey={`${selectedOrganization}:${currentUser?.email || "account"}`} />
               {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:max-w-[220px]">
                 {availableTenants.map((tenant) => <option key={tenant.organization_id} value={tenant.organization_id}>{tenant.name}</option>)}
               </select>}
