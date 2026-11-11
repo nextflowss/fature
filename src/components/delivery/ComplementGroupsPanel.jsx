@@ -21,7 +21,7 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
     },
   });
   const save = useMutation({
-    mutationFn: async (value) => {
+    mutationFn: async (/** @type {any} */ value) => {
       if (!canEdit) throw new Error("Somente administradores podem editar complementos.");
       const name = value.name.trim();
       const activeOptions = value.options.filter(o => o.active !== false);
@@ -51,7 +51,7 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
     onError: error => toast.error(error.message || "Não foi possível salvar a lista."),
   });
   const toggleActive = useMutation({
-    mutationFn: async group => {
+    mutationFn: async (/** @type {any} */ group) => {
       if (!canEdit) throw new Error("Sem permissão.");
       return base44.entities.ComplementGroup.update(group.id, { active: group.active === false });
     },
