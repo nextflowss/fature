@@ -38,7 +38,7 @@ export default function PosPanel({ selectedOrganization, currentUser }) {
         { organization_id: selectedOrganization, active: true },
         { sort: "sort_order", limit: 500 }
       );
-      return res.items || res;
+      return Array.isArray(res) ? res : (res.items || []);
     },
     staleTime: 60000,
   });
@@ -48,7 +48,7 @@ export default function PosPanel({ selectedOrganization, currentUser }) {
     enabled: Boolean(selectedOrganization),
     queryFn: async () => {
       const res = await base44.entities.ComplementGroup.filter({ organization_id: selectedOrganization, active: true }, { limit: 200 });
-      return res.items || res;
+      return Array.isArray(res) ? res : (res.items || []);
     },
     staleTime: 30000,
   });
@@ -61,7 +61,7 @@ export default function PosPanel({ selectedOrganization, currentUser }) {
         { organization_id: selectedOrganization, sale_type: "table", table_status: "open" },
         { sort: "-opened_at", limit: 100 }
       );
-      return res.items || res;
+      return Array.isArray(res) ? res : (res.items || []);
     },
     staleTime: 10000,
     refetchInterval: 15000,
