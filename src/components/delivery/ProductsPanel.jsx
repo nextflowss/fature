@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import CatalogOperationsPanel from "@/components/delivery/CatalogOperationsPanel";
+import ComplementGroupsPanel from "@/components/delivery/ComplementGroupsPanel";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -95,13 +96,14 @@ export function createProductsPanel(ctx) {
     return (
       <div className="space-y-5">
         {/* Tabs */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 overflow-x-auto pb-1">
           <button onClick={() => setTab("products")} className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${tab === "products" ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.035] text-slate-400"}`}>
             <Package className="inline h-3.5 w-3.5 mr-1.5" />Produtos
           </button>
           <button onClick={() => setTab("categories")} className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${tab === "categories" ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.035] text-slate-400"}`}>
             <Folder className="inline h-3.5 w-3.5 mr-1.5" />Categorias
           </button>
+          <button onClick={() => setTab("complements")} className={"shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition " + (tab === "complements" ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.035] text-slate-400")}>Complementos</button>
           <button onClick={() => setTab("availability")} className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${tab === "availability" ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.035] text-slate-400"}`}>Disponibilidade</button>
           <button onClick={() => setTab("inventory")} className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${tab === "inventory" ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.035] text-slate-400"}`}>Estoque</button>
         </div>
@@ -199,6 +201,7 @@ export function createProductsPanel(ctx) {
           </div>
         )}
 
+        {tab === "complements" && <ComplementGroupsPanel key={selectedOrganization} organizationId={selectedOrganization} products={products} canEdit={currentUser?.role === "admin"} />}
         {(tab === "availability" || tab === "inventory") && <CatalogOperationsPanel mode={tab} products={products} categories={categories} selectedOrganization={selectedOrganization} canEdit={currentUser?.role === "admin"} onChanged={() => queryClient.invalidateQueries({ queryKey: ["products", selectedOrganization] })} />}
 
         {/* Product form modal */}
