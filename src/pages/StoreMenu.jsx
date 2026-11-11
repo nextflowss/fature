@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCircle, ShoppingBag } from "lucide-react";
 import { CheckoutFlow } from "@/components/delivery/CheckoutFlow";
+import ProductCustomizer from "@/components/delivery/ProductCustomizer";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -11,6 +12,7 @@ export default function StoreMenu() {
   const [store, setStore] = useState(null);
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
+  const [complementGroups, setComplementGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
@@ -30,6 +32,7 @@ export default function StoreMenu() {
         setStore(res.data.store);
         setCategories(res.data.categories || []);
         setProducts(res.data.products || []);
+        setComplementGroups(res.data.complement_groups || []);
         if (res.data.categories?.length) setActiveCategory("all");
       } catch (e) {
         if (!cancelled) setError(e.message || "Erro ao carregar cardápio");
@@ -51,13 +54,24 @@ export default function StoreMenu() {
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
-  const addToCart = (product) => {
+  const addToCart = (entry) => {
+    const line = entry.product_id ? entry : { id: crypto.randomUUID(), product_id: entry.id, name: entry.name, price: Number(entry.price), quantity: 1, selections: [], option_labels: [], notes: "" };
+    const signature = JSON.stringify([line.product_id, line.selections || [], line.notes || ""]);
     setCart((prev) => {
-      const existing = prev.find((item) => item.id === product.id);
-      if (existing) return prev.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item);
-      return [...prev, { id: product.id, name: product.name, price: product.price, quantity: 1 }];
+      const current = prev.find((item) => item.signature === signature);
+      if (current && current.quantity + line.quantity <= 30) return prev.map(item => item.id === current.id ? { ...item, quantity: item.quantity + line.quantity } : item);
+      return [...prev, { ...line, signature }];
     });
     setCartOpen(true);
+  };
+
+  const handleQuickAdd = (product) => {
+    if (product.available === false) return;
+    if (complementGroups.some(group => (group.product_ids || []).includes(product.id))) {
+      setSelectedProduct(product);
+    } else {
+      addToCart(product);
+    }
   };
 
   const updateQty = (id, delta) => {
@@ -145,7 +159,7 @@ export default function StoreMenu() {
             <h2 className="text-sm font-bold text-slate-800 mb-3">Destaques</h2>
             <div className="grid grid-cols-2 gap-3">
               {featuredProducts.slice(0, 4).map((product) => (
-                <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => addToCart(product)} onSelect={() => setSelectedProduct(product)} />
+                <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => setSelectedProduct(product)} />
               ))}
             </div>
           </div>
@@ -160,7 +174,7 @@ export default function StoreMenu() {
               <h2 className="text-base font-bold text-slate-800 mb-3">{category.name}</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {catProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => addToCart(product)} onSelect={() => setSelectedProduct(product)} />
+                  <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => setSelectedProduct(product)} />
                 ))}
               </div>
             </div>
@@ -168,7 +182,7 @@ export default function StoreMenu() {
         }) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => addToCart(product)} onSelect={() => setSelectedProduct(product)} />
+              <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => setSelectedProduct(product)} />
             ))}
           </div>
         )}
@@ -210,6 +224,8 @@ export default function StoreMenu() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-slate-800 truncate">{item.name}</p>
                     <p className="text-xs text-slate-500">{money.format(item.price)}</p>
+                    {(item.option_labels || []).length > 0 && <p className="mt-1 text-xs text-slate-500">{item.option_labels.join(", ")}</p>}
+                    {item.notes && <p className="text-xs italic text-slate-500">{item.notes}</p>}
                   </div>
                   <div className="flex items-center gap-2">
                     <button onClick={() => updateQty(item.id, -1)} className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600"><Minus className="h-3 w-3" /></button>
@@ -258,26 +274,15 @@ export default function StoreMenu() {
         </div>
       )}
 
-      {/* Product detail modal */}
-      {selectedProduct && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setSelectedProduct(null)} />
-          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl max-h-[80vh] flex flex-col">
-            <button onClick={() => setSelectedProduct(null)} className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/30 backdrop-blur flex items-center justify-center text-white"><X className="h-4 w-4" /></button>
-            {selectedProduct.image_url && <img src={selectedProduct.image_url} alt={selectedProduct.name} className="w-full h-48 object-cover rounded-t-2xl" />}
-            <div className="flex-1 overflow-y-auto p-4">
-              <h3 className="font-bold text-lg text-slate-800">{selectedProduct.name}</h3>
-              {selectedProduct.description && <p className="mt-1 text-sm text-slate-500">{selectedProduct.description}</p>}
-              <p className="mt-3 text-xl font-bold" style={{ color: primaryColor }}>{money.format(selectedProduct.price)}</p>
-            </div>
-            <div className="border-t border-slate-100 p-4">
-              <button onClick={() => { addToCart(selectedProduct); setSelectedProduct(null); }} className="w-full rounded-xl py-3 text-white font-bold text-sm" style={{ background: primaryColor }}>
-                Adicionar ao carrinho
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Product customization respects linked complement groups. The server recalculates every price. */}
+      {selectedProduct && <ProductCustomizer
+        key={selectedProduct.id}
+        product={selectedProduct}
+        groups={complementGroups}
+        primaryColor={primaryColor}
+        onClose={() => setSelectedProduct(null)}
+        onAdd={addToCart}
+      />}
 
       {/* Bottom spacer for cart bar */}
       {cartCount > 0 && <div className="h-20" />}
