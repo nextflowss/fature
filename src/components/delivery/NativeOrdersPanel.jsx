@@ -31,7 +31,7 @@ export default function NativeOrdersPanel({ selectedOrganization }) {
         { organization_id: selectedOrganization },
         { sort: "-created_date", limit: 200 }
       );
-      return res.items || res;
+      return Array.isArray(res) ? res : (res.items || []);
     },
     staleTime: 30000,
     refetchInterval: 30000,
