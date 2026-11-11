@@ -3,6 +3,7 @@ import { Plus, Pencil, Trash2, X, GripVertical, Eye, EyeOff, Star, Search, Packa
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import CatalogOperationsPanel from "@/components/delivery/CatalogOperationsPanel";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -101,6 +102,8 @@ export function createProductsPanel(ctx) {
           <button onClick={() => setTab("categories")} className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${tab === "categories" ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.035] text-slate-400"}`}>
             <Folder className="inline h-3.5 w-3.5 mr-1.5" />Categorias
           </button>
+          <button onClick={() => setTab("availability")} className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${tab === "availability" ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.035] text-slate-400"}`}>Disponibilidade</button>
+          <button onClick={() => setTab("inventory")} className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${tab === "inventory" ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.035] text-slate-400"}`}>Estoque</button>
         </div>
 
         {tab === "products" && (
@@ -196,6 +199,8 @@ export function createProductsPanel(ctx) {
           </div>
         )}
 
+        {(tab === "availability" || tab === "inventory") && <CatalogOperationsPanel mode={tab} products={products} categories={categories} selectedOrganization={selectedOrganization} canEdit={currentUser?.role === "admin"} onChanged={() => queryClient.invalidateQueries({ queryKey: ["products", selectedOrganization] })} />}
+
         {/* Product form modal */}
         {productFormOpen && (
           <ProductForm
@@ -233,6 +238,9 @@ function ProductForm({ product, categories, onSave, onClose, saving }) {
     image_url: product?.image_url || "",
     available: product?.available ?? true,
     featured: product?.featured ?? false,
+    stock_enabled: product?.stock_enabled ?? false,
+    stock_quantity: product?.stock_quantity ?? 0,
+    min_stock_alert: product?.min_stock_alert ?? 0,
     sort_order: product?.sort_order || 0,
     id: product?.id || null,
   });
@@ -291,6 +299,14 @@ function ProductForm({ product, categories, onSave, onClose, saving }) {
               <input type="checkbox" checked={form.featured} onChange={(e) => setForm((f) => ({ ...f, featured: e.target.checked }))} className="rounded border-white/20 bg-black" />Destaque
             </label>
           </div>
+          <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300"><input type="checkbox" checked={form.stock_enabled} onChange={(e) => setForm(f => ({ ...f, stock_enabled: e.target.checked }))} />Controlar estoque deste produto</label>
+            {form.stock_enabled && <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs text-slate-400">Saldo atual<input type="number" min="0" step="1" value={form.stock_quantity} onChange={e => setForm(f => ({ ...f, stock_quantity: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
+              <label className="text-xs text-slate-400">Alerta mínimo<input type="number" min="0" step="1" value={form.min_stock_alert} onChange={e => setForm(f => ({ ...f, min_stock_alert: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
+            </div>}
+            <p className="text-[11px] leading-4 text-slate-500">Saldo informativo enquanto a baixa automática por pedido não for validada. Não representa reserva ou garantia de estoque.</p>
+          </div>
           <div className="flex gap-2 pt-2">
             <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">{saving ? "Salvando..." : "Salvar"}</button>
             <button type="button" onClick={onClose} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-slate-300">Cancelar</button>
@@ -330,6 +346,14 @@ function CategoryForm({ category, onSave, onClose, saving }) {
           <label className="flex items-center gap-2 text-xs text-slate-300">
             <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} className="rounded border-white/20 bg-black" />Ativa
           </label>
+          <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300"><input type="checkbox" checked={form.stock_enabled} onChange={(e) => setForm(f => ({ ...f, stock_enabled: e.target.checked }))} />Controlar estoque deste produto</label>
+            {form.stock_enabled && <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs text-slate-400">Saldo atual<input type="number" min="0" step="1" value={form.stock_quantity} onChange={e => setForm(f => ({ ...f, stock_quantity: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
+              <label className="text-xs text-slate-400">Alerta mínimo<input type="number" min="0" step="1" value={form.min_stock_alert} onChange={e => setForm(f => ({ ...f, min_stock_alert: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
+            </div>}
+            <p className="text-[11px] leading-4 text-slate-500">Saldo informativo enquanto a baixa automática por pedido não for validada. Não representa reserva ou garantia de estoque.</p>
+          </div>
           <div className="flex gap-2 pt-2">
             <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">{saving ? "Salvando..." : "Salvar"}</button>
             <button type="button" onClick={onClose} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-slate-300">Cancelar</button>
