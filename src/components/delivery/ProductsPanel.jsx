@@ -209,6 +209,7 @@ export function createProductsPanel(ctx) {
             onSave={(data) => saveProduct.mutate(data)}
             onClose={() => { setProductFormOpen(false); setEditingProduct(null); }}
             saving={saveProduct.isPending}
+            canEditInventory={currentUser?.role === "admin"}
           />
         )}
 
@@ -228,7 +229,7 @@ export function createProductsPanel(ctx) {
   return { ProductsPanel };
 }
 
-function ProductForm({ product, categories, onSave, onClose, saving }) {
+function ProductForm({ product, categories, onSave, onClose, saving, canEditInventory }) {
   const [form, setForm] = useState({
     name: product?.name || "",
     description: product?.description || "",
@@ -300,10 +301,10 @@ function ProductForm({ product, categories, onSave, onClose, saving }) {
             </label>
           </div>
           <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300"><input type="checkbox" checked={form.stock_enabled} onChange={(e) => setForm(f => ({ ...f, stock_enabled: e.target.checked }))} />Controlar estoque deste produto</label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300"><input type="checkbox" disabled={!canEditInventory} checked={form.stock_enabled} onChange={(e) => setForm(f => ({ ...f, stock_enabled: e.target.checked }))} />Controlar estoque deste produto</label>
             {form.stock_enabled && <div className="grid grid-cols-2 gap-2">
-              <label className="text-xs text-slate-400">Saldo atual<input type="number" min="0" step="1" value={form.stock_quantity} onChange={e => setForm(f => ({ ...f, stock_quantity: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
-              <label className="text-xs text-slate-400">Alerta mínimo<input type="number" min="0" step="1" value={form.min_stock_alert} onChange={e => setForm(f => ({ ...f, min_stock_alert: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
+              <label className="text-xs text-slate-400">Saldo atual<input type="number" min="0" step="1" disabled={!canEditInventory} value={form.stock_quantity} onChange={e => setForm(f => ({ ...f, stock_quantity: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
+              <label className="text-xs text-slate-400">Alerta mínimo<input type="number" min="0" step="1" disabled={!canEditInventory} value={form.min_stock_alert} onChange={e => setForm(f => ({ ...f, min_stock_alert: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
             </div>}
             <p className="text-[11px] leading-4 text-slate-500">Saldo informativo enquanto a baixa automática por pedido não for validada. Não representa reserva ou garantia de estoque.</p>
           </div>
@@ -347,10 +348,10 @@ function CategoryForm({ category, onSave, onClose, saving }) {
             <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} className="rounded border-white/20 bg-black" />Ativa
           </label>
           <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300"><input type="checkbox" checked={form.stock_enabled} onChange={(e) => setForm(f => ({ ...f, stock_enabled: e.target.checked }))} />Controlar estoque deste produto</label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300"><input type="checkbox" disabled={!canEditInventory} checked={form.stock_enabled} onChange={(e) => setForm(f => ({ ...f, stock_enabled: e.target.checked }))} />Controlar estoque deste produto</label>
             {form.stock_enabled && <div className="grid grid-cols-2 gap-2">
-              <label className="text-xs text-slate-400">Saldo atual<input type="number" min="0" step="1" value={form.stock_quantity} onChange={e => setForm(f => ({ ...f, stock_quantity: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
-              <label className="text-xs text-slate-400">Alerta mínimo<input type="number" min="0" step="1" value={form.min_stock_alert} onChange={e => setForm(f => ({ ...f, min_stock_alert: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
+              <label className="text-xs text-slate-400">Saldo atual<input type="number" min="0" step="1" disabled={!canEditInventory} value={form.stock_quantity} onChange={e => setForm(f => ({ ...f, stock_quantity: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
+              <label className="text-xs text-slate-400">Alerta mínimo<input type="number" min="0" step="1" disabled={!canEditInventory} value={form.min_stock_alert} onChange={e => setForm(f => ({ ...f, min_stock_alert: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-white" /></label>
             </div>}
             <p className="text-[11px] leading-4 text-slate-500">Saldo informativo enquanto a baixa automática por pedido não for validada. Não representa reserva ou garantia de estoque.</p>
           </div>
