@@ -1,4 +1,4 @@
-import { Search, Users, RefreshCw, UserPlus, CircleDollarSign, Package, BarChart3, ShoppingBag, ChevronRight } from "lucide-react";
+import { Search, Users, RefreshCw, UserPlus, CircleDollarSign, Package, BarChart3, ShoppingBag } from "lucide-react";
 
 export function createAnalyticsPanels(ctx) {
   const {

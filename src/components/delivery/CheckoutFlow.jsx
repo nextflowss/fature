@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowLeft, Check, Loader2, MapPin, Phone, User, Truck, Store, MessageCircle } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Phone, User, Truck, Store, MessageCircle } from "lucide-react";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
