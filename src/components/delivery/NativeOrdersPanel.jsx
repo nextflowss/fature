@@ -158,9 +158,10 @@ export default function NativeOrdersPanel({ selectedOrganization }) {
                 <div className="mt-3 border-t border-white/5 pt-3">
                   <div className="space-y-1">
                     {(order.items || []).map((item, i) => (
-                      <div key={i} className="flex justify-between text-sm">
-                        <span className="text-slate-300">{item.quantity}× {item.name}</span>
-                        <span className="text-slate-400">{money.format(Number(item.total || 0))}</span>
+                      <div key={i} className="space-y-1 rounded-lg px-1 py-1.5">
+                        <div className="flex justify-between gap-2 text-sm"><span className="text-slate-300">{item.quantity}× {item.name}</span><span className="text-slate-400">{money.format(Number(item.total || 0))}</span></div>
+                        {(item.selected_complements || []).map((group, index) => <p key={index} className="pl-3 text-xs text-slate-500">{group.group_name}: {(group.options || []).map(o => o.name).join(", ")}</p>)}
+                        {item.notes && <p className="pl-3 text-xs italic text-slate-500">Obs.: {item.notes}</p>}
                       </div>
                     ))}
                   </div>
