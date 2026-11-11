@@ -4,16 +4,22 @@ import { priceCart, OrderValidationError, toCents } from './pricing.mjs';
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const body = await req.json().catch(() => ({}));
-    const slug = String(body.slug || "").trim().toLowerCase();
-    const customerName = String(body.customer_name || "").trim();
+    const raw = await req.text();
+    if (!raw || raw.length > 100000) return Response.json({ error: "Pedido vazio ou muito grande." }, { status: 413 });
+    let body;
+    try { body = JSON.parse(raw); } catch { return Response.json({ error: "Dados do pedido inválidos." }, { status: 400 }); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Formato de pedido inválido." }, { status: 400 });
+    const clean = (value, max) => String(value ?? "").trim().slice(0, max);
+    const slug = clean(body.slug, 100).toLowerCase();
+    const customerName = clean(body.customer_name, 180);
     const customerPhone = String(body.customer_phone || "").replace(/\D/g, "");
     const fulfillmentType = body.fulfillment_type === "pickup" ? "pickup" : "delivery";
     const items = Array.isArray(body.items) ? body.items : [];
-    const paymentMethod = String(body.payment_method || "").trim();
-    const notes = String(body.notes || "").trim().slice(0, 2000);
+    const paymentMethod = clean(body.payment_method, 60);
+    const notes = clean(body.notes, 2000);
     const requestId = String(body.client_request_id || "").trim();
     if (requestId && !/^[a-z0-9-]{16,100}$/i.test(requestId)) return Response.json({ error: "Identificador de tentativa inválido." }, { status: 400 });
+    if (!/^[a-z0-9-]{1,100}$/.test(slug)) return Response.json({ error: "Identificador da loja inválido." }, { status: 400 });
     if (items.length > 40) return Response.json({ error: "Limite de itens excedido." }, { status: 400 });
     if (customerName.length > 180 || customerPhone.length > 15) return Response.json({ error: "Dados de contato inválidos." }, { status: 400 });
 
@@ -31,7 +37,7 @@ export default async function(req: Request): Promise<Response> {
     if (!store) return Response.json({ error: "Loja não encontrada." }, { status: 404 });
     let requestFingerprint = "";
     if (requestId) {
-      const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, items, paymentMethod, notes, address_street: body.address_street, address_number: body.address_number, address_district: body.address_district });
+      const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, items, paymentMethod, notes, address_street: clean(body.address_street, 250), address_number: clean(body.address_number, 50), address_district: clean(body.address_district, 150), address_city: clean(body.address_city, 150), address_postal_code: clean(body.address_postal_code, 20), address_reference: clean(body.address_reference, 250) });
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(signature));
       requestFingerprint = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
       const existingResult = await base44.asServiceRole.entities.NativeOrder.filter({ organization_id: store.organization_id, store_slug: store.slug, client_request_id: requestId }, { limit: 2 });
@@ -75,12 +81,12 @@ export default async function(req: Request): Promise<Response> {
       customer_name: customerName,
       customer_phone: customerPhone,
       fulfillment_type: fulfillmentType,
-      address_street: body.address_street || "",
-      address_number: body.address_number || "",
-      address_district: body.address_district || "",
-      address_city: body.address_city || "",
-      address_postal_code: body.address_postal_code || "",
-      address_reference: body.address_reference || "",
+      address_street: clean(body.address_street, 250),
+      address_number: clean(body.address_number, 50),
+      address_district: clean(body.address_district, 150),
+      address_city: clean(body.address_city, 150),
+      address_postal_code: clean(body.address_postal_code, 20),
+      address_reference: clean(body.address_reference, 250),
       items: orderItems,
       subtotal,
       delivery_fee: deliveryFee,
