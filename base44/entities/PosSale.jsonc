@@ -76,6 +76,76 @@
     },
     "notes": {
       "type": "string"
+    },
+    "kitchen_dispatch_pending": {
+      "type": "boolean",
+      "description": "Itens salvos aguardando envio expl\u00edcito \u00e0 cozinha. Ausente em vendas legadas."
+    },
+    "kitchen_revision": {
+      "type": "integer",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "kitchen_batches": {
+      "type": "array",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      },
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "received",
+              "preparing",
+              "ready",
+              "completed"
+            ],
+            "enumColors": [
+              "yellow",
+              "blue",
+              "green",
+              "gray"
+            ]
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "sent_at",
+          "items"
+        ]
+      }
     }
   },
   "required": [

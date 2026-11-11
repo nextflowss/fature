@@ -20,6 +20,8 @@ import { createStorePanel } from "@/components/delivery/StorePanel";
 import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
 import PosPanel from "@/components/delivery/PosPanel";
 import PosReportPanel from "@/components/delivery/PosReportPanel";
+import KitchenPanel from "@/components/delivery/kitchen/KitchenPanel";
+import { ChefHat } from "lucide-react";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
@@ -273,6 +275,7 @@ const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
   { id: "native_orders", label: "Cardápio online", icon: ShoppingBag },
+  { id: "kitchen", label: "Cozinha", icon: ChefHat },
   { id: "pos", label: "PDV / Caixa", icon: Monitor },
   { id: "pos_report", label: "Relatório PDV", icon: Receipt },
   { id: "finance", label: "Financeiro", icon: WalletCards },
@@ -509,7 +512,7 @@ export default function Dashboard() {
   const dataProfile = useMemo(() => {
     // Analytics has its own optimized backend. Do not preload the generic
     // orders collection at the same time or we create duplicate reads/rate pressure.
-    const common = section === "analytics" ? [] : [
+    const common = ["analytics", "kitchen"].includes(section) ? [] : [
       ["stores", () => base44.entities.Store.list("-last_webhook_at", 10)],
       ["orders", () => base44.entities.InstaOrder.list("-sold_at", 1000)],
     ];
@@ -1696,7 +1699,8 @@ export default function Dashboard() {
     overview: renderOverview,
     orders: renderOrders,
     native_orders: () => <NativeOrdersPanel selectedOrganization={selectedOrganization} />,
-    pos: () => <PosPanel selectedOrganization={selectedOrganization} currentUser={currentUser} />,
+    kitchen: () => <KitchenPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
+    pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     pos_report: () => <PosReportPanel selectedOrganization={selectedOrganization} />,
     finance: renderFinance,
     goals: renderGoals,
@@ -1722,9 +1726,9 @@ export default function Dashboard() {
           <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 to-fuchsia-400 font-black text-slate-950">N</div><div><p className="font-bold tracking-tight text-white">Next Delivery</p><p className="text-xs text-slate-500">Control</p></div></div>
           <label htmlFor="next-delivery-mobile-menu" aria-label="Fechar menu" className="touch-manipulation cursor-pointer p-1 lg:hidden"><X className="h-5 w-5" /></label>
         </div>
-        <nav className="mt-10 space-y-1.5">
+        <nav className="mt-6 max-h-[calc(100dvh-15rem)] space-y-1.5 overflow-y-auto">
           {nav.map(({ id, label, icon: Icon }) => (
-            <button key={id} onPointerDown={() => navigateFromMenu(id)} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-75 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
+            <button key={id} onClick={() => navigateFromMenu(id)} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-75 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
               <Icon className={`h-4.5 w-4.5 ${section === id ? "text-cyan-300" : ""}`} />{label}
             </button>
           ))}
@@ -1746,7 +1750,7 @@ export default function Dashboard() {
           <div className="mx-auto flex max-w-[1500px] items-center justify-between">
             <div className="flex items-center gap-3">
               <label htmlFor="next-delivery-mobile-menu" aria-label="Abrir menu" className="touch-manipulation cursor-pointer rounded-lg p-2 hover:bg-white/5 lg:hidden"><Menu className="h-5 w-5" /></label>
-              <div><h1 className="text-lg font-bold leading-tight text-white [text-wrap:balance]">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">Operação espelhada do InstaDelivery</p></div>
+              <div><h1 className="text-lg font-bold leading-tight text-white [text-wrap:balance]">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">{section === "kitchen" ? "Pedidos e preparo da sua operação" : "Operação espelhada do InstaDelivery"}</p></div>
             </div>
             <div className="flex items-center gap-2">
               {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:max-w-[220px]">

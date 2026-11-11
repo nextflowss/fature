@@ -1,0 +1,63 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+
+export default async function(req: Request): Promise<Response> {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => e.status === 401 ? null : Promise.reject(e));
+    if (!user) return Response.json({ error: 'Entre na sua conta.' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Somente administradores podem operar a cozinha.' }, { status: 403 });
+    const body = await req.json().catch(() => ({}));
+    const { action, source, id, organization_id: org, batch_id: batchId, expected_status: expected } = body;
+    if (!['dispatch', 'advance'].includes(action) || !['pos', 'native'].includes(source) || typeof id !== 'string' || !id || id.length > 100 || typeof org !== 'string' || !org || org.length > 100 || (action === 'dispatch' && source !== 'pos')) {
+      return Response.json({ error: 'Operação de cozinha inválida.' }, { status: 400 });
+    }
+    const entity = source === 'pos' ? base44.entities.PosSale : base44.entities.NativeOrder;
+    const result = await entity.filter({ id, organization_id: org }, { limit: 1 });
+    const record = result.items?.[0];
+    if (!record) return Response.json({ error: 'Pedido não encontrado nesta empresa.' }, { status: 404 });
+    if (record.status === 'cancelled') return Response.json({ error: 'Pedido cancelado.' }, { status: 409 });
+    const query = { id, organization_id: org, updated_date: record.updated_date,
+      ...(source === 'pos' ? { kitchen_revision: record.kitchen_revision === undefined ? { $exists: false } : record.kitchen_revision } : { status: expected }),
+    };
+    const nextStatus = { received: 'preparing', preparing: 'ready', ready: 'completed' };
+    const now = new Date().toISOString();
+    let patch;
+    if (source === 'native') {
+      if (!nextStatus[expected]) return Response.json({ error: 'Etapa inválida.' }, { status: 400 });
+      if (record.status !== expected) return Response.json({ error: 'O pedido mudou. Atualize a fila.' }, { status: 409 });
+      patch = { status: nextStatus[expected] };
+    } else {
+      const batches = Array.isArray(record.kitchen_batches) ? record.kitchen_batches : [];
+      if (action === 'dispatch') {
+        const items = record.items || [];
+        if (!items.length || items.length > 100 || batches.length >= 200) return Response.json({ error: 'Envio vazio ou limite de itens/envios atingido.' }, { status: 400 });
+        const sent = new Map();
+        for (const batch of batches) for (const item of batch.items || []) sent.set(item.product_id, (sent.get(item.product_id) || 0) + Number(item.quantity));
+        const current = new Map();
+        for (const item of items) {
+          if (!item.product_id || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 999) return Response.json({ error: 'Quantidade inválida nos itens salvos.' }, { status: 400 });
+          const prior = current.get(item.product_id);
+          current.set(item.product_id, { product_id: item.product_id, name: String(item.name || '').slice(0, 200), quantity: Number(prior?.quantity || 0) + item.quantity });
+        }
+        for (const [key, quantity] of sent) {
+          if ((current.get(key)?.quantity || 0) < quantity) return Response.json({ error: 'Há itens já enviados que foram reduzidos na comanda. Restaure as quantidades antes de enviar novos itens; o preparo anterior não foi cancelado.' }, { status: 409 });
+        }
+        const additions = [...current.values()].map((item) => ({ ...item, quantity: item.quantity - (sent.get(item.product_id) || 0) })).filter((item) => item.quantity > 0);
+        const nextBatches = additions.length ? [...batches, { id: crypto.randomUUID(), status: 'received', sent_at: now, updated_at: now, items: additions, notes: String(record.notes || '').slice(0, 2000) }] : batches;
+        patch = { kitchen_batches: nextBatches, kitchen_dispatch_pending: false, kitchen_revision: Number(record.kitchen_revision || 0) + 1 };
+      } else {
+        if (typeof batchId !== 'string' || !nextStatus[expected]) return Response.json({ error: 'Envio ou etapa inválida.' }, { status: 400 });
+        const batch = batches.find((item) => item.id === batchId);
+        if (!batch) return Response.json({ error: 'Envio não encontrado.' }, { status: 404 });
+        if (batch.status !== expected) return Response.json({ error: 'O preparo mudou. Atualize a fila.' }, { status: 409 });
+        patch = { kitchen_batches: batches.map((item) => item.id === batchId ? { ...item, status: nextStatus[expected], updated_at: now } : item), kitchen_revision: Number(record.kitchen_revision || 0) + 1 };
+      }
+    }
+    const updated = await entity.updateMany(query, { $set: patch });
+    if (updated.updated !== 1) return Response.json({ error: 'Outra pessoa alterou este pedido. Atualize e tente novamente.' }, { status: 409 });
+    return Response.json({ ok: true });
+  } catch (error) {
+    console.error('manageKitchen failed', error);
+    return Response.json({ error: 'Não foi possível atualizar a cozinha.' }, { status: 500 });
+  }
+}

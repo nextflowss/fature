@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import PosKitchenDispatch from "@/components/delivery/kitchen/PosKitchenDispatch";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
@@ -23,6 +24,9 @@ export default function PosPanel({ selectedOrganization, currentUser }) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("PIX");
   const [submitting, setSubmitting] = useState(false);
+  const [lastCounterSale, setLastCounterSale] = useState(null);
+  const [notes, setNotes] = useState("");
+  const saving = useRef(false);
 
   const productsQuery = useQuery({
     queryKey: ["pos-products", selectedOrganization],
@@ -86,7 +90,7 @@ export default function PosPanel({ selectedOrganization, currentUser }) {
 
   const removeFromCart = (productId) => setCart((prev) => prev.filter((i) => i.product_id !== productId));
 
-  const resetCart = () => { setCart([]); setDiscount(""); setCheckoutOpen(false); };
+  const resetCart = () => { setCart([]); setDiscount(""); setNotes(""); setCheckoutOpen(false); };
 
   const openTable = async () => {
     const label = `Mesa ${String(tablesQuery.data?.length + 1).padStart(2, "0")}`;
@@ -105,58 +109,66 @@ export default function PosPanel({ selectedOrganization, currentUser }) {
         opened_at: new Date().toISOString(),
       });
       setActiveTable(res);
+      setNotes("");
       setCart([]);
       tablesQuery.refetch();
       toast.success(`${label} aberta`);
     } catch (e) { toast.error("Erro ao abrir mesa"); }
   };
 
-  const selectTable = (table) => { setActiveTable(table); setCart(table.items || []); setDiscount(""); };
+  const selectTable = (table) => { setActiveTable(table); setCart(table.items || []); setNotes(table.notes || ""); setDiscount(""); };
 
   const saveTableItems = async () => {
-    if (!activeTable) return;
+    if (!activeTable || saving.current) return;
+    saving.current = true;
+    setSubmitting(true);
     try {
-      await base44.entities.PosSale.update(activeTable.id, {
-        items: cart,
-        subtotal,
-        discount: discountValue,
-        total,
+      const saved = await base44.entities.PosSale.update(activeTable.id, {
+        items: cart, subtotal, discount: discountValue, total, notes,
+        kitchen_dispatch_pending: true,
       });
-      setActiveTable((prev) => prev ? { ...prev, items: cart, subtotal, discount: discountValue, total } : null);
+      setActiveTable(saved);
       tablesQuery.refetch();
-      toast.success("Itens salvos na mesa");
+      toast.success("Itens salvos. Envie os itens à cozinha no aviso acima.");
     } catch (e) { toast.error("Erro ao salvar mesa"); }
+    finally { saving.current = false; setSubmitting(false); }
   };
 
   const completeSale = async () => {
+    if (saving.current) return;
+    if (mode === "table" && !activeTable) { toast.error("Abra ou selecione uma mesa."); return; }
     if (!cart.length) { toast.error("Carrinho vazio"); return; }
+    saving.current = true;
     setSubmitting(true);
     try {
       if (mode === "table" && activeTable) {
         await base44.entities.PosSale.update(activeTable.id, {
-          items: cart, subtotal, discount: discountValue, total,
+          items: cart, subtotal, discount: discountValue, total, notes,
+          kitchen_dispatch_pending: true,
           payment_method: paymentMethod, payment_status: "paid",
           table_status: "closed", status: "completed",
           closed_at: new Date().toISOString(),
         });
         setActiveTable(null);
       } else {
-        await base44.entities.PosSale.create({
+        const saved = await base44.entities.PosSale.create({
           organization_id: selectedOrganization,
           sale_type: "counter",
-          items: cart, subtotal, discount: discountValue, total,
+          items: cart, subtotal, discount: discountValue, total, notes,
+          kitchen_dispatch_pending: true,
           payment_method: paymentMethod, payment_status: "paid",
           status: "completed",
           operator_email: currentUser?.email || "",
           opened_at: new Date().toISOString(),
           closed_at: new Date().toISOString(),
         });
+        setLastCounterSale(saved);
       }
       resetCart();
       tablesQuery.refetch();
-      toast.success("Venda finalizada!");
+      toast.success("Venda finalizada! Itens pendentes em Cozinha → PDV: a enviar.");
     } catch (e) { toast.error("Erro ao finalizar venda"); }
-    finally { setSubmitting(false); }
+    finally { saving.current = false; setSubmitting(false); }
   };
 
   const openTables = tablesQuery.data || [];
@@ -172,6 +184,8 @@ export default function PosPanel({ selectedOrganization, currentUser }) {
           <Utensils className="h-4 w-4" /> Mesas
         </button>
       </div>
+
+      <PosKitchenDispatch key={`${selectedOrganization}:${activeTable?.id || lastCounterSale?.id || "none"}`} sale={mode === "table" ? activeTable : lastCounterSale} organization={selectedOrganization} currentUser={currentUser} onSent={(id) => { setActiveTable((sale) => sale?.id === id ? { ...sale, kitchen_dispatch_pending: false } : sale); setLastCounterSale((sale) => sale?.id === id ? null : sale); }} />
 
       {/* Table management bar */}
       {mode === "table" && (
@@ -261,11 +275,12 @@ export default function PosPanel({ selectedOrganization, currentUser }) {
               </div>
               <div className="flex justify-between border-t border-white/8 pt-2"><strong className="text-white">Total</strong><strong className="text-lg text-emerald-300">{money.format(total)}</strong></div>
 
+              <label className="dark block text-xs text-muted-foreground">Observações para a cozinha<textarea value={notes} maxLength={2000} onChange={(event) => setNotes(event.target.value)} placeholder="Ex.: sem cebola" className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm text-foreground" /></label>
               {mode === "table" && activeTable && (
-                <button onClick={saveTableItems} className="w-full rounded-xl border border-cyan-400/20 bg-cyan-400/5 py-2.5 text-xs font-bold text-cyan-200">Salvar itens na mesa</button>
+                <button disabled={submitting} onClick={saveTableItems} className="w-full rounded-xl border border-cyan-400/20 bg-cyan-400/5 py-2.5 text-xs font-bold text-cyan-200 disabled:opacity-50">{submitting ? "Salvando..." : "Salvar itens na mesa"}</button>
               )}
 
-              <button onClick={() => setCheckoutOpen(true)} className="w-full rounded-xl bg-cyan-300 py-3 text-sm font-bold text-black">Finalizar venda</button>
+              <button disabled={submitting || (mode === "table" && !activeTable)} onClick={() => setCheckoutOpen(true)} className="w-full rounded-xl bg-cyan-300 py-3 text-sm font-bold text-black disabled:opacity-50">Finalizar venda</button>
             </div>
           )}
         </div>
