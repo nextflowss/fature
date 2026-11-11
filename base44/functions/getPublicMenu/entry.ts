@@ -36,6 +36,7 @@ export default async function(req: Request): Promise<Response> {
 
     return Response.json({
       store: {
+        slug: profile.slug,
         display_name: profile.display_name,
         logo_url: profile.logo_url,
         banner_url: profile.banner_url,
@@ -47,9 +48,9 @@ export default async function(req: Request): Promise<Response> {
         address_district: profile.address_district,
         address_city: profile.address_city,
         whatsapp_number: profile.whatsapp_number,
-        is_open: profile.is_open,
-        accept_delivery: profile.accept_delivery,
-        accept_pickup: profile.accept_pickup,
+        is_open: profile.is_open !== false,
+        accept_delivery: profile.accept_delivery !== false,
+        accept_pickup: profile.accept_pickup !== false,
         min_order_value: profile.min_order_value,
         delivery_fee_default: profile.delivery_fee_default,
         estimated_delivery_time: profile.estimated_delivery_time,
