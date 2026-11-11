@@ -65,7 +65,7 @@ export function priceCart(requestedItems, products, complementGroups = []) {
       const pickedIds = selectionsByGroup.get(groupId) || [];
       const min = Number(group.min_select ?? 0);
       const max = Number(group.max_select ?? 1);
-      if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min || max > 30) {
+      if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < 1 || max < min || max > 30) {
         throw new OrderValidationError("Configuração inválida no grupo " + group.name + ".");
       }
       if (new Set(pickedIds).size !== pickedIds.length || pickedIds.some(id => !id)) {
