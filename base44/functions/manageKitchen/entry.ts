@@ -32,17 +32,27 @@ export default async function(req: Request): Promise<Response> {
         const items = record.items || [];
         if (!items.length || items.length > 100 || batches.length >= 200) return Response.json({ error: 'Envio vazio ou limite de itens/envios atingido.' }, { status: 400 });
         const sent = new Map();
-        for (const batch of batches) for (const item of batch.items || []) sent.set(item.product_id, (sent.get(item.product_id) || 0) + Number(item.quantity));
+        for (const batch of batches) for (const item of batch.items || []) {
+          const key = String(item.line_key || item.product_id);
+          sent.set(key, (sent.get(key) || 0) + Number(item.quantity));
+        }
         const current = new Map();
         for (const item of items) {
           if (!item.product_id || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 999) return Response.json({ error: 'Quantidade inválida nos itens salvos.' }, { status: 400 });
-          const prior = current.get(item.product_id);
-          current.set(item.product_id, { product_id: item.product_id, name: String(item.name || '').slice(0, 200), quantity: Number(prior?.quantity || 0) + item.quantity });
+          const key = String(item.line_key || item.product_id);
+          if (key.length > 2000) return Response.json({ error: 'Identificador de item muito longo.' }, { status: 400 });
+          const prior = current.get(key);
+          current.set(key, {
+            product_id: item.product_id, line_key: item.line_key || undefined,
+            name: String(item.name || '').slice(0, 200), quantity: Number(prior?.quantity || 0) + item.quantity,
+            notes: String(item.notes || '').slice(0, 300),
+            selected_complements: Array.isArray(item.selected_complements) ? item.selected_complements.slice(0, 20) : [],
+          });
         }
         for (const [key, quantity] of sent) {
           if ((current.get(key)?.quantity || 0) < quantity) return Response.json({ error: 'Há itens já enviados que foram reduzidos na comanda. Restaure as quantidades antes de enviar novos itens; o preparo anterior não foi cancelado.' }, { status: 409 });
         }
-        const additions = [...current.values()].map((item) => ({ ...item, quantity: item.quantity - (sent.get(item.product_id) || 0) })).filter((item) => item.quantity > 0);
+        const additions = [...current.values()].map((item) => ({ ...item, quantity: item.quantity - (sent.get(String(item.line_key || item.product_id)) || 0) })).filter((item) => item.quantity > 0);
         const nextBatches = additions.length ? [...batches, { id: crypto.randomUUID(), status: 'received', sent_at: now, updated_at: now, items: additions, notes: String(record.notes || '').slice(0, 2000) }] : batches;
         patch = { kitchen_batches: nextBatches, kitchen_dispatch_pending: false, kitchen_revision: Number(record.kitchen_revision || 0) + 1 };
       } else {
