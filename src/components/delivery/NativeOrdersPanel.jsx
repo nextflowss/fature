@@ -10,6 +10,7 @@ const statusConfig = {
   received: { label: "Recebido", icon: Clock, tone: "border-amber-400/25 bg-amber-400/10 text-amber-200" },
   preparing: { label: "Em preparação", icon: ChefHat, tone: "border-cyan-400/25 bg-cyan-400/10 text-cyan-200" },
   ready: { label: "Pronto", icon: Package, tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200" },
+  out_for_delivery: { label: "Saiu para entrega", icon: Truck, tone: "border-sky-400/25 bg-sky-400/10 text-sky-200" },
   completed: { label: "Concluído", icon: CheckCircle2, tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200" },
   cancelled: { label: "Cancelado", icon: X, tone: "border-rose-400/25 bg-rose-400/10 text-rose-200" },
 };
@@ -18,9 +19,10 @@ const nextStatus = {
   received: "preparing",
   preparing: "ready",
   ready: "completed",
+  out_for_delivery: "completed",
 };
 
-export default function NativeOrdersPanel({ selectedOrganization }) {
+export default function NativeOrdersPanel({ selectedOrganization, currentUser }) {
   const [filter, setFilter] = useState("active");
 
   const query = useQuery({
@@ -63,10 +65,10 @@ export default function NativeOrdersPanel({ selectedOrganization }) {
   }, [query.data]);
 
   const advanceStatus = async (order) => {
-    const next = nextStatus[order.status];
-    if (!next) return;
+    if (currentUser?.role !== "admin" || !nextStatus[order.status]) return;
     try {
-      await base44.entities.NativeOrder.update(order.id, { status: next });
+      const response = await base44.functions.invoke("manageKitchen", { action: "advance", source: "native", id: order.id, organization_id: selectedOrganization, expected_status: order.status });
+      if (!response.data?.ok) throw new Error(response.data?.error || "Não foi possível atualizar.");
       query.refetch();
     } catch (e) {
       console.error("native_order_status_update_failed", e);
@@ -74,8 +76,12 @@ export default function NativeOrdersPanel({ selectedOrganization }) {
   };
 
   const cancelOrder = async (order) => {
+    if (currentUser?.role !== "admin") return;
+    const reason = window.prompt("Informe o motivo do cancelamento:");
+    if (!reason || reason.trim().length < 3) return;
     try {
-      await base44.entities.NativeOrder.update(order.id, { status: "cancelled" });
+      const response = await base44.functions.invoke("manageBoardOrder", { action: "cancel", id: order.id, organization_id: selectedOrganization, expected_status: order.status, reason });
+      if (!response.data?.ok) throw new Error(response.data?.error || "Não foi possível cancelar.");
       query.refetch();
     } catch (e) {
       console.error("native_order_cancel_failed", e);
@@ -170,17 +176,12 @@ export default function NativeOrdersPanel({ selectedOrganization }) {
                 {order.notes && <p className="mt-2 rounded-lg bg-white/[0.03] px-3 py-2 text-xs text-slate-400">Obs: {order.notes}</p>}
 
                 <div className="mt-3 flex gap-2">
-                  {nextStatus[order.status] && (
+                  {currentUser?.role === "admin" && nextStatus[order.status] && (
                     <button onClick={() => advanceStatus(order)} className="flex-1 rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-black">
-                      Avançar para {statusConfig[nextStatus[order.status]].label}
+                      {order.status === "ready" && order.fulfillment_type === "delivery" ? "Saiu para entrega" : "Avançar para " + statusConfig[nextStatus[order.status]].label}
                     </button>
                   )}
-                  {order.status === "ready" && (
-                    <button onClick={() => advanceStatus(order)} className="flex-1 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-bold text-emerald-200">
-                      Marcar concluído
-                    </button>
-                  )}
-                  {["received", "preparing"].includes(order.status) && (
+                  {currentUser?.role === "admin" && ["received", "preparing"].includes(order.status) && order.payment_status !== "paid" && (
                     <button onClick={() => cancelOrder(order)} className="rounded-xl border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs font-bold text-rose-300">
                       Cancelar
                     </button>
