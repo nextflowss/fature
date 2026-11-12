@@ -25,7 +25,10 @@ export function nexSettings(value){
 export function nexGreeting(profile,storeName="a loja"){
  const name=nexName(profile?.display_name)||NEX_DEFAULTS.display_name;
  const shop=String(storeName||"a loja").slice(0,80);
- if(profile?.greeting)return String(profile.greeting).slice(0,240);
+ if(profile?.greeting){
+   const message=String(profile.greeting).slice(0,195).trim();
+   return /assistente virtual|intelig[eê]ncia artificial|\bia\b/i.test(message)?message:message+" Sou assistente virtual da "+shop+".";
+ }
  const smile=profile?.use_emojis===false?"":" 😊";
  if(profile?.tone==="professional")return "Olá! Sou "+name+", assistente virtual da "+shop+". Como posso ajudar com seu pedido?";
  if(profile?.tone==="casual")return "Oii!"+smile+" Eu sou "+name+", assistente virtual da "+shop+". O que você vai pedir hoje?";
@@ -35,23 +38,24 @@ export function nexParseInstruction(raw){
  const text=String(raw||"").trim().replace(/\s+/g," ");
  if(text.length<3||text.length>700)throw new Error("Envie uma orientação entre 3 e 700 caracteres.");
  // This proposes changes. Nothing is applied without explicit confirmation.
+ const normalized=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  const match=text.match(/(?:seu nome (?:vai ser|ser[aá]|agora [eé])|(?:vo[cêe]|tu) (?:vai se chamar|pode se chamar)|(?:te|se) chame|chame[- ]se)\s+([\p{L}][\p{L} '-]{1,35}?)(?=[.!?,;]|\s+e\s+(?:quero|prefiro|responda|use|não|nao)|$)/iu);
  const suggest={};
  if(match){
    const name=nexName(match[1]);
    if(name)suggest.display_name=name;
  }
- if(/\b(sem emojis?|n[aã]o (?:use|usar) emojis?|zero emojis?)\b/i.test(text))suggest.use_emojis=false;
- else if(/\b(poucos? emojis?|alguns? emojis?|com emojis?|emojis? moderadamente)\b/i.test(text))suggest.use_emojis=true;
- if(/\b(respostas? (?:mais )?(?:curtas?|breves?|objetivas?)|seja (?:mais )?(?:direto|objetivo)|responda de forma curta)\b/i.test(text))suggest.short_replies=true;
- else if(/\b(respostas? (?:mais )?(?:longas?|detalhadas?)|explique com mais detalhes)\b/i.test(text))suggest.short_replies=false;
- if(/\b(formal|profissional|institucional)\b/i.test(text))suggest.tone="professional";
- else if(/\b(descontra[ií]d|bem humorad|brincalh|informal)\b/i.test(text))suggest.tone="casual";
- else if(/\b(natural|amig[aá]vel|acolhedor|pr[oó]xim[oa])\b/i.test(text))suggest.tone="natural";
+ if(/\b(sem emojis?|nao (?:use|usar) emojis?|zero emojis?)\b/i.test(normalized))suggest.use_emojis=false;
+ else if(/\b(poucos? emojis?|alguns? emojis?|com emojis?|emojis? moderadamente)\b/i.test(normalized))suggest.use_emojis=true;
+ if(/\b(respostas? (?:mais )?(?:curtas?|breves?|objetivas?)|seja (?:mais )?(?:direto|objetivo)|responda de forma curta)\b/i.test(normalized))suggest.short_replies=true;
+ else if(/\b(respostas? (?:mais )?(?:longas?|detalhadas?)|explique com mais detalhes)\b/i.test(normalized))suggest.short_replies=false;
+ if(/\b(formal|profissional|institucional)\b/i.test(normalized))suggest.tone="professional";
+ else if(/\b(descontraid|bem humorad|brincalh|informal)\w*/i.test(normalized))suggest.tone="casual";
+ else if(/\b(natural|amigav|acolhedor|proxim)\w*/i.test(normalized))suggest.tone="natural";
  // User-authored rules are permanently saved only for explicit lasting instructions
  // or when no named toggle/name was recognized.
- const durable=/\b(aprenda|lembre|sempre|nunca|jamais|quando|a partir de agora|de agora em diante|nas pr[oó]ximas|para os clientes|nos atendimentos)\b/i.test(text);
- const rule=durable || !Object.keys(suggest).length ? text : "";
+ const behavioral=/\b(aprenda|lembre|sempre|nunca|jamais|quando|pergunte|sugira|ofereca|evite|repetindo|nas proximas|para os clientes|nos atendimentos)\b/i.test(normalized);
+ const rule=behavioral || !Object.keys(suggest).length ? text : "";
  return {updates:suggest,rule};
 }
 export function nexSafePreview(text){
