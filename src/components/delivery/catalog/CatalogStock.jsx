@@ -40,8 +40,10 @@ export default function CatalogStock({organizationId,mode="products",products=[]
     try{
       if(editing.id){
         // Units cannot silently change when used in existing technical sheets.
-        if(editing.unit!==ingredients.find(x=>x.id===editing.id)?.unit && ingredients.some(x=>x.id===editing.id&&Number(x.stock_quantity||0)!==0))
-          throw new Error("Zere o saldo antes de alterar a unidade de medida.");
+        if(editing.unit!==ingredients.find(x=>x.id===editing.id)?.unit &&
+          (Number(ingredients.find(x=>x.id===editing.id)?.stock_quantity||0)!==0||
+           products.some(p=>(p.recipe_ingredients||[]).some(row=>row.ingredient_id===editing.id))))
+          throw new Error("A unidade não pode mudar com saldo ou ficha técnica vinculada. Cadastre outro insumo para preservar as receitas.");
         await base44.entities.Ingredient.update(editing.id,data);
       }else await base44.entities.Ingredient.create({...data,organization_id:organizationId,stock_quantity:0});
       setEditing(null);await onChanged();toast.success("Matéria-prima salva.");
