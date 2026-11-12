@@ -160,16 +160,9 @@
       ]
     },
     "update": {
-      "$or": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "delete": {
       "user_condition": {
