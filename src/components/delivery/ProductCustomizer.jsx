@@ -3,10 +3,10 @@ import { Check, Minus, Plus, X } from "lucide-react";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-export default function ProductCustomizer({ product, groups, primaryColor, onClose, onAdd }) {
-  const [selected, setSelected] = useState({});
-  const [quantity, setQuantity] = useState(1);
-  const [notes, setNotes] = useState("");
+export default function ProductCustomizer({ product, groups, primaryColor, onClose, onAdd, initial = null }) {
+  const [selected, setSelected] = useState(() => Object.fromEntries((initial?.selections || []).map(group => [group.group_id, group.option_ids || []])));
+  const [quantity, setQuantity] = useState(() => Number(initial?.quantity || 1));
+  const [notes, setNotes] = useState(() => initial?.notes || "");
   const relevantGroups = useMemo(() => (groups || []).filter(g => (g.product_ids || []).includes(product.id)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)), [groups, product.id]);
   const optionsCost = relevantGroups.reduce((sum, group) => {
     const chosen = selected[group.id] || [];

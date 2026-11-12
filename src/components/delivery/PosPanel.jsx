@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { ArrowRight, ClipboardList, Plus, RefreshCw, ShoppingCart, UtensilsCrossed, X } from "lucide-react";
+import { ArrowRight, Plus, RefreshCw, ShoppingCart, UtensilsCrossed, X } from "lucide-react";
 import ProductCustomizer from "@/components/delivery/ProductCustomizer";
 import PosKitchenDispatch from "@/components/delivery/kitchen/PosKitchenDispatch";
 import PosCustomerForm from "@/components/delivery/pos/PosCustomerForm";

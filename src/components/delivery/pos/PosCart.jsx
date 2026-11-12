@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, Banknote, CheckCircle2, CreditCard, Minus, Plus, Receipt, ShoppingCart, Trash2, Pencil, Send, Wallet, Tag, AlertTriangle } from "lucide-react";
+import { BadgeCheck, CheckCircle2, CreditCard, Minus, Plus, Receipt, ShoppingCart, Trash2, Pencil, Send, Wallet, Tag, AlertTriangle } from "lucide-react";
 import { PAYMENT_METHODS, inputClass, money, cents } from "./posModel.mjs";
 
 const smallBtn="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-40";
@@ -16,7 +16,7 @@ export default function PosCart({
   const items=draft.items;
   const count=items.reduce((sum,item)=>sum+Number(item.quantity||0),0);
   const total=totals.error?0:totals.total;
-  const cash=Number(draft.cash_received||0);
+  const cash=Number.isFinite(cents(draft.cash_received)) ? cents(draft.cash_received)/100 : 0;
   const change=(patch)=>{onChange(patch);setConfirmReceived(false);};
   const setPay=method=>change({payment_method:method,payment_parts:method==="Múltiplas formas"?[{method:"PIX",amount:""},{method:"Dinheiro",amount:""}]:[]});
   const updatePart=(index,patch)=>change({payment_parts:draft.payment_parts.map((item,i)=>i===index?{...item,...patch}:item)});

@@ -24,7 +24,7 @@ export function cents(value) {
 }
 export const amount = c => Math.round(c) / 100;
 
-export function pricePreview(items, { discount = 0, deliveryFee = 0, extraFee = 0 } = {}) {
+export function pricePreview(items, /** @type {{discount?:string|number,deliveryFee?:string|number,extraFee?:string|number}} */ { discount = 0, deliveryFee = 0, extraFee = 0 } = {}) {
   const subtotalCents = items.reduce((sum, item) => sum + Math.round((Number(item.unit_price) || 0) * 100) * Number(item.quantity || 0), 0);
   const discountCents = cents(discount), deliveryCents = cents(deliveryFee), extraCents = cents(extraFee);
   if (![subtotalCents, discountCents, deliveryCents, extraCents].every(Number.isFinite)) return { error:"Valor inválido." };
