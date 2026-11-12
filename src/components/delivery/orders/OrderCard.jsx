@@ -92,6 +92,29 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
       <span className="underline underline-offset-2">{expanded?"Ocultar detalhes":"Exibir detalhes"}</span>{expanded?<ChevronUp className="h-4 w-4"/>:<ChevronDown className="h-4 w-4"/>}
     </button>
     {expanded && <div className="space-y-3 border-t border-[#303744] bg-[#151922] px-3 py-3 text-xs leading-relaxed">
+      {order.source === "pos" && ((order.batches || []).length > 0 || order.kitchenPending) && <section className="space-y-2 rounded-xl border border-cyan-400/20 bg-cyan-400/[0.04] p-3" aria-label="Envios desta comanda">
+        <h4 className="text-xs font-semibold text-cyan-200">Envios para preparo</h4>
+        <p className="text-[11px] text-slate-400">Cada envio pode estar em uma etapa diferente. Movimente somente os itens do envio selecionado.</p>
+        {order.kitchenPending && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/20 bg-amber-400/10 p-2">
+          <span className="text-[11px] text-amber-200">Esta comanda possui itens novos ainda não enviados.</span>
+          {canOperate && <button disabled={isBusy} onClick={() => onAdvance(order)} className={BUTTON + " border-amber-400/40 bg-amber-400/20 text-amber-100"}>Enviar novos itens</button>}
+        </div>}
+        {(order.batches || []).map((batch, index) => <div key={batch.id || index} className="space-y-2 rounded-lg border border-[#353d4f] bg-[#1b202b] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">Envio {index + 1}</span>
+            <span className="rounded-md bg-white/10 px-2 py-1 text-[11px] text-slate-200">{batchStatusLabel[batch.status] || "Etapa desconhecida"}</span>
+          </div>
+          <ul className="space-y-1 text-slate-300">
+            {(batch.items || []).map((item, itemIndex) => <li key={itemIndex} className="text-[11px]">
+              {item.quantity}× {item.name}
+              {(item.selected_complements || []).map((group, groupIndex) => <p key={groupIndex} className="pl-3 text-slate-400">{group.group_name}: {(group.options || []).map(option => option.name).join(", ")}</p>)}
+              {item.notes && <p className="pl-3 italic text-slate-400">Obs.: {item.notes}</p>}
+            </li>)}
+          </ul>
+          {batch.notes && <p className="text-[11px] text-slate-400">Observações: {batch.notes}</p>}
+          {canOperate && batchActionLabel[batch.status] && <button disabled={isBusy || !batch.id} onClick={() => onAdvanceBatch(order, batch)} className={BUTTON + " w-full border-cyan-400/30 bg-cyan-400/10 text-cyan-100 hover:bg-cyan-400/20"}>{isBusy ? "Salvando..." : batchActionLabel[batch.status]}</button>}
+        </div>)}
+      </section>}
       <div className="space-y-1 text-slate-300">
         <p><strong>Nome:</strong> {order.customer}</p>
         <p><strong>Data e hora:</strong> {orderDateTime(order.time)}</p>
@@ -128,29 +151,6 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
           </div>)}
         </div>
       </div>
-      {order.source === "pos" && ((order.batches || []).length > 0 || order.kitchenPending) && <section className="space-y-2 rounded-xl border border-cyan-400/20 bg-cyan-400/[0.04] p-3" aria-label="Envios desta comanda">
-        <h4 className="text-xs font-semibold text-cyan-200">Envios para preparo</h4>
-        <p className="text-[11px] text-slate-400">Cada envio pode estar em uma etapa diferente. Movimente somente os itens do envio selecionado.</p>
-        {order.kitchenPending && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/20 bg-amber-400/10 p-2">
-          <span className="text-[11px] text-amber-200">Esta comanda possui itens novos ainda não enviados.</span>
-          {canOperate && <button disabled={isBusy} onClick={() => onAdvance(order)} className={BUTTON + " border-amber-400/40 bg-amber-400/20 text-amber-100"}>Enviar novos itens</button>}
-        </div>}
-        {(order.batches || []).map((batch, index) => <div key={batch.id || index} className="space-y-2 rounded-lg border border-[#353d4f] bg-[#1b202b] p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold">Envio {index + 1}</span>
-            <span className="rounded-md bg-white/10 px-2 py-1 text-[11px] text-slate-200">{batchStatusLabel[batch.status] || "Etapa desconhecida"}</span>
-          </div>
-          <ul className="space-y-1 text-slate-300">
-            {(batch.items || []).map((item, itemIndex) => <li key={itemIndex} className="text-[11px]">
-              {item.quantity}× {item.name}
-              {(item.selected_complements || []).map((group, groupIndex) => <p key={groupIndex} className="pl-3 text-slate-400">{group.group_name}: {(group.options || []).map(option => option.name).join(", ")}</p>)}
-              {item.notes && <p className="pl-3 italic text-slate-400">Obs.: {item.notes}</p>}
-            </li>)}
-          </ul>
-          {batch.notes && <p className="text-[11px] text-slate-400">Observações: {batch.notes}</p>}
-          {canOperate && batchActionLabel[batch.status] && <button disabled={isBusy || !batch.id} onClick={() => onAdvanceBatch(order, batch)} className={BUTTON + " w-full border-cyan-400/30 bg-cyan-400/10 text-cyan-100 hover:bg-cyan-400/20"}>{isBusy ? "Salvando..." : batchActionLabel[batch.status]}</button>}
-        </div>)}
-      </section>}
       <div className="flex flex-wrap gap-1.5 border-t border-[#353d4f] pt-3">
         {order.source==="pos" && <button onClick={onOpenPos} className={BUTTON + " border-[#454f62] bg-white/5 text-slate-200"}><ShoppingBag className="h-3.5 w-3.5"/>Abrir PDV para adicionar item</button>}
         {order.phone?.replace(/\D/g,"").length>=10 && order.status==="completed" && <button onClick={() => onWhatsapp(order,true)} className={BUTTON + " border-amber-400/40 bg-amber-400/10 text-amber-200"}>Solicitar avaliação</button>}
