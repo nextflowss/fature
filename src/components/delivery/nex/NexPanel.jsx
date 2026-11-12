@@ -24,13 +24,13 @@ function ProfileEditor({initial,storeName,onSave,saving,onCancel=()=>{},firstTim
  });
  const greeting=nexGreeting(form,storeName);
  const valid=nexName(form.display_name)!=="";
- return <section className="space-y-5 rounded-2xl border border-white/10 bg-[#151923] p-4 sm:p-5">
+ return <section className="nd-page space-y-3 rounded-xl border border-white/10 bg-[#151923] p-3 sm:space-y-5 sm:rounded-2xl sm:p-5">
    <header className="flex items-start gap-3">
      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-300/10 text-cyan-300"><Bot className="h-6 w-6"/></div>
      <div><h2 className="text-base font-bold text-white">{firstTime?"Vamos criar seu atendente":"Identidade e personalidade"}</h2>
        <p className="mt-1 text-xs leading-5 text-slate-400">Ele terá uma maneira própria de conversar, mas sempre poderá esclarecer que é um assistente virtual.</p></div>
    </header>
-   <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(230px,.8fr)]">
+   <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(230px,.8fr)] lg:gap-4">
      <div className="min-w-0 space-y-4">
        <label className="block text-xs font-semibold text-slate-300">Nome público do atendente *
          <input autoComplete="off" maxLength={36} value={form.display_name} onChange={e=>setForm(old=>({...old,display_name:e.target.value}))}
@@ -60,7 +60,7 @@ function ProfileEditor({initial,storeName,onSave,saving,onCancel=()=>{},firstTim
 
      </div>
      <div className="min-w-0">
-       <div className="sticky top-5 rounded-2xl border border-white/10 bg-[#0a111b] p-4">
+       <div className="rounded-xl border border-white/10 bg-[#0a111b] p-3 sm:p-4 lg:sticky lg:top-5 lg:rounded-2xl">
          <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-300"><MessageCircle className="h-4 w-4 text-emerald-300"/>Prévia de atendimento</p>
          <div className="rounded-2xl rounded-bl-sm border border-emerald-300/15 bg-[#113125] p-3 text-sm leading-6 text-slate-100">
            <p className="mb-1 text-[11px] font-bold text-emerald-200">{nexName(form.display_name)||"Atendente"}</p>{greeting}
@@ -148,13 +148,13 @@ function LearningPanel({organizationId,profile,data,refresh}){
    }catch(e){toast.error(errorMessage(e));}finally{setBusy(false);}
  };
  const rules=Array.isArray(profile?.rules)?profile.rules.filter(r=>r.active):[];
- return <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(240px,1fr)]">
-   <section className="flex min-h-[520px] min-w-0 flex-col rounded-2xl border border-white/10 bg-[#111720]">
+ return <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(240px,1fr)] xl:gap-4">
+   <section className="flex min-h-[390px] min-w-0 flex-col rounded-xl border border-white/10 bg-[#111720] sm:min-h-[520px] sm:rounded-2xl">
      <header className="flex items-start gap-2 border-b border-white/10 p-4">
        <Brain className="mt-0.5 h-5 w-5 text-cyan-300"/><div><h3 className="text-sm font-bold text-white">Converse e ensine o Nex</h3>
          <p className="mt-1 text-xs leading-5 text-slate-400">Somente o proprietário pode mudar a memória. Cada alteração precisa ser confirmada.</p></div>
      </header>
-     <div ref={scroll} className="min-h-[230px] flex-1 space-y-3 overflow-y-auto p-4">
+     <div ref={scroll} className="min-h-[180px] flex-1 space-y-3 overflow-y-auto p-3 sm:min-h-[230px] sm:p-4">
        {messages.length===0&&<div className="rounded-xl border border-dashed border-white/10 p-4 text-xs leading-6 text-slate-400">
          Experimente: <strong className="text-slate-200">“Nex, de agora em diante seu nome será Lia. Quero respostas mais curtas, amigáveis e com poucos emojis.”</strong>
        </div>}
@@ -173,7 +173,7 @@ function LearningPanel({organizationId,profile,data,refresh}){
        <p className="mt-2 text-[11px] leading-5 text-slate-500">Ensinar muda o atendimento, não o preço ou os dados do cardápio. Essas alterações continuam exigindo os módulos próprios e suas permissões.</p>
      </div>
    </section>
-   <section className="space-y-3 rounded-2xl border border-white/10 bg-[#151923] p-4">
+   <section className="min-w-0 space-y-3 rounded-xl border border-white/10 bg-[#151923] p-3 sm:rounded-2xl sm:p-4">
      <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-bold text-white"><ShieldCheck className="h-4 w-4 text-emerald-300"/>Memória permanente</h3><span className="rounded-full bg-white/10 px-2 py-1 text-xs text-slate-200">{rules.length}</span></div>
      <p className="text-xs leading-5 text-slate-400">Orientações que o Nex usa nos próximos atendimentos da sua empresa.</p>
      {rules.length===0&&<p className="rounded-xl border border-dashed border-white/10 p-4 text-xs text-slate-500">Ainda não existem regras ensinadas. Comece pelo chat ao lado.</p>}
@@ -227,12 +227,12 @@ function PreviewPanel({organizationId,profile,storeName}){
      setHistory([]);toast.success("Nova conversa de teste iniciada.");
    }catch(e){toast.error(errorMessage(e));}finally{setBusy(false);}
  };
- return <section className="mx-auto flex min-h-[540px] max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#111720]">
+ return <section className="nd-page mx-auto flex min-h-[410px] max-w-3xl flex-col overflow-hidden rounded-xl border border-white/10 bg-[#111720] sm:min-h-[540px] sm:rounded-2xl">
    <header className="flex items-center justify-between gap-2 border-b border-white/10 p-4">
      <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-cyan-300"/><div><p className="text-sm font-bold text-white">Simular atendimento</p><p className="mt-1 text-xs text-slate-400">Cliente fictício · sem envio pelo WhatsApp</p></div></div>
      <button disabled={busy} onClick={reset} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-xs font-bold text-slate-200 disabled:opacity-40"><RotateCcw className="h-4 w-4"/>Novo teste</button>
    </header>
-   <div ref={scroll} className="min-h-[300px] flex-1 space-y-3 overflow-y-auto p-4">
+   <div ref={scroll} className="min-h-[220px] flex-1 space-y-3 overflow-y-auto p-3 sm:min-h-[300px] sm:p-4">
      <HistoryBubble role="assistant" text={nexGreeting(profile,storeName)}/>
      {history.map((msg,i)=><HistoryBubble key={msg.id||i} role={msg.role} text={msg.text}/>)}
      {busy&&<p className="animate-pulse text-xs text-slate-400">{profile.display_name} está preparando a resposta...</p>}
@@ -289,16 +289,16 @@ export default function NexPanel({organizationId,currentUser}){
  if(!canEdit)return <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-5 text-sm text-amber-200">Somente o proprietário ou administrador pode configurar e ensinar o Nex IA.</div>;
  if(query.isLoading)return <p className="rounded-xl border border-white/10 p-5 text-sm text-slate-400">Preparando o Nex da sua empresa...</p>;
  if(query.isError)return <div role="alert" className="rounded-xl border border-rose-400/20 p-4 text-sm text-rose-200">Erro ao consultar o Nex: {query.error?.message} <button onClick={()=>query.refetch()} className="ml-2 underline">Tentar novamente</button></div>;
- if(!profile?.setup_completed)return <div className="mx-auto max-w-5xl space-y-4">
+ if(!profile?.setup_completed)return <div className="nd-page mx-auto max-w-5xl space-y-3 sm:space-y-4">
    <div><h1 className="text-xl font-bold text-white">Seu atendente Nex IA</h1><p className="mt-1 text-sm text-slate-400">Primeiro acesso · personalize nome, jeito de conversar e saudação.</p></div>
    <ProfileEditor initial={null} storeName={storeName} onSave={save} saving={saving} firstTime/>
  </div>;
- if(editing)return <div className="mx-auto max-w-5xl space-y-4">
+ if(editing)return <div className="nd-page mx-auto max-w-5xl space-y-3 sm:space-y-4">
    <button onClick={()=>setEditing(false)} className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-200"><ChevronRight className="h-3 w-3 rotate-180"/>Voltar ao Nex</button>
    <ProfileEditor key={profile.updated_date} initial={profile} storeName={storeName} onSave={save} saving={saving} onCancel={()=>setEditing(false)} firstTime={false}/>
  </div>;
- return <div className="space-y-4">
-   <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
+ return <div className="nd-page space-y-3 sm:space-y-4">
+   <header className="flex min-w-0 flex-wrap items-start justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:gap-3 sm:rounded-2xl sm:p-5">
      <div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-300/10 text-cyan-200"><Bot className="h-7 w-7"/></div>
        <div><h2 className="text-lg font-bold text-white">{profile.display_name} <span className="ml-2 rounded-full border border-cyan-300/20 px-2 py-1 text-[10px] font-bold text-cyan-200">Nex IA</span></h2>
          <p className="mt-1 text-xs text-slate-400">{NEX_TONE_LABELS[profile.tone]||"Natural"} · {profile.short_replies?"Respostas curtas":"Respostas detalhadas"} · {profile.use_emojis?"Com emojis":"Sem emojis"}</p>
@@ -306,9 +306,9 @@ export default function NexPanel({organizationId,currentUser}){
      </div>
      <button onClick={()=>setEditing(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-bold text-slate-200 hover:bg-white/5"><Edit3 className="h-4 w-4"/>Editar personalidade</button>
    </header>
-   <nav aria-label="Seções do Nex" className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#151923] p-2">
+   <nav aria-label="Seções do Nex" className="nd-tabs">
      {[["learning","Aprendizado"],["preview","Testar atendimento"]].map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}
-       className={"min-h-10 rounded-lg px-3 text-xs font-bold "+(tab===key?"bg-cyan-300 text-slate-950":"text-slate-300 hover:bg-white/5")}>{label}</button>)}
+       className={"nd-tab "+(tab===key?"nd-tab--active":"")}>{label}</button>)}
    </nav>
    {tab==="learning"&&<LearningPanel organizationId={organizationId} profile={profile} data={data} refresh={refresh}/>}
    {tab==="preview"&&<PreviewPanel key={organizationId} organizationId={organizationId} profile={profile} storeName={storeName}/>}
