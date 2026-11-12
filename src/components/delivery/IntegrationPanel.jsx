@@ -43,9 +43,9 @@ export function createIntegrationPanel(ctx) {
     } finally { setIntegrationUpdating(false); }
   };
   const renderIntegration = () => (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-5">
+    <div className="nd-page mx-auto max-w-6xl space-y-3 sm:space-y-5">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+        <div className="min-w-0 rounded-xl border border-white/8 bg-white/[0.035] p-3 sm:rounded-2xl sm:p-5">
           <div className="flex items-start gap-3">
             <div className={`rounded-xl p-2.5 ${connected ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"}`}>
               {connected ? <CheckCircle2 className="h-5 w-5" /> : <Clock3 className="h-5 w-5" />}
@@ -55,15 +55,15 @@ export function createIntegrationPanel(ctx) {
               <p className="mt-1 text-sm leading-relaxed text-slate-500 [text-wrap:pretty]">{connected ? "Webhook de produção conectado" : "Aguardando o primeiro evento"}</p>
             </div>
           </div>
-          <div className="mt-5 grid grid-cols-3 gap-2">
-            <ProductFact label="Negócio" value={integrationStoreId} />
+          <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-3">
+            <div className="col-span-2 min-w-0 sm:col-span-1"><ProductFact label="Negócio" value={integrationStoreId}/></div>
             <ProductFact label="Processados" value={data.events.filter((event) => event.processing_status === "processed").length} tone="cyan" />
             <ProductFact label="Erros" value={data.events.filter((event) => event.processing_status === "error").length} tone={data.events.some((event) => event.processing_status === "error") ? "violet" : "default"} />
           </div>
           <p className="mt-4 text-xs text-slate-500">{lastEvent ? `Último evento recebido em ${safeDate(lastEvent.received_at)}` : "Nenhum evento recebido até agora."}</p>
         </div>
 
-        <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.06] p-5">
+        <div className="min-w-0 rounded-xl border border-cyan-400/20 bg-cyan-400/[0.06] p-3 sm:rounded-2xl sm:p-5">
           <div className="flex gap-3">
             <RefreshCw className={`mt-0.5 h-5 w-5 shrink-0 text-cyan-300 ${dataQuery.isFetching ? "animate-spin" : ""}`} />
             <div>
@@ -87,7 +87,7 @@ export function createIntegrationPanel(ctx) {
         copyText={copyText}
       />
 
-      <details className="rounded-2xl border border-white/8 bg-white/[0.03] p-4 sm:p-5">
+      <details className="min-w-0 rounded-xl border border-white/8 bg-white/[0.03] p-3 sm:rounded-2xl sm:p-5">
         <summary className="cursor-pointer list-none"><div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Diagnóstico</h2></div><ChevronRight className="h-4 w-4 text-slate-500" /></div></summary>
         <div className="mt-5"><div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div><h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Conferência dos dados</h2></div>
@@ -104,7 +104,7 @@ export function createIntegrationPanel(ctx) {
         </div>
       </details>
 
-      <details className="overflow-hidden rounded-2xl border border-white/8 bg-white/[0.025]">
+      <details className="min-w-0 overflow-hidden rounded-xl border border-white/8 bg-white/[0.025] sm:rounded-2xl">
         <summary className="cursor-pointer list-none p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3"><div className="rounded-xl bg-violet-400/10 p-2.5 text-violet-300"><Activity className="h-5 w-5" /></div><div className="min-w-0"><h2 className="font-semibold leading-snug text-white [text-wrap:balance]">Histórico de eventos</h2></div></div>
