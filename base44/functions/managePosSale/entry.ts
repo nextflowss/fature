@@ -2,6 +2,7 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.59";
 import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { readCustomer, normalizePayments, readDiscount, decorateLines, assertSentItemsPreserved } from "./posRules.mjs";
 import { couponCode, computeCoupon } from "./couponRules.mjs";
+import { checkCategories, isComplementAvailable } from "./catalogRules.mjs";
 
 const rows = value => Array.isArray(value) ? value : (Array.isArray(value?.items) ? value.items : []);
 const safe = (v,max=200) => String(v??"").trim().slice(0,max);
@@ -190,11 +191,13 @@ async function readAndPrice(client:any,org:string,requested:any[],previous:any[]
   if (!Array.isArray(requested)||requested.length===0||requested.length>40) throw new OrderValidationError("Quantidade de itens inválida.");
   const ids=[...new Set(requested.map(row=>String(row?.product_id||"")))].filter(Boolean);
   if (!ids.length||ids.length>40) throw new OrderValidationError("Selecione os produtos.");
-  const [productsResult,groupsResult]=await Promise.all([
+  const [productsResult,groupsResult,categoriesResult]=await Promise.all([
     client.entities.Product.filter({organization_id:org,id:{$in:ids}},{limit:100}),
-    client.entities.ComplementGroup.filter({organization_id:org,active:true},{limit:200})
+    client.entities.ComplementGroup.filter({organization_id:org,active:true},{limit:200}),
+    client.entities.ProductCategory.filter({organization_id:org},{limit:300})
   ]);
-  const result=priceCart(requested,rows(productsResult),rows(groupsResult));
+  if(!checkCategories(rows(productsResult),rows(categoriesResult))) throw new OrderValidationError("Há produtos em grupos pausados ou indisponíveis.");
+  const result=priceCart(requested,rows(productsResult),rows(groupsResult).filter(isComplementAvailable));
   const items=decorateLines(result.items,requested);
   // Preserve the kitchen identity of previously saved table lines, even when
   // product/customizer option ordering changed in newer UI versions.

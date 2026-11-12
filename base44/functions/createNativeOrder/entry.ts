@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { priceCart, OrderValidationError, toCents } from './pricing.mjs';
+import { checkCategories, isComplementAvailable } from './catalogRules.mjs';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -60,11 +61,13 @@ export default async function(req: Request): Promise<Response> {
     const productIds = [...new Set(items.map((i) => String(i?.product_id || "")).filter(Boolean))];
     if (!productIds.length) return Response.json({ error: "Selecione ao menos um produto." }, { status: 400 });
 
-    const [productResult, groupResult] = await Promise.all([
+    const [productResult, groupResult, categoryResult] = await Promise.all([
       base44.asServiceRole.entities.Product.filter({ id: { $in: productIds }, organization_id: store.organization_id }, { limit: 200 }),
-      base44.asServiceRole.entities.ComplementGroup.filter({ organization_id: store.organization_id, active: true }, { limit: 200 })
+      base44.asServiceRole.entities.ComplementGroup.filter({ organization_id: store.organization_id, active: true }, { limit: 200 }),
+      base44.asServiceRole.entities.ProductCategory.filter({ organization_id: store.organization_id }, { limit: 300 })
     ]);
-    const priced = priceCart(items, productResult.items || [], groupResult.items || []);
+    if (!checkCategories(productResult.items||[],categoryResult.items||[])) return Response.json({error:"Há produtos de um grupo pausado ou indisponível."},{status:409});
+    const priced = priceCart(items, productResult.items || [], (groupResult.items || []).filter(isComplementAvailable));
     const subtotal = priced.subtotal;
     const orderItems = priced.items;
 

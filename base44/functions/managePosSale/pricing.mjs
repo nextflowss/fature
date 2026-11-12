@@ -1,3 +1,4 @@
+import { isSellable, isOptionAvailable, isComplementAvailable } from "./catalogRules.mjs";
 // Backend-only price authority. Browser-submitted amounts are always ignored.
 export class OrderValidationError extends Error {
   constructor(message, status = 400) {
@@ -32,7 +33,7 @@ export function priceCart(requestedItems, products, complementGroups = []) {
       throw new OrderValidationError("Item inválido no pedido.");
     }
     const product = productMap.get(cleanId(entry.product_id));
-    if (!product || product.active === false || product.available === false) {
+    if (!product || !isSellable(product)) {
       throw new OrderValidationError("Produto indisponível: " + (product?.name || "item não encontrado") + ".");
     }
     const quantity = Number(entry.quantity);
@@ -47,7 +48,7 @@ export function priceCart(requestedItems, products, complementGroups = []) {
     const selections = entry.selections ?? [];
     if (!Array.isArray(selections) || selections.length > 20) throw new OrderValidationError("Complementos inválidos.");
 
-    const attachedGroups = groups.filter(g => g.active !== false && Array.isArray(g.product_ids) && g.product_ids.includes(productId));
+    const attachedGroups = groups.filter(g => isComplementAvailable(g) && Array.isArray(g.product_ids) && g.product_ids.includes(productId));
     const groupMap = new Map(attachedGroups.map(g => [String(g.id), g]));
     const selectionsByGroup = new Map();
     for (const row of selections) {
@@ -74,7 +75,7 @@ export function priceCart(requestedItems, products, complementGroups = []) {
       if (pickedIds.length < min || pickedIds.length > max) {
         throw new OrderValidationError("Selecione entre " + min + " e " + max + " opção(ões) em " + group.name + ".");
       }
-      const options = new Map((Array.isArray(group.options) ? group.options : []).filter(o => o.active !== false).map(o => [String(o.id), o]));
+      const options = new Map((Array.isArray(group.options) ? group.options : []).filter(o => isOptionAvailable(o)).map(o => [String(o.id), o]));
       const chosen = pickedIds.map(id => {
         const option = options.get(id);
         if (!option) throw new OrderValidationError("Complemento indisponível em " + group.name + ".");

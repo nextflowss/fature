@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { isCategoryOpen, isPaused, isOptionAvailable, isComplementAvailable } from './catalogRules.mjs';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -56,17 +57,17 @@ export default async function(req: Request): Promise<Response> {
         estimated_delivery_time: profile.estimated_delivery_time,
         payment_methods: profile.payment_methods,
       },
-      categories: categoriesResult.items || [],
-      products: (productsResult.items || []).map((p) => ({
+      categories: (categoriesResult.items || []).filter(isCategoryOpen),
+      products: (productsResult.items || []).filter(p=>!p.category_id||(categoriesResult.items||[]).some(c=>c.id===p.category_id&&isCategoryOpen(c))).map((p) => ({
         id: p.id, name: p.name, description: p.description, price: p.price,
         category_id: p.category_id, image_url: p.image_url, featured: p.featured,
-        sort_order: p.sort_order, available: p.available !== false && (p.stock_enabled !== true || Number(p.stock_quantity || 0) > 0),
+        sort_order: p.sort_order, available: p.available !== false && !isPaused(p) && (p.stock_enabled !== true || Number(p.stock_quantity || 0) > 0),
       })),
-      complement_groups: (groupsResult.items || []).map((g) => ({
+      complement_groups: (groupsResult.items || []).filter(isComplementAvailable).map((g) => ({
         id: g.id, name: g.name, description: g.description || "",
         min_select: g.min_select ?? 0, max_select: g.max_select ?? 1,
         sort_order: g.sort_order || 0, product_ids: g.product_ids || [],
-        options: (Array.isArray(g.options) ? g.options : []).filter((o) => o.active !== false).map((o) => ({ id: o.id, name: o.name, price: o.price, sort_order: o.sort_order || 0 })),
+        options: (Array.isArray(g.options) ? g.options : []).filter(isOptionAvailable).map((o) => ({ id: o.id, name: o.name, price: o.price, sort_order: o.sort_order || 0 })),
       })),
     });
   } catch (error) {
