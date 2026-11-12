@@ -17,7 +17,7 @@ export default async function(req: Request): Promise<Response> {
     const fulfillmentType = String(body.fulfillment_type || "delivery");
     const customerName = clean(body.customer_name, 180) || (fulfillmentType==="table" ? "Cliente da "+tableLabel : "");
     const customerPhone = String(body.customer_phone || "").replace(/\D/g, "");
-    const items = Array.isArray(body.items) ? body.items : [];
+    let items = Array.isArray(body.items) ? body.items : [];
     const paymentMethod = clean(body.payment_method, 60);
     let notes = clean(body.notes, 2000);
     const deliveryZoneId = clean(body.delivery_zone_id,120);
@@ -54,7 +54,10 @@ export default async function(req: Request): Promise<Response> {
     if (!store) return Response.json({ error: "Loja não encontrada." }, { status: 404 });
     if(store.require_table_phone===true&&fulfillmentType==="table"&&customerPhone.length<10)
       return Response.json({error:"Informe seu telefone para o pedido da mesa."},{status:400});
-    if(store.show_order_notes===false)notes="";
+    if(store.show_order_notes===false){
+      notes="";
+      items=items.map(row=>row&&typeof row==="object"?{...row,notes:""}:row);
+    }
     let requestFingerprint = "";
     if (requestId) {
       const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, ...(fulfillmentType==="table"?{tableLabel}:{}), items, paymentMethod, notes, ...(deliveryZoneId?{deliveryZoneId}:{}), address_street: clean(body.address_street, 250), address_number: clean(body.address_number, 50), address_district: clean(body.address_district, 150), address_city: clean(body.address_city, 150), address_postal_code: clean(body.address_postal_code, 20), address_reference: clean(body.address_reference, 250) });
@@ -114,6 +117,10 @@ export default async function(req: Request): Promise<Response> {
     const latest=await base44.asServiceRole.entities.StoreProfile.filter({id:store.id,organization_id:store.organization_id},{limit:1});
     if (!latest.items?.[0] || !effectiveChannels(latest.items[0])[fulfillmentType])
       return Response.json({error:"O atendimento deste canal foi encerrado enquanto você finalizava. Seu pedido não foi enviado."},{status:409});
+    if(fulfillmentType==="table"&&latest.items[0].require_table_phone===true&&customerPhone.length<10)
+      return Response.json({error:"O telefone passou a ser obrigatório. Atualize os dados da mesa."},{status:409});
+    if(fulfillmentType==="delivery"&&latest.items[0].require_delivery_minimum!==false&&subtotal<Number(latest.items[0].min_order_value||0))
+      return Response.json({error:"O pedido mínimo foi alterado. Confira o valor antes de finalizar."},{status:409});
     if(fulfillmentType==="delivery" && zone){
       const checked=await base44.asServiceRole.entities.DeliveryZone.filter({id:zone.id,organization_id:store.organization_id,active:true},{limit:2});
       if(!checked.items?.[0]||checked.items[0].updated_date!==zone.updated_date)
