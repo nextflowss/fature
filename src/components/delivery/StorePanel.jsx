@@ -8,6 +8,7 @@ import StorefrontDesignPanel from "./store/StorefrontDesignPanel";
 import TenantUsersPanel from "./users/TenantUsersPanel";
 import DeliveryZonesPanel from "./store/DeliveryZonesPanel";
 import GeneralSettingsFlagsPanel from "./store/GeneralSettingsFlagsPanel";
+import {useTenantPermissions} from "./users/useTenantPermissions.js";
 import { validPublicSlug } from "./store/availabilityModel.mjs";
 
 export function createStorePanel(ctx) {
@@ -15,7 +16,8 @@ export function createStorePanel(ctx) {
 
   const StorePanel = () => {
     const queryClient = useQueryClient();
-    const canEdit=currentUser?.role==="admin";
+    const {permissions}=useTenantPermissions(selectedOrganization,currentUser);
+    const canEdit=permissions.can_edit_store===true;
     const [form, setForm] = useState(null);
     const [activeTab,setActiveTab]=useState("general");
 
@@ -63,17 +65,16 @@ export function createStorePanel(ctx) {
 
     const save = useMutation({
       mutationFn: async (/** @type {any} */ data) => {
-        if(!canEdit)throw new Error("Somente administradores podem editar a loja.");
+        if(!canEdit)throw new Error("Apenas o proprietário ou administrador pode editar a loja.");
         const { id, slug, ...rest } = data;
         const shortName=slugify(slug);
-        if(!validPublicSlug(shortName))throw new Error("Use um identificador de 3 a 60 letras, números e hífen, sem nome reservado.");
-        const found=await base44.entities.StoreProfile.filter({public_slug:shortName},{limit:3});
-        if((Array.isArray(found)?found:found?.items||[]).some(store=>store.id!==id))
-          throw new Error("Este link já pertence a outra loja.");
-        // Keep the former slug for old shared links and use public_slug only
-        // for the two new customer-facing URLs.
-        if(id)return base44.entities.StoreProfile.update(id,{...rest,public_slug:shortName});
-        return base44.entities.StoreProfile.create({...rest,slug:shortName,public_slug:shortName,organization_id:selectedOrganization});
+        if(!validPublicSlug(shortName))throw new Error("Use um link válido para o cardápio.");
+        const response=await base44.functions.invoke("manageStoreDetails",{
+          organization_id:selectedOrganization,expected_updated_date:profile?.updated_date||"",
+          data:{...rest,public_slug:shortName}
+        });
+        if(response.data?.ok!==true)throw new Error(response.data?.error||"A loja não confirmou a alteração.");
+        return response.data;
       },
       onSuccess: () => { toast.success("Configurações salvas"); queryClient.invalidateQueries({ queryKey: ["store-profile"] }); },
       onError: (e) => toast.error("Erro ao salvar: " + e.message),
