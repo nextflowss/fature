@@ -310,22 +310,3 @@ export default function StoreMenu({mode="online"}) {
   );
 }
 
-function ProductCard({ product, primaryColor, onAdd, onSelect, canOrder=true }) {
-  return (
-    <div className="flex gap-3 rounded-xl border border-slate-100 bg-white p-3 transition hover:shadow-md">
-      <button onClick={onSelect} className="flex-1 text-left min-w-0">
-        <div className="flex items-start gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-sm text-slate-800 leading-snug">{product.name}</p>
-            {product.description && <p className="mt-0.5 text-xs text-slate-500 line-clamp-2">{product.description}</p>}
-            <p className="mt-1.5 text-sm font-bold" style={{ color: primaryColor }}>{money.format(product.price)}</p>
-          </div>
-          {product.image_url && <img src={product.image_url} alt={product.name} className="w-16 h-16 rounded-lg object-cover shrink-0" />}
-        </div>
-      </button>
-      <button onClick={onAdd} disabled={!canOrder||!product.available} className="shrink-0 self-end w-8 h-8 rounded-lg flex items-center justify-center text-white disabled:opacity-30" style={{ background: primaryColor }}>
-        <Plus className="h-4 w-4" />
-      </button>
-    </div>
-  );
-}

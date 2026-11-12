@@ -1,5 +1,5 @@
 import {useMemo,useState} from "react";
-import {ArrowLeft,ArrowRight,Check,Minus,Plus,X} from "lucide-react";
+import {ArrowRight,Check,Minus,Plus,X} from "lucide-react";
 import {orderedComplementGroups,canCompleteGroup} from "@/components/delivery/catalog/complementSequence.mjs";
 import {contrastText} from "@/components/delivery/store/storefrontDesignModel.mjs";
 
