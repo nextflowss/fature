@@ -45,7 +45,7 @@ export default async function(req: Request): Promise<Response> {
         { sort: "sort_order", limit: 200 }
       ),
       base44.asServiceRole.entities.DeliveryZone.filter(
-        { organization_id: orgId, active: true }, {sort:"sort_order",limit:300}
+        { organization_id: orgId }, {sort:"sort_order",limit:300}
       ),
     ]);
 
@@ -76,7 +76,7 @@ export default async function(req: Request): Promise<Response> {
         address_city: profile.address_city,
         whatsapp_number: profile.whatsapp_number,
         is_open: channels.any,
-        accept_delivery: channels.delivery,
+        accept_delivery: channels.delivery && (!(zonesResult.items||[]).length || (zonesResult.items||[]).some(z=>z.active!==false)),
         accept_pickup: channels.pickup,
         accept_dine_in: channels.table,
         closure_mode: channels.mode,
@@ -93,6 +93,7 @@ export default async function(req: Request): Promise<Response> {
         auto_accept_online_orders: profile.auto_accept_online_orders ?? false,
         show_whatsapp_after_order: profile.show_whatsapp_after_order ?? true,
         require_table_phone: profile.require_table_phone ?? false,
+        delivery_zones_configured: Boolean((zonesResult.items||[]).length),
         delivery_zones: (zonesResult.items||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name).localeCompare(String(b.name),"pt-BR")).map(z=>({id:z.id,name:z.name,city:z.city||"",fee:Number(z.fee||0),estimated_minutes:Number(z.estimated_minutes||30)})),
       },
       categories: (categoriesResult.items || []).filter(isCategoryOpen),
