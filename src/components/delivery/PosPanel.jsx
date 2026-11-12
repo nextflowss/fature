@@ -157,7 +157,14 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     if(!draft.saleRequestId)update(d=>({...d,saleRequestId:id}));
     return id;
   };
-  const customerPayload=()=>({...draft.customer,table_label:draft.customer.table_label.trim()});
+  const customerPayload=()=>{
+    const c=draft.customer;
+    const basic={name:c.name||"",cpf:c.cpf||"",scheduled_at:c.scheduled_at||""};
+    if (draft.mode==="counter") return basic;
+    if (draft.mode==="pickup") return {...basic,phone:c.phone,birthday:c.birthday,email:c.email};
+    if (draft.mode==="table") return {...basic,phone:c.phone,birthday:c.birthday,email:c.email,table_label:c.table_label.trim()};
+    return {...c,table_label:""};
+  };
   const payload=()=>({
     organization_id:selectedOrganization,client_request_id:requestId(),
     mode:draft.mode,customer:customerPayload(),notes:draft.notes,
