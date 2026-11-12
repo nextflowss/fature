@@ -54,6 +54,10 @@
           "sort_order": {
             "type": "integer",
             "default": 0
+          },
+          "paused_until": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -62,6 +66,10 @@
           "price"
         ]
       }
+    },
+    "paused_until": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [
