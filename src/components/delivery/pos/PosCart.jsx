@@ -12,6 +12,7 @@ export default function PosCart({
   const [couponFeedback,setCouponFeedback]=useState("");
   const [confirmReceived,setConfirmReceived]=useState(false);
   useEffect(()=>{setCouponInput(draft.coupon_code||"");setCouponFeedback("");setConfirmReceived(false);},[draft.id]);
+  useEffect(()=>{if(!draft.coupon_code)setCouponFeedback("");},[draft.coupon_code]);
   const isTable=draft.mode==="table";
   const isDelivery=draft.mode==="delivery";
   const items=draft.items;
