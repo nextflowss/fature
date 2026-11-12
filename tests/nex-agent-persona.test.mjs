@@ -45,6 +45,7 @@ test("comandos de nome isolados não criam duplicação de regra",()=>{
  const r=nexParseInstruction("Seu nome agora é Lucas.");
  assert.equal(r.updates.display_name,"Lucas");
  assert.equal(r.rule,"");
+ assert.equal(nexParseInstruction("Mude seu nome para Ana.").updates.display_name,"Ana");
 });
 test("comandos para retirar emojis e mudar para profissional são reconhecidos",()=>{
  const r=nexParseInstruction("Não use emojis e seja profissional");
@@ -76,6 +77,13 @@ test("entidades da memória só são acessíveis diretamente ao administrador gl
   assert.equal(schema.rls.update.user_condition.role,"admin");
   assert.equal(schema.properties.organization_id.type,"string");
  }
+});
+test("perguntas do administrador não viram instruções permanentes e evitam propostas simultâneas",()=>{
+ const code=read("base44/functions/manageNex/entry.ts");
+ assert.match(code,/const isInquiry=/);
+ assert.match(code,/if\(isInquiry\)/);
+ assert.match(code,/proposal:null/);
+ assert.match(code,/pendingList\.some\(p=>Date\.parse\(p\.expires_at\)>Date\.now\(\)\)/);
 });
 test("a aprovação é verificada no backend e usa comparação de versão",()=>{
  const code=read("base44/functions/manageNex/entry.ts");
