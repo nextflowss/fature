@@ -85,6 +85,11 @@ export default async function(req: Request): Promise<Response> {
 
     const deliveryFee = fulfillmentType === "delivery" ? toCents(store.delivery_fee_default || 0, "Taxa de entrega") / 100 : 0;
     const total = Math.round((subtotal + deliveryFee) * 100) / 100;
+    let cashChangeFor=0;
+    if(fulfillmentType!=="table"&&paymentMethod==="Dinheiro"&&body.cash_change_for!=null&&body.cash_change_for!==""){
+      cashChangeFor=toCents(body.cash_change_for,"Valor para troco")/100;
+      if(cashChangeFor<total)return Response.json({error:"O valor informado para troco é menor que o pedido."},{status:400});
+    }
 
     // Check availability again immediately before creating the order: a manager
     // may close the channel while the shopper is choosing their products.
@@ -111,6 +116,7 @@ export default async function(req: Request): Promise<Response> {
       total,
       payment_method: fulfillmentType==="table" ? "Pagar na mesa / no caixa" : (paymentMethod || "pending"),
       payment_status: "pending",
+      cash_change_for:cashChangeFor||undefined,
       client_request_id: requestId || undefined,
       request_fingerprint: requestFingerprint || undefined,
       status: "received",

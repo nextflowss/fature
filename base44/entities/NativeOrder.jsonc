@@ -132,6 +132,9 @@
     },
     "table_label": {
       "type": "string"
+    },
+    "cash_change_for": {
+      "type": "number"
     }
   },
   "required": [
