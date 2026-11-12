@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { Plus, Pencil, Package, Search, Star, X, Camera, Beaker, EyeOff, ArrowRight, ArchiveRestore } from "lucide-react";
 import { currency, field, productState, recipeCapacity, normalizedRecipe } from "./catalogModel.mjs";
 
+import {startingPrice} from "./catalogDisplayPrice.mjs";
+
 const formFor = (product,selectedGroup="")=>({
   name:product?.name||"",description:product?.description||"",
   price:product?.price??"",cost:product?.cost??"",
@@ -105,7 +107,7 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2"><h4 className="line-clamp-2 text-sm font-bold text-white">{product.name}</h4><button aria-label={product.featured?"Remover destaque":"Destacar item"} title="Destaque" disabled={!canEdit} onClick={()=>toggleFeature(product)} className={"rounded-lg p-1 "+(product.featured?"text-amber-300":"text-slate-600 hover:text-amber-200")}><Star className={"h-4 w-4 "+(product.featured?"fill-current":"")}/></button></div>
               <p className="mt-1 truncate text-[11px] text-slate-500">{categories.get(product.category_id)?.name||"Sem grupo"}</p>
-              <p className="mt-2 text-lg font-extrabold text-cyan-300">{currency.format(Number(product.price||0))}</p>
+              <p className="mt-2 text-lg font-extrabold text-cyan-300">{startingPrice(product,complements)===null?"Indisponível":(Number(product.price)===0?"A partir de ":"")+currency.format(startingPrice(product,complements))}</p>
               <span className={"mt-1 inline-block rounded-md px-2 py-1 text-[10px] font-semibold "+(state.color==="emerald"?"bg-emerald-400/10 text-emerald-300":state.color==="rose"?"bg-rose-400/10 text-rose-300":"bg-amber-400/10 text-amber-200")}>{state.label}</span>
             </div>
           </div>
@@ -130,7 +132,7 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs text-slate-400 sm:col-span-2">Nome *<input autoFocus required maxLength={180} value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))} placeholder="Ex.: Hambúrguer artesanal" className={field+" mt-1"}/></label>
             <label className="block text-xs text-slate-400 sm:col-span-2">Descrição<textarea rows={2} maxLength={2000} value={draft.description} onChange={e=>setDraft(d=>({...d,description:e.target.value}))} placeholder="Ingredientes e descrição..." className={field+" mt-1 resize-none"}/></label>
-            <label className="block text-xs text-slate-400">Preço de venda (R$) *<input required type="number" step="0.01" min="0" value={draft.price} onChange={e=>setDraft(d=>({...d,price:e.target.value}))} className={field+" mt-1"}/></label>
+            <label className="block text-xs text-slate-400">Preço-base (R$) *<input required type="number" step="0.01" min="0" value={draft.price} onChange={e=>setDraft(d=>({...d,price:e.target.value}))} className={field+" mt-1"}/></label>
             <label className="block text-xs text-slate-400">Custo adicional por unidade (R$)<input type="number" step="0.01" min="0" value={draft.cost} onChange={e=>setDraft(d=>({...d,cost:e.target.value}))} className={field+" mt-1"}/></label>
             <label className="block text-xs text-slate-400">Grupo<select value={draft.category_id} onChange={e=>setDraft(d=>({...d,category_id:e.target.value}))} className={field+" mt-1"}><option value="">Sem grupo</option>{groups.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
             <label className="block text-xs text-slate-400">Ordem<input type="number" value={draft.sort_order} onChange={e=>setDraft(d=>({...d,sort_order:e.target.value}))} className={field+" mt-1"}/></label>
