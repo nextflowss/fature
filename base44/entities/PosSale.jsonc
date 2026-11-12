@@ -79,7 +79,7 @@
     },
     "kitchen_dispatch_pending": {
       "type": "boolean",
-      "description": "Itens salvos aguardando envio expl\u00edcito \u00e0 cozinha. Ausente em vendas legadas."
+      "description": "Itens salvos aguardando envio explícito à cozinha. Ausente em vendas legadas."
     },
     "kitchen_revision": {
       "type": "integer",
@@ -146,6 +146,79 @@
           "items"
         ]
       }
+    },
+    "fulfillment_type": {
+      "type": "string",
+      "enum": [
+        "counter",
+        "table",
+        "delivery",
+        "pickup"
+      ]
+    },
+    "customer_phone": {
+      "type": "string"
+    },
+    "customer_email": {
+      "type": "string"
+    },
+    "customer_cpf": {
+      "type": "string"
+    },
+    "customer_birthday": {
+      "type": "string"
+    },
+    "address_district": {
+      "type": "string"
+    },
+    "address_street": {
+      "type": "string"
+    },
+    "address_number": {
+      "type": "string"
+    },
+    "address_reference": {
+      "type": "string"
+    },
+    "address_city": {
+      "type": "string"
+    },
+    "address_postal_code": {
+      "type": "string"
+    },
+    "scheduled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "delivery_fee": {
+      "type": "number",
+      "default": 0
+    },
+    "extra_fee": {
+      "type": "number",
+      "default": 0
+    },
+    "payment_parts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "cash_received": {
+      "type": "number"
+    },
+    "client_request_id": {
+      "type": "string"
+    },
+    "request_fingerprint": {
+      "type": "string"
+    },
+    "paid_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "coupon_code": {
+      "type": "string"
     }
   },
   "required": [
@@ -158,16 +231,9 @@
   ],
   "rls": {
     "create": {
-      "$or": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "read": {
       "$or": [
@@ -182,16 +248,9 @@
       ]
     },
     "update": {
-      "$or": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "delete": {
       "user_condition": {
