@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { isCategoryOpen, isPaused, isOptionAvailable, isComplementAvailable } from './catalogRules.mjs';
+import { effectiveChannels, validPublicSlug } from './availabilityRules.mjs';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -7,17 +8,25 @@ export default async function(req: Request): Promise<Response> {
     const body = await req.json().catch(() => ({}));
     const slug = String(body.slug || "").trim().toLowerCase();
 
-    if (!slug) return Response.json({ error: "Slug obrigatório" }, { status: 400 });
+    if (!validPublicSlug(slug)) return Response.json({ error: "Identificador da loja inválido" }, { status: 400 });
 
     // Public lookup: find store profile by slug (no auth required)
     const profiles = await base44.asServiceRole.entities.StoreProfile.filter(
-      { slug: slug },
-      { limit: 1 }
+      { slug },
+      { limit: 2 }
     );
-    const profile = profiles.items?.[0];
+    if ((profiles.items||[]).length>1) return Response.json({error:"Identificador de loja duplicado."},{status:409});
+    let profile = profiles.items?.[0];
+    if (!profile) {
+      const old=await base44.asServiceRole.entities.StoreProfile.filter(
+        { legacy_slugs: { $in: [slug] } }, {limit:2}
+      );
+      if ((old.items||[]).length>1) return Response.json({error:"Link antigo ambíguo."},{status:409});
+      profile=old.items?.[0];
+    }
     if (!profile) return Response.json({ error: "Loja não encontrada" }, { status: 404 });
-
     const orgId = profile.organization_id;
+    const channels=effectiveChannels(profile);
 
     // The public menu only reads data from the resolved store organization.
     const [categoriesResult, productsResult, groupsResult] = await Promise.all([
@@ -49,9 +58,13 @@ export default async function(req: Request): Promise<Response> {
         address_district: profile.address_district,
         address_city: profile.address_city,
         whatsapp_number: profile.whatsapp_number,
-        is_open: profile.is_open !== false,
-        accept_delivery: profile.accept_delivery !== false,
-        accept_pickup: profile.accept_pickup !== false,
+        is_open: channels.any,
+        accept_delivery: channels.delivery,
+        accept_pickup: channels.pickup,
+        accept_dine_in: channels.table,
+        closure_mode: channels.mode,
+        scheduled_closure_at: channels.scheduledAt,
+        closure_reason: channels.reason,
         min_order_value: profile.min_order_value,
         delivery_fee_default: profile.delivery_fee_default,
         estimated_delivery_time: profile.estimated_delivery_time,
