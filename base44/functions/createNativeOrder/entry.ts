@@ -94,14 +94,14 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: `Pedido mínimo de R$ ${minOrder.toFixed(2).replace(".", ",")} não atingido.` }, { status: 400 });
     }
 
+    const zoneMode=store.delivery_fee_mode==="zone";
     let zone = null;
-    if(fulfillmentType==="delivery"){
+    if(fulfillmentType==="delivery"&&zoneMode){
       const zoneResult=await base44.asServiceRole.entities.DeliveryZone.filter({organization_id:store.organization_id},{limit:300});
       const configured=zoneResult.items||[];
-      if(configured.length){
-        zone=configured.find(item=>item.id===deliveryZoneId&&item.active!==false)||null;
-        if(!zone)return Response.json({error:"Bairro não atendido. Selecione uma região disponível."},{status:409});
-      }
+      if(!configured.length)return Response.json({error:"Ainda não existem bairros cadastrados para entrega. Entre em contato com a loja."},{status:409});
+      zone=configured.find(item=>item.id===deliveryZoneId&&item.active!==false)||null;
+      if(!zone)return Response.json({error:"Bairro não atendido. Selecione uma região disponível."},{status:409});
     }
     const deliveryFee=fulfillmentType==="delivery"
       ?toCents(zone?zone.fee:store.delivery_fee_default||0,"Taxa de entrega")/100:0;
@@ -121,6 +121,8 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({error:"O telefone passou a ser obrigatório. Atualize os dados da mesa."},{status:409});
     if(fulfillmentType==="delivery"&&latest.items[0].require_delivery_minimum!==false&&subtotal<Number(latest.items[0].min_order_value||0))
       return Response.json({error:"O pedido mínimo foi alterado. Confira o valor antes de finalizar."},{status:409});
+    if(fulfillmentType==="delivery"&&(latest.items[0].delivery_fee_mode==="zone")!==zoneMode)
+      return Response.json({error:"O cálculo de entrega foi atualizado pela loja. Recarregue o pedido."},{status:409});
     if(fulfillmentType==="delivery" && zone){
       const checked=await base44.asServiceRole.entities.DeliveryZone.filter({id:zone.id,organization_id:store.organization_id,active:true},{limit:2});
       if(!checked.items?.[0]||checked.items[0].updated_date!==zone.updated_date)
