@@ -31,7 +31,7 @@ export default async function(req: Request): Promise<Response> {
     const channels=effectiveChannels(profile);
 
     // The public menu only reads data from the resolved store organization.
-    const [categoriesResult, productsResult, groupsResult] = await Promise.all([
+    const [categoriesResult, productsResult, groupsResult, zonesResult] = await Promise.all([
       base44.asServiceRole.entities.ProductCategory.filter(
         { organization_id: orgId, active: true },
         { sort: "sort_order", limit: 200, fields: ["id", "name", "sort_order", "description", "paused_until", "active"] }
@@ -43,6 +43,9 @@ export default async function(req: Request): Promise<Response> {
       base44.asServiceRole.entities.ComplementGroup.filter(
         { organization_id: orgId, active: true },
         { sort: "sort_order", limit: 200 }
+      ),
+      base44.asServiceRole.entities.DeliveryZone.filter(
+        { organization_id: orgId, active: true }, {sort:"sort_order",limit:300}
       ),
     ]);
 
@@ -83,6 +86,14 @@ export default async function(req: Request): Promise<Response> {
         delivery_fee_default: profile.delivery_fee_default,
         estimated_delivery_time: profile.estimated_delivery_time,
         payment_methods: profile.payment_methods,
+        show_whatsapp_button: profile.show_whatsapp_button ?? true,
+        show_order_notes: profile.show_order_notes ?? true,
+        show_delivery_fee_on_menu: profile.show_delivery_fee_on_menu ?? true,
+        require_delivery_minimum: profile.require_delivery_minimum ?? true,
+        auto_accept_online_orders: profile.auto_accept_online_orders ?? false,
+        show_whatsapp_after_order: profile.show_whatsapp_after_order ?? true,
+        require_table_phone: profile.require_table_phone ?? false,
+        delivery_zones: (zonesResult.items||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name).localeCompare(String(b.name),"pt-BR")).map(z=>({id:z.id,name:z.name,city:z.city||"",fee:Number(z.fee||0),estimated_minutes:Number(z.estimated_minutes||30)})),
       },
       categories: (categoriesResult.items || []).filter(isCategoryOpen),
       products: (productsResult.items || []).filter(p=>!p.category_id||(categoriesResult.items||[]).some(c=>c.id===p.category_id&&isCategoryOpen(c))).map((p) => ({
