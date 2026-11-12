@@ -98,7 +98,6 @@ export default function StoreMenu({mode="online"}) {
   const primaryColor=design.primary_color;
   const buttonText=contrastText(primaryColor);
   const listGridClass=design.menu_layout==="grid"?"grid grid-cols-2 gap-3 sm:grid-cols-3":"grid grid-cols-1 gap-3 sm:grid-cols-2";
-  const categoryStyle={backgroundColor:design.category_background_color,color:design.category_text_color};
 
   return (
     <div className="relative min-h-screen" style={{backgroundColor:design.page_background_color}}>
@@ -113,7 +112,7 @@ export default function StoreMenu({mode="online"}) {
         {/* Preserve the banner artwork without a dark overlay. */}
         <div className="absolute -bottom-10 left-0 right-0 px-4">
           <div className="mx-auto max-w-5xl flex items-end gap-4">
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-transparent shadow-lg sm:h-28 sm:w-28">
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden bg-transparent sm:h-28 sm:w-28">
               {store?.logo_url?<img src={store.logo_url} alt={store.display_name} className="h-full w-full rounded-2xl object-contain"/>:<span className="text-2xl font-black" style={{color:design.header_text_color}}>{store?.display_name?.charAt(0)||"N"}</span>}
             </div>
             <div className="min-w-0 flex-1 rounded-xl bg-white/95 p-2 shadow-sm">
@@ -176,7 +175,7 @@ export default function StoreMenu({mode="online"}) {
         {/* Featured */}
         {!search && activeCategory === "all" && featuredProducts.length > 0 && (
           <div className="mb-6">
-            <h2 className="mb-3 rounded-xl px-3 py-2 text-sm font-bold" style={categoryStyle}>Destaques</h2>
+            <h2 className="mb-3 text-sm font-bold text-slate-800">Destaques</h2>
             <div className={listGridClass}>
               {featuredProducts.slice(0, 4).map((product) => (
                 <StorefrontProductCard key={product.id} product={product} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
@@ -191,7 +190,7 @@ export default function StoreMenu({mode="online"}) {
           if (catProducts.length === 0) return null;
           return (
             <div key={category.id} className="mb-6">
-              <h2 className="mb-3 rounded-xl px-3 py-2 text-base font-bold" style={categoryStyle}>{category.name}</h2>
+              <h2 className="mb-3 text-base font-bold text-slate-800">{category.name}</h2>
               <div className={listGridClass}>
                 {catProducts.map((product) => (
                   <StorefrontProductCard key={product.id} product={product} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
