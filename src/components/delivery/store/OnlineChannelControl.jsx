@@ -22,7 +22,15 @@ export default function OnlineChannelControl({organizationId,currentUser,compact
   const [scheduledAt,setScheduledAt]=useState("");
   const [scheduledMode,setScheduledMode]=useState("delivery");
   const [reason,setReason]=useState("");
-  const canEdit=currentUser?.role==="admin";
+  const membership=useQuery({
+    queryKey:["availability-owner",organizationId,currentUser?.email],
+    enabled:Boolean(organizationId&&currentUser?.email&&currentUser?.role!=="admin"),
+    queryFn:async()=>asArray(await base44.entities.TenantMembership.filter({
+      organization_id:organizationId,user_email:currentUser.email.toLowerCase(),access_role:"owner",active:true,
+    },{limit:2})),
+    staleTime:120000,
+  });
+  const canEdit=currentUser?.role==="admin"||Boolean(membership.data?.length);
   const query=useQuery({
     queryKey:["store-profile",organizationId],enabled:!!organizationId,
     queryFn:async()=>asArray(await base44.entities.StoreProfile.filter({organization_id:organizationId},{limit:2}))[0]||null,
