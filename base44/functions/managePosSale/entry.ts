@@ -1,5 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.59";
-import { priceCart, OrderValidationError } from "../createNativeOrder/pricing.mjs";
+import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { readCustomer, normalizePayments, readDiscount, decorateLines, assertSentItemsPreserved } from "./posRules.mjs";
 
 const rows = value => Array.isArray(value) ? value : (Array.isArray(value?.items) ? value.items : []);

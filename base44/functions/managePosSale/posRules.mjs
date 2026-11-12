@@ -1,4 +1,4 @@
-import { OrderValidationError, toCents } from "../createNativeOrder/pricing.mjs";
+import { OrderValidationError, toCents } from "./pricing.mjs";
 
 const own = (value,max=200) => String(value ?? "").trim().slice(0,max);
 const money = v => Math.round(v)/100;
