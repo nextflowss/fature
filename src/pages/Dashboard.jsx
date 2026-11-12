@@ -1722,19 +1722,19 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-black text-slate-200">
       <input id="next-delivery-mobile-menu" type="checkbox" className="peer sr-only" tabIndex={-1} aria-hidden="true" />
-      <aside className="fixed inset-y-0 left-0 z-40 w-72 -translate-x-full border-r border-white/8 bg-black p-5 transition-transform duration-100 ease-out will-change-transform peer-checked:translate-x-0 lg:translate-x-0">
+      <aside className="nd-safe-top nd-mobile-safe-bottom fixed inset-y-0 left-0 z-40 w-[min(86vw,18rem)] -translate-x-full border-r border-white/8 bg-black p-4 transition-transform duration-100 ease-out will-change-transform peer-checked:translate-x-0 sm:p-5 lg:w-72 lg:translate-x-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 to-fuchsia-400 font-black text-slate-950">N</div><div><p className="font-bold tracking-tight text-white">Next Delivery</p><p className="text-xs text-slate-500">Control</p></div></div>
-          <label htmlFor="next-delivery-mobile-menu" aria-label="Fechar menu" className="touch-manipulation cursor-pointer p-1 lg:hidden"><X className="h-5 w-5" /></label>
+          <label htmlFor="next-delivery-mobile-menu" aria-label="Fechar menu" className="flex h-11 w-11 touch-manipulation cursor-pointer items-center justify-center rounded-lg lg:hidden"><X className="h-5 w-5" /></label>
         </div>
-        <nav className="mt-6 max-h-[calc(100dvh-15rem)] space-y-1.5 overflow-y-auto">
+        <nav className="mt-4 max-h-[calc(100dvh-14rem)] space-y-1 overflow-y-auto sm:mt-6 sm:space-y-1.5">
           {nav.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => navigateFromMenu(id)} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-75 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
               <Icon className={`h-4.5 w-4.5 ${section === id ? "text-cyan-300" : ""}`} />{label}
             </button>
           ))}
         </nav>
-        <div className="absolute bottom-5 left-5 right-5 space-y-2">
+        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-4 right-4 space-y-2 sm:left-5 sm:right-5">
           <div className="rounded-xl border border-white/8 bg-white/[0.03] p-3">
             <div className="flex items-center gap-2 text-xs"><span className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-300" : "bg-amber-300"}`} /><span className="text-slate-400">{connected ? "InstaDelivery conectado" : "Aguardando configuração"}</span></div>
             {currentUser?.email && <p className="mt-2 truncate text-[11px] text-slate-600">{currentUser.email}</p>}
@@ -1747,15 +1747,15 @@ export default function Dashboard() {
 
       <label htmlFor="next-delivery-mobile-menu" aria-label="Fechar menu" className="fixed inset-0 z-30 hidden cursor-pointer touch-manipulation bg-black/60 peer-checked:block lg:hidden" />
       <main className="relative min-w-0 max-w-full lg:ml-72">
-        <header className="sticky top-0 z-20 border-b border-white/8 bg-black/95 px-4 py-4 sm:px-7">
-          <div className="mx-auto flex max-w-[1500px] items-center justify-between">
-            <div className="flex items-center gap-3">
-              <label htmlFor="next-delivery-mobile-menu" aria-label="Abrir menu" className="touch-manipulation cursor-pointer rounded-lg p-2 hover:bg-white/5 lg:hidden"><Menu className="h-5 w-5" /></label>
-              <div><h1 className="text-lg font-bold leading-tight text-white [text-wrap:balance]">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">{section === "orders" ? "Pedidos próprios e recebidos por integração" : "Gestão do seu estabelecimento"}</p></div>
+        <header className="nd-safe-top sticky top-0 z-20 border-b border-white/8 bg-black/95 px-3 pb-2.5 sm:px-5 sm:py-3 lg:px-6">
+          <div className="mx-auto flex max-w-[1500px] min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+              <label htmlFor="next-delivery-mobile-menu" aria-label="Abrir menu" className="flex h-11 w-11 shrink-0 touch-manipulation cursor-pointer items-center justify-center rounded-lg hover:bg-white/5 lg:hidden"><Menu className="h-5 w-5" /></label>
+              <div className="min-w-0"><h1 className="truncate text-base font-bold leading-tight text-white sm:text-lg">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">{section === "orders" ? "Pedidos próprios e recebidos por integração" : "Gestão do seu estabelecimento"}</p></div>
             </div>
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <QuickNavSearch items={nav} currentSection={section} onNavigate={navigateFromMenu} userKey={`${selectedOrganization}:${currentUser?.email || "account"}`} />
-              {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:max-w-[220px]">
+              {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="hidden max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:block sm:max-w-[220px]">
                 {availableTenants.map((tenant) => <option key={tenant.organization_id} value={tenant.organization_id}>{tenant.name}</option>)}
               </select>}
               <button onClick={() => {
@@ -1766,16 +1766,21 @@ export default function Dashboard() {
                 } else {
                   dataQuery.refetch();
                 }
-              }} disabled={section === "analytics" ? analyticsLoading : dataQuery.isFetching} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] disabled:opacity-50">
+              }} disabled={section === "analytics" ? analyticsLoading : dataQuery.isFetching} aria-label="Atualizar dados" className="flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] text-xs font-semibold text-slate-300 hover:bg-white/[0.06] disabled:opacity-50 sm:h-auto sm:w-auto sm:px-3 sm:py-2">
                 <RefreshCw className={`h-3.5 w-3.5 ${(section === "analytics" ? analyticsLoading : dataQuery.isFetching) ? "animate-spin" : ""}`} /><span className="hidden sm:inline">{(section === "analytics" ? analyticsLoading : dataQuery.isFetching) ? "Sincronizando" : "Atualizar"}</span>
               </button>
             </div>
+            {currentUser?.role === "admin" && availableTenants.length > 0 && <div className="w-full sm:hidden">
+              <select aria-label="Empresa em suporte (celular)" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="h-10 w-full min-w-0 rounded-lg border border-fuchsia-400/20 bg-black px-3 text-sm font-semibold text-fuchsia-200 outline-none">
+                {availableTenants.map((tenant) => <option key={tenant.organization_id} value={tenant.organization_id}>{tenant.name}</option>)}
+              </select>
+            </div>}
           </div>
         </header>
-        <div className="mx-auto max-w-[1500px] p-4 sm:p-7">
+        <div className="nd-page mx-auto max-w-[1500px] p-3 sm:p-5 lg:p-6">
           {dataQuery.isLoading && !dataQuery.data ? <Loading /> : dataQuery.isError && !dataQuery.data ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." /> : sections[section]()}
         </div>
-        <footer className="mx-auto max-w-[1500px] px-4 pb-8 sm:px-7 sm:pb-10">
+        <footer className="nd-mobile-safe-bottom mx-auto max-w-[1500px] px-3 sm:px-5 sm:pb-8 lg:px-6">
           <div className="flex flex-col gap-3 border-t border-white/8 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
             <div><span className="font-semibold text-slate-300">Um produto Next</span></div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
