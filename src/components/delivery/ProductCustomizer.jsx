@@ -4,7 +4,7 @@ import {orderedComplementGroups,canCompleteGroup} from "@/components/delivery/ca
 import {contrastText} from "@/components/delivery/store/storefrontDesignModel.mjs";
 
 const currency=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
-export default function ProductCustomizer({product,groups,primaryColor,onClose,onAdd,initial=null,theme="light"}){
+export default function ProductCustomizer({product,groups,primaryColor,onClose,onAdd,initial=null,theme="light",allowNotes=true}){
   const dark=theme==="dark";
   const [selected,setSelected]=useState(()=>Object.fromEntries((initial?.selections||[]).map(g=>[g.group_id,[...(g.option_ids||[])]])));
   const [quantity,setQuantity]=useState(()=>Math.max(1,Math.min(30,Number(initial?.quantity||1))));
@@ -45,7 +45,7 @@ export default function ProductCustomizer({product,groups,primaryColor,onClose,o
     onAdd({
       id:crypto.randomUUID(),product_id:product.id,name:product.name,price:unitPrice,
       quantity,selections,selected_complements:selectedComplements,option_labels:optionLabels,
-      notes:notes.trim().slice(0,300),
+      notes:allowNotes?notes.trim().slice(0,300):"",
     });
     onClose();
   };
@@ -101,9 +101,9 @@ export default function ProductCustomizer({product,groups,primaryColor,onClose,o
               <span className={dark?"font-semibold text-white":"font-semibold text-slate-800"}>{(group.options||[]).filter(o=>(selected[group.id]||[]).includes(o.id)).map(o=>o.name).join(", ")||"Sem adicionais"}</span>
             </div>)}
           </div>}
-          <label className={"block text-xs font-semibold "+(dark?"text-slate-300":"text-slate-600")}>Observações (opcional)
+          {allowNotes&&<label className={"block text-xs font-semibold "+(dark?"text-slate-300":"text-slate-600")}>Observações (opcional)
             <textarea maxLength={300} value={notes} onChange={e=>setNotes(e.target.value)} rows={2} placeholder="Ex.: sem cebola" className={"mt-2 w-full resize-none rounded-xl border p-3 text-sm outline-none "+(dark?"border-white/15 bg-[#0b0f16] text-white placeholder:text-slate-600":"border-slate-200 text-slate-700")}/>
-          </label>
+          </label>}
         </div>}
       </div>
       <div className={"shrink-0 space-y-3 border-t p-4 "+(dark?"border-white/10 bg-[#151922]":"border-slate-100 bg-white")}>
