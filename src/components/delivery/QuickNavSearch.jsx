@@ -53,7 +53,7 @@ export default function QuickNavSearch({ items, currentSection, onNavigate, user
       <Search className="ml-3 h-4 w-4 shrink-0 text-slate-400" />
       <input aria-label="Pesquisar páginas" value={query} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} className="w-full min-w-0 bg-transparent px-2 py-2.5 text-sm text-white outline-none placeholder:text-slate-500" placeholder="Pesquisar páginas" />
     </div>
-    {open && <div id="next-delivery-quick-search-results" className="absolute right-0 top-full z-50 mt-2 w-[min(88vw,320px)] rounded-2xl border border-white/15 bg-[#101015] p-2 shadow-2xl">
+    {open && <div id="next-delivery-quick-search-results" className="absolute -right-10 top-full z-50 mt-2 w-[min(90vw,320px)] rounded-2xl border border-white/15 bg-[#101015] p-2 shadow-2xl sm:right-0 sm:w-[min(88vw,320px)]">
       <label className="mb-2 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 sm:hidden">
         <Search className="h-4 w-4 shrink-0 text-slate-400"/>
         <input ref={mobileInput} aria-label="Pesquisar páginas no celular" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar páginas..." className="h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-slate-500"/>
