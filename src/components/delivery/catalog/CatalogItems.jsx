@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { Plus, Pencil, Package, Search, Star, X, Camera, Beaker, Layers, EyeOff, ArrowRight, ArchiveRestore } from "lucide-react";
+import { Plus, Pencil, Package, Search, Star, X, Camera, Beaker, EyeOff, ArrowRight, ArchiveRestore } from "lucide-react";
 import { currency, field, productState, recipeCapacity, normalizedRecipe } from "./catalogModel.mjs";
 
 const formFor = (product,selectedGroup="")=>({
@@ -66,7 +66,7 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
     setUploading(true);
     try{
       const result=await base44.integrations.Core.UploadFile({file});
-      const url=result?.file_url||result?.data?.file_url;
+      const url=result?.file_url;
       if(!url)throw new Error("O arquivo não retornou um endereço de imagem.");
       setDraft(v=>({...v,image_url:url}));
       toast.success("Imagem enviada.");
