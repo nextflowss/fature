@@ -85,7 +85,8 @@ test("Cabeçalho e busca do Dashboard ficam compactos no celular",()=>{
   assert.match(dashboard,/aria-label="Empresa em suporte \(celular\)"/);
   assert.match(search,/sm:hidden/);
   assert.match(search,/aria-label="Pesquisar páginas no celular"/);
-  assert.match(search,/max-sm:/);
+  assert.match(search,/absolute -right-10 top-full/);
+  assert.match(search,/sm:right-0/);
   assert.doesNotMatch(search,/w-\[min\(65vw,230px\)\]/);
 });
 
