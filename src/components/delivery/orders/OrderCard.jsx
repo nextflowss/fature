@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Check, ChevronDown, ChevronUp, ClipboardCopy, Clock3, Edit3, ExternalLink, MessageCircle, Printer, RefreshCw, ShoppingBag, XCircle } from "lucide-react";
-import { STATUS_META, asArray, moneyBR, orderDateTime, orderTime } from "./orderBoardModel.mjs";
+import { asArray, moneyBR, orderDateTime, orderTime } from "./orderBoardModel.mjs";
 
 const BUTTON = "inline-flex min-h-8 items-center justify-center gap-1 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40";
 const typeName = { delivery:"DELIVERY", pickup:"RETIRADA", counter:"BALCÃO EXPRESS", table:"MESA", unknown:"MODALIDADE NÃO IDENTIFICADA" };
@@ -99,7 +99,7 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
         {order.scheduled && <p><strong>Agendamento:</strong> {orderDateTime(order.scheduled)}</p>}
         {order.address && <p><strong>Endereço:</strong> {order.address}</p>}
         {order.notes && <p className="whitespace-pre-wrap break-words"><strong>Observações:</strong> {order.notes}</p>}
-        {order.cancellationReason && <p className="text-rose-800"><strong>Motivo do cancelamento:</strong> {order.cancellationReason}</p>}
+        {order.cancellationReason && <p className="text-rose-300"><strong>Motivo do cancelamento:</strong> {order.cancellationReason}</p>}
         {order.prepStartedAt && <p><strong>Preparo iniciado:</strong> {orderDateTime(order.prepStartedAt)}</p>}
         {order.readyAt && <p><strong>Pronto:</strong> {orderDateTime(order.readyAt)}</p>}
         {order.dispatchedAt && <p><strong>Saiu:</strong> {orderDateTime(order.dispatchedAt)}</p>}
@@ -116,7 +116,7 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
       <div>
         <h4 className="mb-2 text-xs font-bold">Itens do pedido</h4>
         {externalDetails.isLoading && <p className="text-slate-400">Carregando itens recebidos...</p>}
-        {externalDetails.isError && <p role="alert" className="text-rose-700">Não foi possível consultar os itens desta integração.</p>}
+        {externalDetails.isError && <p role="alert" className="text-rose-300">Não foi possível consultar os itens desta integração.</p>}
         {!items.length && !externalDetails.isLoading && !externalDetails.isError && <p className="text-slate-400">Nenhum item detalhado disponível.</p>}
         <div className="space-y-2">
           {items.map((item,index)=><div key={item.id||index} className="rounded-lg border border-[#353d4f] bg-[#1b202b] px-3 py-2">
@@ -128,8 +128,8 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
       </div>
       <div className="flex flex-wrap gap-1.5 border-t border-[#353d4f] pt-3">
         {order.source==="pos" && <button onClick={onOpenPos} className={BUTTON + " border-[#454f62] bg-white/5 text-slate-200"}><ShoppingBag className="h-3.5 w-3.5"/>Abrir PDV para adicionar item</button>}
-        {order.phone?.replace(/\D/g,"").length>=10 && order.status==="completed" && <button onClick={() => onWhatsapp(order,true)} className={BUTTON + " border-amber-300 bg-amber-100 text-amber-900"}>Solicitar avaliação</button>}
-        {instagramUrl && <a href={instagramUrl} target="_blank" rel="noreferrer" className={BUTTON + " border-fuchsia-200 bg-fuchsia-100 text-fuchsia-900"}><ExternalLink className="h-3.5 w-3.5"/>Instagram</a>}
+        {order.phone?.replace(/\D/g,"").length>=10 && order.status==="completed" && <button onClick={() => onWhatsapp(order,true)} className={BUTTON + " border-amber-400/40 bg-amber-400/10 text-amber-200"}>Solicitar avaliação</button>}
+        {instagramUrl && <a href={instagramUrl} target="_blank" rel="noreferrer" className={BUTTON + " border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-200"}><ExternalLink className="h-3.5 w-3.5"/>Instagram</a>}
       </div>
       {isExternal && <p className="rounded-lg border border-slate-600/30 bg-[#202635] px-3 py-2 text-[11px] text-slate-300">Pedido importado: alterações de status e pagamento devem ser feitas no InstaDelivery até existir integração de escrita autorizada.</p>}
     </div>}
