@@ -70,7 +70,7 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
       </div>}
       <div className="flex flex-wrap gap-1.5 pt-0.5">
         {order.phone?.replace(/\D/g,"").length >= 10 && <button onClick={() => onWhatsapp(order)} className={BUTTON + " border-emerald-600 bg-emerald-600 text-white"}><MessageCircle className="h-3.5 w-3.5"/>Confirmar</button>}
-        <button onClick={() => onCopy(order)} title="Copiar resumo do pedido" className={BUTTON + " border-slate-300 bg-white/80 text-slate-700"}><ClipboardCopy className="h-3.5 w-3.5"/>Link / resumo</button>
+        <button onClick={() => onCopy(order,items)} title="Copiar resumo do pedido" className={BUTTON + " border-slate-300 bg-white/80 text-slate-700"}><ClipboardCopy className="h-3.5 w-3.5"/>Link / resumo</button>
         <button onClick={() => onPrint(order,items)} className={BUTTON + " border-slate-300 bg-white/80 text-slate-700"}><Printer className="h-3.5 w-3.5"/>Imprimir</button>
         {order.source === "pos" && <button onClick={onOpenPos} className={BUTTON + " border-slate-300 bg-white/80 text-slate-700"}><Edit3 className="h-3.5 w-3.5"/>PDV</button>}
       </div>

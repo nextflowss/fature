@@ -151,8 +151,8 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
     const success=await update(cancelTarget,()=>base44.functions.invoke("manageBoardOrder",{action:"cancel",id:cancelTarget.id,organization_id:organizationId,expected_status:cancelTarget.status,reason:cancelReason}),"Pedido cancelado, com motivo registrado.");
     if (success) {setCancelTarget(null);setCancelReason("");}
   };
-  const copy = async order => {
-    const items=order.items.map(item=>String(item.quantity)+"x "+item.name).join("; ");
+  const copy = async (order, loadedItems = order.items) => {
+    const items=loadedItems.map(item=>String(item.quantity)+"x "+item.name).join("; ");
     const summary=["Pedido #"+order.number,order.customer,order.sourceLabel,items, "Total: "+moneyBR(order.total),"Status: "+(STATUS_META[order.status]?.title||"A verificar")].filter(Boolean).join("\n");
     try {await navigator.clipboard.writeText(summary);toast.success("Resumo copiado. Não é um link de rastreamento.");}
     catch {toast.error("Não foi possível copiar o resumo.");}
@@ -164,18 +164,31 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
       : "Olá, "+order.customer+"! Sobre o pedido #"+order.number+": "+(STATUS_META[order.status]?.title||"pedido em acompanhamento")+".";
     window.open("https://wa.me/"+phone+"?text="+encodeURIComponent(msg),"_blank","noopener,noreferrer");
   };
-  const print = (order,loadedItems) => {
-    const items=loadedItems.length?loadedItems:order.items;
-    const rows=items.map(item=>{
-      const options=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name)).join(", ");
-      return "<div class='item'><span>"+escapeHTML(item.quantity+"x "+item.name)+"</span><strong>"+escapeHTML(moneyBR(item.total))+"</strong></div>"+(options?"<p>"+escapeHTML(options)+"</p>":"")+(item.notes?"<p>Obs.: "+escapeHTML(item.notes)+"</p>":"");
-    }).join("");
+  const print = async (order,loadedItems = []) => {
+    // Open synchronously on the user's click so mobile browsers allow the receipt window.
     const popup=window.open("","_blank","width=440,height=650");
     if (!popup) {toast.error("Permita a abertura da janela para imprimir.");return;}
     popup.document.open();
-    popup.document.write("<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><title>Pedido "+escapeHTML(order.number)+"</title><style>body{font:14px Arial;margin:20px;color:#111}.item{display:flex;justify-content:space-between;gap:12px;margin:8px 0}p{margin:4px 0;color:#444;font-size:12px}.bold{font-weight:bold}.divider{border-top:1px dashed #888;margin:14px 0}h2{margin:0 0 10px}</style></head><body><h2>Next Delivery — Pedido #"+escapeHTML(order.number)+"</h2><p>"+escapeHTML(orderDateTime(order.time))+" • "+escapeHTML(order.sourceLabel)+"</p><p>"+escapeHTML(order.customer)+"</p><p>"+escapeHTML(order.address)+"</p><div class='divider'></div>"+rows+"<div class='divider'></div><div class='item bold'><span>TOTAL</span><span>"+escapeHTML(moneyBR(order.total))+"</span></div><p>Pagamento: "+escapeHTML(order.payment||"A conferir")+"</p><p>"+escapeHTML(order.notes)+"</p></body></html>");
+    popup.document.write("<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><title>Preparando pedido</title></head><body><p>Carregando os itens do pedido...</p></body></html>");
     popup.document.close();
-    popup.focus();popup.print();
+    try {
+      let items=loadedItems.length ? loadedItems : order.items;
+      if (order.source==="insta" && !items.length && order.externalId) {
+        const res=await base44.entities.OrderItem.filter({organization_id:organizationId,order_id:order.externalId},{sort:"item_index",limit:100});
+        items=asArray(res).map((item,i)=>({id:item.id||i,name:item.description||"Produto",quantity:Number(item.quantity||0),total:Number(item.total_value||0),selected_complements:[],notes:""}));
+      }
+      const rows=items.map(item=>{
+        const options=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name)).join(", ");
+        return "<div class='item'><span>"+escapeHTML(item.quantity+"x "+item.name)+"</span><strong>"+escapeHTML(moneyBR(item.total))+"</strong></div>"+(options?"<p>"+escapeHTML(options)+"</p>":"")+(item.notes?"<p>Obs.: "+escapeHTML(item.notes)+"</p>":"");
+      }).join("");
+      const html="<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><title>Pedido "+escapeHTML(order.number)+"</title><style>body{font:14px Arial;margin:20px;color:#111}.item{display:flex;justify-content:space-between;gap:12px;margin:8px 0}p{margin:4px 0;color:#444;font-size:12px}.bold{font-weight:bold}.divider{border-top:1px dashed #888;margin:14px 0}h2{margin:0 0 10px}</style></head><body><h2>Next Delivery — Pedido #"+escapeHTML(order.number)+"</h2><p>"+escapeHTML(orderDateTime(order.time))+" • "+escapeHTML(order.sourceLabel)+"</p><p>"+escapeHTML(order.customer)+"</p><p>"+escapeHTML(order.address)+"</p><div class='divider'></div>"+(rows||"<p>Detalhes de itens não disponíveis nesta integração.</p>")+"<div class='divider'></div><div class='item bold'><span>TOTAL</span><span>"+escapeHTML(moneyBR(order.total))+"</span></div><p>Pagamento: "+escapeHTML(order.payment||"A conferir")+"</p><p>"+escapeHTML(order.notes)+"</p></body></html>";
+      if (popup.closed) return;
+      popup.document.open();popup.document.write(html);popup.document.close();
+      popup.focus();popup.print();
+    } catch(error) {
+      if (!popup.closed) popup.close();
+      toast.error("Não foi possível carregar os itens para impressão: "+errorText(error));
+    }
   };
   const refresh=()=>Promise.all([client.invalidateQueries({queryKey:["order-board",organizationId]}),client.invalidateQueries({queryKey:["order-board-store",organizationId]})]);
   const loadMore=()=>Promise.all(queries.filter(q=>q.hasNextPage).map(q=>q.fetchNextPage()));
