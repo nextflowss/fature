@@ -337,7 +337,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
         <button onClick={refresh} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151922] px-3 text-xs font-semibold text-slate-300 hover:text-white"><RefreshCw className="h-3.5 w-3.5"/>Atualizar</button>
       </div>
     </div>
-    {pendingSale&&<PosKitchenDispatch key={pendingSale.id} sale={pendingSale} organization={selectedOrganization} currentUser={currentUser} canSend={permissions.can_operate_kitchen===true} onSent={()=>{setPendingSale(null);cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});}}/>}
+    {pendingSale&&<PosKitchenDispatch key={pendingSale.id} sale={pendingSale} organization={selectedOrganization} canSend={permissions.can_operate_kitchen===true} onSent={()=>{setPendingSale(null);cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});}}/>}
     <PosPendingSales organizationId={selectedOrganization} canOperate={permissions.can_change_payment===true} canCancel={permissions.can_cancel_orders===true}/>
     <NativeTableOrders organizationId={selectedOrganization} canOperate={permissions.can_change_payment===true}/>
     <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#151922] p-2">
