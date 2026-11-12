@@ -152,7 +152,9 @@ export default function StoreMenu({mode="online"}) {
           {store?.address_city && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{store.address_district ? `${store.address_district}, ` : ""}{store.address_city}</span>}
           {store?.phone && <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{store.phone}</span>}
           {store?.estimated_delivery_time && <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{store.estimated_delivery_time}</span>}
-          {store?.whatsapp_number && <a href={`https://wa.me/55${store.whatsapp_number.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><MessageCircle className="h-3.5 w-3.5" />WhatsApp</a>}
+          {store?.accept_delivery&&store?.show_delivery_fee_on_menu!==false&&<span className="inline-flex items-center gap-1"><Truck className="h-3.5 w-3.5"/>{store.delivery_zones_configured?"Entrega: taxa por bairro":"Entrega: "+money.format(Number(store.delivery_fee_default||0))}</span>}
+          {store?.accept_delivery&&store?.require_delivery_minimum!==false&&Number(store.min_order_value||0)>0&&<span className="text-[11px]">Pedido mínimo: {money.format(Number(store.min_order_value||0))}</span>}
+          {store?.show_whatsapp_button!==false&&store?.whatsapp_number && <a href={`https://wa.me/55${store.whatsapp_number.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><MessageCircle className="h-3.5 w-3.5" />WhatsApp</a>}
         </div>
 
         {/* Search */}
@@ -299,6 +301,7 @@ export default function StoreMenu({mode="online"}) {
         key={selectedProduct.id}
         product={selectedProduct}
         groups={complementGroups}
+        allowNotes={store?.show_order_notes!==false}
         primaryColor={primaryColor}
         onClose={() => setSelectedProduct(null)}
         onAdd={addToCart}
