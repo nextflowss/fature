@@ -81,7 +81,12 @@ export function createStorePanel(ctx) {
 
     return (
       <div className="space-y-5">
-        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <nav aria-label="Seções das configurações" className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#151922] p-2 text-xs font-semibold">
+          <a href="#dados-loja" className="rounded-lg bg-white/5 px-3 py-2.5 text-slate-200 hover:bg-white/10">Dados da loja</a>
+          <a href="#design-cardapio" className="rounded-lg bg-cyan-400/10 px-3 py-2.5 text-cyan-200 hover:bg-cyan-400/20">Design do cardápio</a>
+          <a href="#funcionamento-cardapio" className="rounded-lg bg-white/5 px-3 py-2.5 text-slate-200 hover:bg-white/10">Funcionamento</a>
+        </nav>
+        <div id="dados-loja" className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-4">
             <Store className="h-5 w-5 text-cyan-300" />
             <h2 className="font-semibold text-white">Dados da loja</h2>
