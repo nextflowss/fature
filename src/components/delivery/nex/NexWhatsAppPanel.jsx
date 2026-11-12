@@ -62,13 +62,14 @@ export default function NexWhatsAppPanel({organizationId}){
    try{
      const state=await call("status");
      setData(state);
-     if(state.connection?.connected)setPairing(null);
+     if(state.connection?.connected&&state.statusVerified!==false)setPairing(null);
+     else if(state.pairing?.qrCode||state.pairing?.qrText||state.pairing?.pairingCode)setPairing(state.pairing);
    }catch(e){if(!silent)toast.error(errorText(e));}
    finally{fetching.current=false;if(!silent)setLoading(false);}
  },[call]);
  useEffect(()=>{setPairing(null);setData(null);setShowPhone(false);setPhone("");void load(false);},[organizationId,load]);
- const status=data?.connection?.status||"disconnected";
- const connected=data?.connection?.connected===true;
+ const status=data?.statusVerified===false&&data?.connection?.status==="connected"?"error":(data?.connection?.status||"disconnected");
+ const connected=data?.connection?.connected===true&&data?.statusVerified!==false;
  const pending=Boolean(data?.connection)&&["pending","connecting"].includes(status);
  const refresh=useCallback(async(silent=false)=>{
    if(fetching.current)return;
@@ -81,7 +82,7 @@ export default function NexWhatsAppPanel({organizationId}){
        setPairing(null);
        if(!connected)toast.success("WhatsApp conectado!");
      }else if(result.pairing?.qrCode||result.pairing?.qrText||result.pairing?.pairingCode){setPairing(result.pairing);}
-   }catch(e){if(!silent)toast.error(errorText(e));}
+   }catch(e){setData(previous=>previous?{...previous,statusVerified:false,warning:"Não foi possível confirmar o status agora."}:previous);if(!silent)toast.error(errorText(e));}
    finally{fetching.current=false;if(!silent)setBusy("");}
  },[call,data?.connection,connected]);
  // Poll only during pairing; avoids needless requests and stopping reconnection.
@@ -171,6 +172,7 @@ export default function NexWhatsAppPanel({organizationId}){
      <p className="flex items-center gap-2 font-bold"><Smartphone className="h-4 w-4"/>Número pareado com sucesso</p>
      <p className="mt-1">A sessão está conectada à UAZAPI. O atendimento automático do Nex e o recebimento de mensagens ainda precisam da integração de webhook antes de serem ativados.</p>
    </div>}
+   {data?.warning&&<p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{data.warning}</p>}
    {data?.connection?.lastError&&<p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">Última falha: {data.connection.lastError}</p>}
    <div className="flex flex-wrap gap-2">
      <button disabled={Boolean(busy)||loading||!data} onClick={()=>void refresh(false)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-semibold text-slate-200 disabled:opacity-40">
