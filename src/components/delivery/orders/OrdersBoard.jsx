@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { ArrowLeft, CalendarClock, RefreshCw, Search, SlidersHorizontal, UtensilsCrossed, X } from "lucide-react";
 import OrderCard from "./OrderCard";
+import {useTenantPermissions} from "@/components/delivery/users/useTenantPermissions.js";
 import { STATUS_META, asArray, deriveOrderAverages, filterBoardOrders, moneyBR, normalizeInsta, normalizeNative, normalizePos, orderDateTime } from "./orderBoardModel.mjs";
 
 const LIMIT = 80;
@@ -115,7 +116,10 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
   const averages = useMemo(()=>deriveOrderAverages(allRows),[allRows]);
   const estimatedDeliveryMax = Number(String(settings.data?.estimated_delivery_time || "").match(/\d+/g)?.slice(-1)[0] || 0);
   const possibleLate = estimatedDeliveryMax > 0 ? scope.filter(row => row.source === "native" && row.type === "delivery" && ["received","preparing","ready","out_for_delivery"].includes(row.status) && Number.isFinite(new Date(row.time).getTime()) && (now.getTime() - new Date(row.time).getTime()) > estimatedDeliveryMax * 60000).length : null;
-  const canOperate = currentUser?.role==="admin";
+  const {permissions}=useTenantPermissions(organizationId,currentUser);
+  const canOperate=permissions.can_operate_kitchen===true;
+  const canPay=permissions.can_change_payment===true;
+  const canCancel=permissions.can_cancel_orders===true;
   const hasMore = queries.some(query=>query.hasNextPage);
   const isLoading = queries.some(query=>query.isLoading);
   const partialFailure = queries.map((query,i)=>query.isError?PAGE[i]:null).filter(Boolean);
@@ -160,12 +164,12 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
     }), "Etapa do envio atualizada.");
   };
   const paid = async order => {
-    if (!canOperate || order.source!=="native") return;
+    if (!canPay || order.source!=="native") return;
     if (!window.confirm("Confirma que o pagamento deste pedido foi recebido?")) return;
     return update(order,()=>base44.functions.invoke("manageBoardOrder",{action:"mark_paid",id:order.id,organization_id:organizationId,expected_status:order.status}),"Pagamento registrado como recebido.");
   };
   const cancel = async () => {
-    if (!cancelTarget || !canOperate) return;
+    if (!cancelTarget || !canCancel) return;
     if (cancelReason.trim().length<3) {toast.error("Informe o motivo do cancelamento.");return;}
     const success=await update(cancelTarget,()=>base44.functions.invoke("manageBoardOrder",{action:"cancel",id:cancelTarget.id,organization_id:organizationId,expected_status:cancelTarget.status,reason:cancelReason}),"Pedido cancelado, com motivo registrado.");
     if (success) {setCancelTarget(null);setCancelReason("");}
@@ -254,7 +258,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
       {showAdvanced && <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2"><label className="text-xs font-semibold text-slate-300">Origem</label><select value={source} onChange={e=>setSource(e.target.value)} className="min-w-[170px] flex-1 rounded-lg border border-[#343c50] bg-[#0e121b] px-2 py-2 text-xs text-slate-100 sm:flex-none">{sources.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select><span className="text-[11px] text-slate-400">Pedidos do InstaDelivery são somente leitura.</span></div>}
     </div>
     {partialFailure.length>0&&<p role="alert" className="mb-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">Não foi possível consultar todas as origens ({partialFailure.join(", ")}). Os resultados podem estar incompletos.</p>}
-    {!canOperate&&<p className="mb-3 rounded-lg border border-white/10 bg-white/[0.04] p-2.5 text-xs text-slate-300">Seu perfil tem acesso de consulta. As ações de mudança de status e pagamento exigem administrador.</p>}
+    {!canOperate&&!canPay&&!canCancel&&<p className="mb-3 rounded-lg border border-white/10 bg-white/[0.04] p-2.5 text-xs text-slate-300">Seu perfil tem acesso de consulta. Somente pessoas autorizadas podem alterar status, pagamentos e cancelamentos.</p>}
     {isLoading ? <div className="flex min-h-44 items-center justify-center text-sm text-slate-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin"/>Carregando pedidos...</div> :
       <div className={"grid gap-3 "+(groups.length===3?"lg:grid-cols-3":"md:grid-cols-2")}>
         {groups.map(stage=>{
@@ -264,7 +268,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
             <h3 className={"sticky top-0 z-10 mb-2 rounded-xl px-3 py-2.5 text-center text-xs font-extrabold tracking-wider "+COLUMN_HEADS[stage]}>{meta.label} ({rows.length})</h3>
             <div className="space-y-2">
               {!rows.length&&<p className="px-1 py-8 text-center text-xs text-slate-400">{meta.empty}</p>}
-              {rows.map(order=><OrderCard key={order.key} order={order} organizationId={organizationId} busy={busy} canOperate={canOperate} onAdvance={advance} onAdvanceBatch={advanceBatch} onPaid={paid} onCancel={target=>{setCancelTarget(target);setCancelReason("");}} onOpenPos={onOpenPos} onCopy={copy} onPrint={print} onWhatsapp={whatsapp} instagramUrl={instagramUrl}/>)}
+              {rows.map(order=><OrderCard key={order.key} order={order} organizationId={organizationId} busy={busy} canOperate={canOperate} canPay={canPay} canCancelPermission={canCancel} onAdvance={advance} onAdvanceBatch={advanceBatch} onPaid={paid} onCancel={target=>{setCancelTarget(target);setCancelReason("");}} onOpenPos={onOpenPos} onCopy={copy} onPrint={print} onWhatsapp={whatsapp} instagramUrl={instagramUrl}/>)}
             </div>
           </div>;
         })}
