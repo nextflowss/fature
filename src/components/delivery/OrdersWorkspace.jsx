@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ClipboardList, PlugZap } from "lucide-react";
 import OrdersBoard from "@/components/delivery/orders/OrdersBoard";
+import OnlineChannelControl from "@/components/delivery/store/OnlineChannelControl";
 
 const tabs = [
   {id:"board",label:"Painel de pedidos",icon:ClipboardList},
@@ -9,6 +10,7 @@ const tabs = [
 export default function OrdersWorkspace({ selectedOrganization, currentUser, renderExternalOrders, onOpenPos }) {
   const [tab,setTab] = useState("board");
   return <section className="space-y-3">
+    <OnlineChannelControl organizationId={selectedOrganization} currentUser={currentUser} compact/>
     <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-white/[0.035] p-2" role="tablist" aria-label="Visualizações de pedidos">
       {tabs.map(({id,label,icon:Icon})=><button key={id} role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className={"inline-flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition "+(tab===id?"bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-400/30":"text-slate-400 hover:bg-white/5 hover:text-white")}><Icon className="h-4 w-4"/>{label}</button>)}
     </div>

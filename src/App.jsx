@@ -49,7 +49,10 @@ function App() {
         <ScrollToTop />
         <Routes>
           <Route path="/" element={<Landing />} />
-          <Route path="/loja/:slug" element={<StoreMenu />} />
+          <Route path="/loja/:slug" element={<StoreMenu mode="online" />} />
+          <Route path="/loja/:slug/mesa" element={<StoreMenu mode="table" />} />
+          <Route path="/:slug/mesa" element={<StoreMenu mode="table" />} />
+          <Route path="/:slug" element={<StoreMenu mode="online" />} />
           <Route path="/pesquisa" element={<ResearchQuiz />} />
           <Route path="/entrar" element={<ProtectedApp />} />
           <Route path="/login" element={<Navigate to="/entrar" replace />} />

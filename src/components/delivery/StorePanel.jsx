@@ -3,12 +3,14 @@ import { Store, Save, Globe, Clock, Truck, MapPin } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import OnlineChannelControl from "./store/OnlineChannelControl";
 
 export function createStorePanel(ctx) {
   const { selectedOrganization, currentUser } = ctx;
 
   const StorePanel = () => {
     const queryClient = useQueryClient();
+    const canEdit=currentUser?.role==="admin";
     const [form, setForm] = useState(null);
 
     const { data: profile } = useQuery({
@@ -55,6 +57,7 @@ export function createStorePanel(ctx) {
 
     const save = useMutation({
       mutationFn: async (data) => {
+        if(!canEdit)throw new Error("Somente administradores podem editar a loja.");
         const { id, ...rest } = data;
         if (id) return base44.entities.StoreProfile.update(id, rest);
         return base44.entities.StoreProfile.create({ ...rest, organization_id: selectedOrganization });
@@ -83,10 +86,10 @@ export function createStorePanel(ctx) {
               <div className="col-span-2">
                 <label className="block text-xs font-semibold text-slate-400 mb-1 flex items-center gap-1"><Globe className="h-3 w-3" />Link do cardápio</label>
                 <div className="flex items-center gap-1">
-                  <span className="text-xs text-slate-500 whitespace-nowrap">/loja/</span>
+                  <span className="text-xs text-slate-500 whitespace-nowrap">/</span>
                   <input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))} placeholder="minha-loja" className="flex-1 min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
                 </div>
-                {form.slug && <p className="mt-1 text-[11px] text-cyan-300/70">Cardápio público: {window.location.origin}/loja/{form.slug}</p>}
+                {form.slug && <p className="mt-1 text-[11px] text-cyan-300/70">Pedido online: {window.location.origin}/{form.slug} · Mesa: {window.location.origin}/{form.slug}/mesa</p>}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Telefone</label>
@@ -155,11 +158,12 @@ export function createStorePanel(ctx) {
               </label>
             </div>
 
-            <button type="submit" disabled={save.isPending} className="flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">
+            <button type="submit" disabled={save.isPending||!canEdit} className="flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">
               <Save className="h-4 w-4" />{save.isPending ? "Salvando..." : "Salvar configurações"}
             </button>
           </form>
         </div>
+        <OnlineChannelControl organizationId={selectedOrganization} currentUser={currentUser}/>
       </div>
     );
   };
