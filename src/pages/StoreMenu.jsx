@@ -4,6 +4,8 @@ import { base44 } from "@/api/base44Client";
 import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCircle, ShoppingBag, UtensilsCrossed, AlertCircle } from "lucide-react";
 import { CheckoutFlow } from "@/components/delivery/CheckoutFlow";
 import ProductCustomizer from "@/components/delivery/ProductCustomizer";
+import StorefrontProductCard from "@/components/delivery/store/StorefrontProductCard";
+import {contrastText,effectiveStorefrontDesign} from "@/components/delivery/store/storefrontDesignModel.mjs";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -69,14 +71,9 @@ export default function StoreMenu({mode="online"}) {
     setCartOpen(true);
   };
 
-  const handleQuickAdd = (product) => {
-    if (!modeAvailable || product.available === false) return;
-    if (complementGroups.some(group => (group.product_ids || []).includes(product.id))) {
-      setSelectedProduct(product);
-    } else {
-      addToCart(product);
-    }
-  };
+  // Always open the product details: this is where required complements must be
+  // answered in the configured order before the item can enter the cart.
+  const startOrder = product => { if (modeAvailable && product.available!==false) setSelectedProduct(product); };
 
   const updateQty = (id, delta) => {
     setCart((prev) => prev.map((item) => item.id === id ? { ...item, quantity: Math.max(0, item.quantity + delta) } : item).filter((item) => item.quantity > 0));
@@ -97,29 +94,30 @@ export default function StoreMenu({mode="online"}) {
     </div>
   );
 
-  const primaryColor = store?.primary_color || "#0ea5e9";
+  const design=effectiveStorefrontDesign(store);
+  const primaryColor=design.primary_color;
+  const buttonText=contrastText(primaryColor);
+  const listGridClass=design.menu_layout==="grid"?"grid grid-cols-2 gap-3 sm:grid-cols-3":"grid grid-cols-1 gap-3 sm:grid-cols-2";
+  const categoryStyle={backgroundColor:design.category_background_color,color:design.category_text_color};
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="relative min-h-screen" style={{backgroundColor:design.page_background_color}}>
+      {design.page_background_url&&<div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-[0.13]" style={{backgroundImage:`url(${JSON.stringify(design.page_background_url)})`}}/>}
       {/* Header / Banner */}
-      <div className="relative h-48 sm:h-64 bg-slate-800 overflow-hidden">
+      <div className="relative h-48 overflow-hidden sm:h-64" style={{backgroundColor:design.header_background_color}}>
         {store?.banner_url ? (
           <img src={store.banner_url} alt={store.display_name} className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full" style={{ background: `linear-gradient(135deg, ${primaryColor}, #1e293b)` }} />
+          <div className="h-full w-full" style={{background:`linear-gradient(125deg, ${primaryColor}, ${design.header_background_color})`}} />
         )}
-        <div className="absolute inset-0 bg-black/30" />
+        {store?.banner_url&&<div className="absolute inset-0 bg-black/40" />}
         <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6">
           <div className="mx-auto max-w-3xl flex items-end gap-4">
-            {store?.logo_url ? (
-              <img src={store.logo_url} alt={store.display_name} className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-4 border-white shadow-lg" />
-            ) : (
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-4 border-white shadow-lg flex items-center justify-center text-white font-black text-2xl" style={{ background: primaryColor }}>
-                {store?.display_name?.charAt(0) || "N"}
-              </div>
-            )}
+            <div className={"flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-lg sm:h-20 sm:w-20 "+(design.logo_background_mode==="solid"?"border border-white/30":"")} style={{backgroundColor:design.logo_background_mode==="solid"?design.logo_background_color:"transparent"}}>
+              {store?.logo_url?<img src={store.logo_url} alt={store.display_name} className="h-full w-full object-contain"/>:<span className="text-2xl font-black" style={{color:design.logo_background_mode==="solid"?contrastText(design.logo_background_color):design.header_text_color}}>{store?.display_name?.charAt(0)||"N"}</span>}
+            </div>
             <div className="pb-1 flex-1 min-w-0">
-              <h1 className="text-xl sm:text-2xl font-black text-white truncate">{store?.display_name}</h1>
+              <h1 className="truncate text-xl font-black sm:text-2xl" style={{color:design.header_text_color}}>{store?.display_name}</h1>
               <div className="flex items-center gap-2 mt-1">
                 <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${modeAvailable ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"}`}>
                   {modeAvailable ? (isTable?"Mesa disponível":"Aceitando pedidos") : "Fechado para pedidos"}
@@ -133,7 +131,7 @@ export default function StoreMenu({mode="online"}) {
         </div>
       </div>
 
-      <div className="mx-auto max-w-3xl px-4 py-4">
+      <div className="relative mx-auto max-w-5xl px-4 py-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">{isTable?<><UtensilsCrossed className="h-3.5 w-3.5"/>Cardápio da mesa</>:<><ShoppingBag className="h-3.5 w-3.5"/>Delivery e retirada</>}</span>
           {isTable?<Link to={"/"+store?.slug} className="text-xs font-bold text-cyan-700">Ir para entrega/retirada</Link>:store?.accept_dine_in&&<Link to={"/"+store?.slug+"/mesa"} className="text-xs font-bold text-cyan-700">Pedir na mesa</Link>}
@@ -148,8 +146,9 @@ export default function StoreMenu({mode="online"}) {
           <div><strong className="block">Este canal está temporariamente fechado.</strong>
           Você pode consultar os produtos, mas não concluir novos pedidos por aqui.</div>
         </div>}
+        {design.welcome_message&&<div className="mb-4 rounded-xl p-3 text-sm leading-6" style={{backgroundColor:design.welcome_background_color,color:design.welcome_text_color}}>{design.welcome_message}</div>}
         {/* Info bar */}
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mb-4">
+        <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-slate-600">
           {store?.address_city && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{store.address_district ? `${store.address_district}, ` : ""}{store.address_city}</span>}
           {store?.phone && <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{store.phone}</span>}
           {store?.estimated_delivery_time && <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{store.estimated_delivery_time}</span>}
@@ -165,9 +164,9 @@ export default function StoreMenu({mode="online"}) {
         {/* Category chips */}
         {categories.length > 0 && (
           <div className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-4 px-4">
-            <button onClick={() => setActiveCategory("all")} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${activeCategory === "all" ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={activeCategory === "all" ? { background: primaryColor } : {}}>Todos</button>
+            <button onClick={() => setActiveCategory("all")} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${activeCategory === "all" ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={activeCategory === "all" ? { background: primaryColor,color:buttonText } : {}}>Todos</button>
             {categories.map((cat) => (
-              <button key={cat.id} onClick={() => setActiveCategory(cat.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${activeCategory === cat.id ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={activeCategory === cat.id ? { background: primaryColor } : {}}>{cat.name}</button>
+              <button key={cat.id} onClick={() => setActiveCategory(cat.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${activeCategory === cat.id ? "text-white" : "bg-white border border-slate-200 text-slate-600"}`} style={activeCategory === cat.id ? { background: primaryColor,color:buttonText } : {}}>{cat.name}</button>
             ))}
           </div>
         )}
