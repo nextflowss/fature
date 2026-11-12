@@ -122,9 +122,9 @@ export default function StoreMenu({mode="online"}) {
                 <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${modeAvailable ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"}`}>
                   {modeAvailable ? (isTable?"Mesa disponível":"Aceitando pedidos") : "Fechado para pedidos"}
                 </span>
-                {!isTable&&store?.accept_delivery && <span className="hidden sm:inline text-xs text-white/80">Delivery</span>}
-                {!isTable&&store?.accept_pickup && <span className="hidden sm:inline text-xs text-white/80">Retirada</span>}
-                {isTable&&<span className="hidden sm:inline text-xs text-white/80">Autoatendimento na mesa</span>}
+                {!isTable&&store?.accept_delivery && <span className="hidden text-xs sm:inline" style={{color:design.header_text_color}}>Delivery</span>}
+                {!isTable&&store?.accept_pickup && <span className="hidden text-xs sm:inline" style={{color:design.header_text_color}}>Retirada</span>}
+                {isTable&&<span className="hidden text-xs sm:inline" style={{color:design.header_text_color}}>Autoatendimento na mesa</span>}
               </div>
             </div>
           </div>
@@ -134,7 +134,7 @@ export default function StoreMenu({mode="online"}) {
       <div className="relative mx-auto max-w-5xl px-4 py-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">{isTable?<><UtensilsCrossed className="h-3.5 w-3.5"/>Cardápio da mesa</>:<><ShoppingBag className="h-3.5 w-3.5"/>Delivery e retirada</>}</span>
-          {isTable?<Link to={"/"+store?.slug} className="text-xs font-bold text-cyan-700">Ir para entrega/retirada</Link>:store?.accept_dine_in&&<Link to={"/"+store?.slug+"/mesa"} className="text-xs font-bold text-cyan-700">Pedir na mesa</Link>}
+          {isTable?<Link to={"/"+store?.slug} className="text-xs font-bold" style={{color:design.accent_color}}>Ir para entrega/retirada</Link>:store?.accept_dine_in&&<Link to={"/"+store?.slug+"/mesa"} className="text-xs font-bold" style={{color:design.accent_color}}>Pedir na mesa</Link>}
         </div>
         {isTable&&<div className="mb-4 rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-xs leading-5 text-slate-700">
           <strong className="block text-slate-900">Faça seu pedido sem chamar o garçom.</strong>
