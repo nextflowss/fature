@@ -87,7 +87,7 @@ function Preview({design,name}){
     </div>
     <div className="space-y-3 p-3" style={{background:design.page_background_color}}>
       {design.welcome_message&&<p className="rounded-lg p-2 text-[10px]" style={{background:design.welcome_background_color,color:design.welcome_text_color}}>{design.welcome_message}</p>}
-      <p className="rounded-md px-2.5 py-1.5 text-xs font-bold" style={{background:design.category_background_color,color:design.category_text_color}}>Salgados e sanduíches</p>
+      <p className="text-xs font-bold text-slate-800">Salgados e sanduíches</p>
       <div className={grid?"grid grid-cols-2 gap-2":"space-y-2"}>
         {[1,2].map(i=><div key={i} className={grid?"overflow-hidden rounded-lg border border-slate-200 bg-white":"flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2"}>
           <div className={grid?"h-16 w-full bg-gradient-to-br from-amber-100 to-orange-300":"h-12 w-12 shrink-0 rounded-md bg-gradient-to-br from-amber-100 to-orange-300"}/>
