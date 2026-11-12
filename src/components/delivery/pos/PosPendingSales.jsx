@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { ChevronDown, ChevronUp, CreditCard, ReceiptText, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, ReceiptText, Trash2, X } from "lucide-react";
 import { PAYMENT_METHODS, inputClass, money, cents, validatePayment } from "./posModel.mjs";
 
 const asArray = value => Array.isArray(value) ? value : (value?.items || []);

@@ -17,8 +17,9 @@ export const money = new Intl.NumberFormat("pt-BR", { style:"currency", currency
 export const inputClass = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0c1018] px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-400/50";
 
 export function cents(value) {
-  const val = typeof value === "string" ? value.trim().replace(/[^\d,.-]/g, "").replace(",", ".") : value;
-  const num = Number(val);
+  const raw = typeof value === "string" ? value.trim().replace(/^R\$\s*/i,"") : value;
+  if (typeof raw === "string" && !/^\d+(?:[.,]\d{1,2})?$/.test(raw)) return NaN;
+  const num = Number(typeof raw === "string" ? raw.replace(",", ".") : raw);
   if (!Number.isFinite(num) || num < 0 || num > 1000000) return NaN;
   return Math.round(num * 100);
 }
