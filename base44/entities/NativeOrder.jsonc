@@ -135,6 +135,9 @@
     },
     "cash_change_for": {
       "type": "number"
+    },
+    "delivery_zone_id": {
+      "type": "string"
     }
   },
   "required": [

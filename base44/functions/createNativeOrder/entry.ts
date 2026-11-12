@@ -57,7 +57,7 @@ export default async function(req: Request): Promise<Response> {
     if(store.show_order_notes===false)notes="";
     let requestFingerprint = "";
     if (requestId) {
-      const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, ...(fulfillmentType==="table"?{tableLabel}:{}), items, paymentMethod, notes, deliveryZoneId, address_street: clean(body.address_street, 250), address_number: clean(body.address_number, 50), address_district: clean(body.address_district, 150), address_city: clean(body.address_city, 150), address_postal_code: clean(body.address_postal_code, 20), address_reference: clean(body.address_reference, 250) });
+      const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, ...(fulfillmentType==="table"?{tableLabel}:{}), items, paymentMethod, notes, ...(deliveryZoneId?{deliveryZoneId}:{}), address_street: clean(body.address_street, 250), address_number: clean(body.address_number, 50), address_district: clean(body.address_district, 150), address_city: clean(body.address_city, 150), address_postal_code: clean(body.address_postal_code, 20), address_reference: clean(body.address_reference, 250) });
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(signature));
       requestFingerprint = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
       const existingResult = await base44.asServiceRole.entities.NativeOrder.filter({ organization_id: store.organization_id, client_request_id: requestId }, { limit: 2 });
