@@ -98,7 +98,7 @@ export async function instanceName(org){
 }
 export async function providerJson(fetchImpl,baseUrl,path,params={}){
  const {method="GET",token="",adminToken="",body=null}=params;
- if(!baseUrl||!/^\/[a-z0-9/-]+$/.test(path))throw new UazapiFailure(503,"Servidor da UAZAPI não configurado.","BASE_URL_REQUIRED");
+ if(!baseUrl||!/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(path))throw new UazapiFailure(503,"Servidor da UAZAPI não configurado.","BASE_URL_REQUIRED");
  const headers={"content-type":"application/json"};
  if(token)headers.token=token;
  if(adminToken)headers.admintoken=adminToken;
