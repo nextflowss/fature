@@ -5,6 +5,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import OnlineChannelControl from "./store/OnlineChannelControl";
 import StorefrontDesignPanel from "./store/StorefrontDesignPanel";
+import TenantUsersPanel from "./users/TenantUsersPanel";
+import DeliveryZonesPanel from "./store/DeliveryZonesPanel";
+import GeneralSettingsFlagsPanel from "./store/GeneralSettingsFlagsPanel";
 import { validPublicSlug } from "./store/availabilityModel.mjs";
 
 export function createStorePanel(ctx) {
@@ -14,6 +17,7 @@ export function createStorePanel(ctx) {
     const queryClient = useQueryClient();
     const canEdit=currentUser?.role==="admin";
     const [form, setForm] = useState(null);
+    const [activeTab,setActiveTab]=useState("general");
 
     const { data: profile } = useQuery({
       queryKey: ["store-profile", selectedOrganization],
@@ -82,10 +86,9 @@ export function createStorePanel(ctx) {
     return (
       <div className="space-y-5">
         <nav aria-label="Seções das configurações" className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#151922] p-2 text-xs font-semibold">
-          <a href="#dados-loja" className="rounded-lg bg-white/5 px-3 py-2.5 text-slate-200 hover:bg-white/10">Dados da loja</a>
-          <a href="#design-cardapio" className="rounded-lg bg-cyan-400/10 px-3 py-2.5 text-cyan-200 hover:bg-cyan-400/20">Design do cardápio</a>
-          <a href="#funcionamento-cardapio" className="rounded-lg bg-white/5 px-3 py-2.5 text-slate-200 hover:bg-white/10">Funcionamento</a>
+          {[["general","Gerais"],["users","Usuários"],["fees","Taxas de entrega"],["design","Design do cardápio"],["availability","Funcionamento"]].map(([key,label])=><button type="button" key={key} aria-pressed={activeTab===key} onClick={()=>setActiveTab(key)} className={"min-h-10 rounded-lg px-3 text-xs font-bold transition "+(activeTab===key?"bg-cyan-300 text-black":"bg-white/5 text-slate-300 hover:bg-white/10")}>{label}</button>)}
         </nav>
+        {activeTab==="general"&&<>
         <div id="dados-loja" className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-4">
             <Store className="h-5 w-5 text-cyan-300" />
@@ -177,8 +180,12 @@ export function createStorePanel(ctx) {
             </button>
           </form>
         </div>
-        <StorefrontDesignPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>
-        <OnlineChannelControl organizationId={selectedOrganization} currentUser={currentUser}/>
+        <GeneralSettingsFlagsPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>
+        </>}
+        {activeTab==="users"&&<TenantUsersPanel organizationId={selectedOrganization} currentUser={currentUser}/>}
+        {activeTab==="fees"&&<DeliveryZonesPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>}
+        {activeTab==="design"&&<StorefrontDesignPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>}
+        {activeTab==="availability"&&<OnlineChannelControl organizationId={selectedOrganization} currentUser={currentUser}/>}
       </div>
     );
   };
