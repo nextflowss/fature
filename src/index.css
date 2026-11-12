@@ -137,7 +137,6 @@
     max-width: 100%;
     overflow-x: hidden;
     overscroll-behavior-x: none;
-    touch-action: pan-y;
   }
 
   .next-delivery-drawer {
@@ -148,7 +147,6 @@
     overflow-y: auto;
     overscroll-behavior-x: none;
     overscroll-behavior-y: contain;
-    touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
     padding-top: max(1.25rem, env(safe-area-inset-top));
     padding-right: max(1.25rem, env(safe-area-inset-right));
