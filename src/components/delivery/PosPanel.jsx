@@ -1,349 +1,331 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import PosKitchenDispatch from "@/components/delivery/kitchen/PosKitchenDispatch";
-import ProductCustomizer from "@/components/delivery/ProductCustomizer";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { Search, Plus, Minus, Trash2, X, ShoppingCart, Utensils, Store, Check, Clock, Receipt, Wallet } from "lucide-react";
+import { ArrowRight, ClipboardList, Plus, RefreshCw, ShoppingCart, UtensilsCrossed, X } from "lucide-react";
+import ProductCustomizer from "@/components/delivery/ProductCustomizer";
+import PosKitchenDispatch from "@/components/delivery/kitchen/PosKitchenDispatch";
+import PosCustomerForm from "@/components/delivery/pos/PosCustomerForm";
+import PosCatalog from "@/components/delivery/pos/PosCatalog";
+import PosCart from "@/components/delivery/pos/PosCart";
+import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone } from "@/components/delivery/pos/posModel.mjs";
 
-const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const timeFmt = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const asArray = response=>Array.isArray(response)?response:(response?.items||[]);
+const errorMessage = error=>error?.response?.data?.error||error?.message||"Não foi possível completar a operação.";
 
-const PAYMENT_METHODS = [
-  { value: "PIX", label: "PIX" },
-  { value: "Dinheiro", label: "Dinheiro" },
-  { value: "Cartão de crédito", label: "Cartão crédito" },
-  { value: "Cartão de débito", label: "Cartão débito" },
-];
+const fromSaved = sale => {
+  const previous=createDraft(0);
+  const customer={...previous.customer,name:sale.customer_name||"",phone:sale.customer_phone||"",
+    table_label:sale.table_label||"",district:sale.address_district||"",street:sale.address_street||"",
+    number:sale.address_number||"",reference:sale.address_reference||"",
+    email:sale.customer_email||"",cpf:sale.customer_cpf||"",birthday:sale.customer_birthday||""};
+  const items=(sale.items||[]).map(item=>({...item,
+    selections:(item.selected_complements||[]).map(g=>({group_id:g.group_id,option_ids:(g.options||[]).map(o=>o.id)})),
+    line_key:item.line_key||itemSignature(item),
+  }));
+  return {mode:"table",customer,items,discount:String(sale.discount||""),extra_fee:String(sale.extra_fee||""),
+    notes:sale.notes||"",savedTable:sale,tableDirty:false,payment_method:sale.payment_method||"Dinheiro",cash_received:"",payment_parts:[],
+  };
+};
 
-export default function PosPanel({ selectedOrganization, currentUser }) {
-  const [mode, setMode] = useState("counter");
-  const [search, setSearch] = useState("");
-  const [cart, setCart] = useState([]);
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [activeTable, setActiveTable] = useState(null);
-  const [discount, setDiscount] = useState("");
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("PIX");
-  const [submitting, setSubmitting] = useState(false);
-  const [lastCounterSale, setLastCounterSale] = useState(null);
-  const [notes, setNotes] = useState("");
-  const saving = useRef(false);
+const itemForCart = entry => {
+  const product_id=entry.product_id||entry.id;
+  const line={product_id,name:entry.name,unit_price:Number(entry.price||0),quantity:Number(entry.quantity||1),
+    selections:entry.selections||[],selected_complements:entry.selected_complements||[],notes:entry.notes||""};
+  return {...line,line_key:itemSignature(line)};
+};
 
-  const productsQuery = useQuery({
-    queryKey: ["pos-products", selectedOrganization],
-    enabled: Boolean(selectedOrganization),
-    queryFn: async () => {
-      const res = await base44.entities.Product.filter(
-        { organization_id: selectedOrganization, active: true },
-        { sort: "sort_order", limit: 500 }
-      );
-      return Array.isArray(res) ? res : (res.items || []);
-    },
-    staleTime: 60000,
+export default function PosPanel({selectedOrganization,currentUser}) {
+  const cache=useQueryClient();
+  const [drafts,setDrafts]=useState(()=>[createDraft(1),createDraft(2)]);
+  const [activeId,setActiveId]=useState(1);
+  const [nextId,setNextId]=useState(3);
+  const [search,setSearch]=useState("");
+  const [category,setCategory]=useState("all");
+  const [customizing,setCustomizing]=useState(null);
+  const [pendingSale,setPendingSale]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [customerBusy,setCustomerBusy]=useState(false);
+  const [tableQuickSearch,setTableQuickSearch]=useState("");
+  const lock=useRef(false);
+  const draft=drafts.find(d=>d.id===activeId)||drafts[0];
+  const canOperate=currentUser?.role==="admin";
+  const update=(transform)=>setDrafts(prev=>prev.map(d=>d.id===activeId?transform(d):d));
+  const patch=(values)=>update(d=>({...d,...values,tableDirty:d.savedTable?true:d.tableDirty}));
+  const setCustomer=(field,value)=>update(d=>({...d,customer:{...d.customer,[field]:value},tableDirty:d.savedTable?true:d.tableDirty}));
+  const products=useQuery({
+    queryKey:["pos-products",selectedOrganization],enabled:!!selectedOrganization,
+    queryFn:async()=>asArray(await base44.entities.Product.filter({organization_id:selectedOrganization,active:true},{sort:"sort_order",limit:500})),
+    staleTime:20000,
   });
-
-  const groupsQuery = useQuery({
-    queryKey: ["pos-complement-groups", selectedOrganization],
-    enabled: Boolean(selectedOrganization),
-    queryFn: async () => {
-      const res = await base44.entities.ComplementGroup.filter({ organization_id: selectedOrganization, active: true }, { limit: 200 });
-      return Array.isArray(res) ? res : (res.items || []);
-    },
-    staleTime: 30000,
+  const groups=useQuery({
+    queryKey:["pos-complement-groups",selectedOrganization],enabled:!!selectedOrganization,
+    queryFn:async()=>asArray(await base44.entities.ComplementGroup.filter({organization_id:selectedOrganization,active:true},{limit:200})),
+    staleTime:20000,
   });
-
-  const tablesQuery = useQuery({
-    queryKey: ["pos-tables", selectedOrganization],
-    enabled: Boolean(selectedOrganization),
-    queryFn: async () => {
-      const res = await base44.entities.PosSale.filter(
-        { organization_id: selectedOrganization, sale_type: "table", table_status: "open" },
-        { sort: "-opened_at", limit: 100 }
-      );
-      return Array.isArray(res) ? res : (res.items || []);
-    },
-    staleTime: 10000,
-    refetchInterval: 15000,
+  const categories=useQuery({
+    queryKey:["pos-product-categories",selectedOrganization],enabled:!!selectedOrganization,
+    queryFn:async()=>asArray(await base44.entities.ProductCategory.filter({organization_id:selectedOrganization,active:true},{sort:"sort_order",limit:200})),
+    staleTime:30000,
   });
-
-  useEffect(() => {
-    const unsub = base44.entities.PosSale.subscribe(() => tablesQuery.refetch());
-    return unsub;
-  }, []);
-
-  const categories = useMemo(() => {
-    const map = new Map();
-    (productsQuery.data || []).forEach((p) => { if (p.category_id && !map.has(p.category_id)) map.set(p.category_id, p.category_id); });
-    return [...map.values()];
-  }, [productsQuery.data]);
-
-  const filteredProducts = useMemo(() => {
-    const term = search.toLowerCase().trim();
-    return (productsQuery.data || []).filter((p) => p.available !== false && (p.stock_enabled !== true || Number(p.stock_quantity || 0) > 0) && (!term || p.name?.toLowerCase().includes(term)));
-  }, [productsQuery.data, search]);
-
-  const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
-  const subtotal = cart.reduce((s, i) => s + i.unit_price * i.quantity, 0);
-  const discountValue = Math.min(Number(discount) || 0, subtotal);
-  const total = subtotal - discountValue;
-
-  const addToCart = (entry) => {
-    const productId = entry.product_id || entry.id;
-    const selections = entry.selections || [];
-    const notes = entry.notes || "";
-    const lineKey = JSON.stringify([productId, selections, notes]);
-    const price = Number(entry.price || 0);
-    const quantity = Number(entry.quantity || 1);
-    setCart((prev) => {
-      const current = prev.find(i => i.line_key === lineKey || (!i.line_key && i.product_id === productId && selections.length === 0 && !notes));
-      if (current) return prev.map(i => (i.line_key || i.product_id) === (current.line_key || current.product_id) ? { ...i, quantity: Math.min(999, i.quantity + quantity) } : i);
-      return [...prev, { product_id: productId, line_key: lineKey, name: entry.name, unit_price: price, quantity, notes, selected_complements: entry.selected_complements || [] }];
+  const tables=useQuery({
+    queryKey:["pos-tables",selectedOrganization],enabled:!!selectedOrganization,
+    queryFn:async()=>asArray(await base44.entities.PosSale.filter({organization_id:selectedOrganization,sale_type:"table",table_status:"open"},{sort:"-opened_at",limit:150})),
+    staleTime:7000,refetchInterval:15000,
+  });
+  const profile=useQuery({
+    queryKey:["pos-store",selectedOrganization],enabled:!!selectedOrganization,
+    queryFn:async()=>asArray(await base44.entities.StoreProfile.filter({organization_id:selectedOrganization},{limit:1}))[0]||null,
+    staleTime:60000,
+  });
+  useEffect(()=>{
+    const unsub=base44.entities.PosSale.subscribe(event=>{
+      if(event?.data?.organization_id && event.data.organization_id!==selectedOrganization) return;
+      cache.invalidateQueries({queryKey:["pos-tables",selectedOrganization]});
     });
+    return ()=>unsub();
+  },[selectedOrganization,cache]);
+  const categoryList=categories.data||[];
+  const productList=products.data||[];
+  const options=groups.data||[];
+  const fee=draft.mode==="delivery"?Number(profile.data?.delivery_fee_default||0):0;
+  const totals=useMemo(()=>pricePreview(draft.items,{discount:draft.discount||0,extraFee:draft.extra_fee||0,deliveryFee:fee}),[draft.items,draft.discount,draft.extra_fee,fee]);
+  const outOfStock=draft.items.some(item=>{
+    const itemData=productList.find(p=>p.id===item.product_id);
+    return !itemData||itemData.available===false||itemData.stock_enabled&&Number(itemData.stock_quantity||0)<item.quantity;
+  });
+  const itemOptions = useMemo(()=>options.map(group=>({...group,options:(group.options||[]).filter(o=>o.active!==false)})),[options]);
+
+  const newTab=()=>{const id=nextId;setNextId(n=>n+1);setDrafts(d=>[...d,createDraft(id)]);setActiveId(id);setPendingSale(null);setSearch("");setCategory("all");};
+  const selectTab=id=>{setActiveId(id);setPendingSale(null);};
+  const closeTab=id=>{
+    if(drafts.length===1){toast.info("Mantenha ao menos um pedido aberto.");return;}
+    const item=drafts.find(d=>d.id===id);
+    if((item?.items?.length||0)>0&&!window.confirm("Fechar esta aba? Os itens não salvos na tela serão descartados."))return;
+    setDrafts(old=>old.filter(d=>d.id!==id));
+    if(activeId===id)setActiveId(drafts.find(d=>d.id!==id)?.id||1);
   };
-
-  const handleProductPick = product => {
-    const groups = groupsQuery.data || [];
-    if (groups.some(g => (g.product_ids || []).includes(product.id))) setSelectedProduct(product);
-    else addToCart(product);
+  const modeChange=mode=>{
+    if(draft.savedTable){toast.error("Feche ou deixe a comanda aberta antes de mudar a modalidade.");return;}
+    update(d=>({...d,mode,customer:{...d.customer,table_label:mode==="table"?d.customer.table_label:""},tableDirty:false}));
   };
-
-  const updateQty = (lineKey, delta) => setCart(prev => prev.map(i => (i.line_key || i.product_id) === lineKey ? { ...i, quantity: Math.max(0, i.quantity + delta) } : i).filter(i => i.quantity > 0));
-  const removeFromCart = lineKey => setCart(prev => prev.filter(i => (i.line_key || i.product_id) !== lineKey));
-
-  const resetCart = () => { setCart([]); setDiscount(""); setNotes(""); setCheckoutOpen(false); };
-
-  const openTable = async () => {
-    const label = `Mesa ${String(tablesQuery.data?.length + 1).padStart(2, "0")}`;
-    try {
-      const res = await base44.entities.PosSale.create({
-        organization_id: selectedOrganization,
-        sale_type: "table",
-        table_label: label,
-        table_status: "open",
-        items: [],
-        subtotal: 0,
-        total: 0,
-        payment_status: "pending",
-        status: "open",
-        operator_email: currentUser?.email || "",
-        opened_at: new Date().toISOString(),
-      });
-      setActiveTable(res);
-      setNotes("");
-      setCart([]);
-      tablesQuery.refetch();
-      toast.success(`${label} aberta`);
-    } catch (e) { toast.error("Erro ao abrir mesa"); }
+  const onAdd=entry=>{
+    const item=itemForCart(entry);
+    update(d=>({
+      ...d,items:customizing?.index!=null?d.items.map((old,i)=>i===customizing.index?item:old):addItem(d.items,item),
+      tableDirty:d.savedTable?true:d.tableDirty,
+    }));
+    setCustomizing(null);
   };
-
-  const selectTable = (table) => { setActiveTable(table); setCart(table.items || []); setNotes(table.notes || ""); setDiscount(""); };
-
-  const saveTableItems = async () => {
-    if (!activeTable || saving.current) return;
-    saving.current = true;
-    setSubmitting(true);
-    try {
-      const saved = await base44.entities.PosSale.update(activeTable.id, {
-        items: cart, subtotal, discount: discountValue, total, notes,
-        kitchen_dispatch_pending: true,
-      });
-      setActiveTable(saved);
-      tablesQuery.refetch();
-      toast.success("Itens salvos. Envie os itens à cozinha no aviso acima.");
-    } catch (e) { toast.error("Erro ao salvar mesa"); }
-    finally { saving.current = false; setSubmitting(false); }
+  const onPick=product=>{
+    if(!canOperate||lock.current)return;
+    if(options.some(group=>(group.product_ids||[]).includes(product.id)))setCustomizing({product,index:null});
+    else onAdd({id:product.id,product_id:product.id,name:product.name,price:Number(product.price||0),quantity:1,selections:[],notes:""});
   };
-
-  const completeSale = async () => {
-    if (saving.current) return;
-    if (mode === "table" && !activeTable) { toast.error("Abra ou selecione uma mesa."); return; }
-    if (!cart.length) { toast.error("Carrinho vazio"); return; }
-    saving.current = true;
-    setSubmitting(true);
-    try {
-      if (mode === "table" && activeTable) {
-        await base44.entities.PosSale.update(activeTable.id, {
-          items: cart, subtotal, discount: discountValue, total, notes,
-          kitchen_dispatch_pending: true,
-          payment_method: paymentMethod, payment_status: "paid",
-          table_status: "closed", status: "completed",
-          closed_at: new Date().toISOString(),
-        });
-        setActiveTable(null);
-      } else {
-        const saved = await base44.entities.PosSale.create({
-          organization_id: selectedOrganization,
-          sale_type: "counter",
-          items: cart, subtotal, discount: discountValue, total, notes,
-          kitchen_dispatch_pending: true,
-          payment_method: paymentMethod, payment_status: "paid",
-          status: "completed",
-          operator_email: currentUser?.email || "",
-          opened_at: new Date().toISOString(),
-          closed_at: new Date().toISOString(),
-        });
-        setLastCounterSale(saved);
+  const adjustQty=(index,delta)=>{
+    const item=draft.items[index];
+    if(!item)return;
+    if(delta<0&&draft.savedTable&&!isSentLineEditable(item,draft.savedTable.kitchen_batches||[])){toast.error("Este item já foi enviado. Não é possível reduzir sua quantidade.");return;}
+    update(d=>({...d,items:d.items.map((row,i)=>i===index?{...row,quantity:Math.max(0,Math.min(30,row.quantity+delta))}:row).filter(row=>row.quantity>0),tableDirty:d.savedTable?true:d.tableDirty}));
+  };
+  const removeItem=index=>{
+    const item=draft.items[index];
+    if(draft.savedTable&&!isSentLineEditable(item,draft.savedTable.kitchen_batches||[])){toast.error("Este item já foi enviado à produção.");return;}
+    update(d=>({...d,items:d.items.filter((_,i)=>i!==index),tableDirty:d.savedTable?true:d.tableDirty}));
+  };
+  const editItem=index=>{
+    const item=draft.items[index],product=productList.find(p=>p.id===item.product_id);
+    if(!product){toast.error("Produto não encontrado no cardápio atual.");return;}
+    if(draft.savedTable&&!isSentLineEditable(item,draft.savedTable.kitchen_batches||[])){toast.error("Item já enviado. Adicione outro item para ajustes.");return;}
+    setCustomizing({product,index,initial:item});
+  };
+  const clear=()=>{
+    if(draft.savedTable){toast.error("Uma comanda salva precisa manter seus itens. Edite apenas o que ainda não foi enviado.");return;}
+    if(draft.items.length&&!window.confirm("Limpar os itens desta venda?"))return;
+    update(d=>({...d,items:[],discount:"",extra_fee:"",notes:""}));
+  };
+  const requestId=()=>{
+    const id=draft.saleRequestId||crypto.randomUUID();
+    if(!draft.saleRequestId)update(d=>({...d,saleRequestId:id}));
+    return id;
+  };
+  const customerPayload=()=>({...draft.customer,table_label:draft.customer.table_label.trim()});
+  const payload=()=>({
+    organization_id:selectedOrganization,client_request_id:requestId(),
+    mode:draft.mode,customer:customerPayload(),notes:draft.notes,discount:draft.discount||0,extra_fee:draft.extra_fee||0,
+    items:draft.items.map(item=>({product_id:item.product_id,quantity:item.quantity,selections:item.selections||[],notes:item.notes||""})),
+    payment_method:draft.payment_method,payment_parts:draft.payment_parts,cash_received:draft.cash_received,
+  });
+  const call=async data=>{
+    const res=await base44.functions.invoke("managePosSale",data);
+    if(!res.data?.ok)throw new Error(res.data?.error||"O servidor não confirmou a operação.");
+    return res.data;
+  };
+  const requireValid=(checkItems=true)=>{
+    if(!canOperate)throw new Error("Somente administradores podem registrar vendas.");
+    const issue=validateCustomer(draft.mode,draft.customer);
+    if(issue)throw new Error(issue);
+    if(checkItems&&!draft.items.length)throw new Error("Adicione produtos ao carrinho.");
+    if(totals.error)throw new Error(totals.error);
+    if(products.isLoading||groups.isLoading||products.isError||groups.isError)throw new Error("Aguarde a validação do cardápio.");
+  };
+  const refresh=async()=>{
+    await Promise.all([products.refetch(),groups.refetch(),categories.refetch(),tables.refetch(),profile.refetch()]);
+    toast.success("Dados atualizados.");
+  };
+  const openTable=async()=>{
+    if(lock.current)return null;
+    lock.current=true;setBusy(true);
+    try{
+      if(draft.mode!=="table")throw new Error("Selecione Mesa.");
+      const label=draft.customer.table_label.trim();
+      if(!label)throw new Error("Informe o número da mesa.");
+      const data=await call({action:"open_table",organization_id:selectedOrganization,client_request_id:requestId(),customer:customerPayload()});
+      update(d=>({...d,savedTable:data.sale,tableDirty:d.items.length>0}));
+      await tables.refetch();
+      toast.success(label+" aberta.");
+      return data.sale;
+    }catch(e){toast.error(errorMessage(e));return null;}
+    finally{lock.current=false;setBusy(false);}
+  };
+  const chooseTable=table=>{
+    if(draft.items.length&&!draft.savedTable&&!window.confirm("Substituir o carrinho atual pela comanda selecionada?"))return;
+    update(d=>({...d,...fromSaved(table)}));
+    setPendingSale(null);
+  };
+  const handleTableQuick=()=>{
+    const q=tableQuickSearch.trim();
+    if(!q)return;
+    const label=/^mesa\s/i.test(q)?q:"Mesa "+q.padStart(2,"0");
+    const selected=(tables.data||[]).find(table=>String(table.table_label||"").toLocaleLowerCase("pt-BR")===label.toLocaleLowerCase("pt-BR"));
+    if(selected){chooseTable(selected);setTableQuickSearch("");return;}
+    if(draft.items.length&&!draft.savedTable&&!window.confirm("Trocar para uma nova mesa? O carrinho atual será mantido."))return;
+    update(d=>({...d,mode:"table",savedTable:null,tableDirty:false,customer:{...d.customer,table_label:label}}));
+    toast.info("Mesa ainda não aberta. Use o botão Abrir mesa.");
+  };
+  // Save is idempotent within a given draft. Table saves use the server's updated_date CAS.
+  const save=async({silently=false}={})=>{
+    if(lock.current)return null;
+    lock.current=true;setBusy(true);
+    try{
+      requireValid();
+      const data=payload();
+      if(draft.mode==="table"){
+        let sale=draft.savedTable;
+        if(!sale){
+          const opened=await call({action:"open_table",organization_id:selectedOrganization,client_request_id:data.client_request_id,customer:data.customer});
+          sale=opened.sale;
+        }
+        const updated=await call({...data,action:"save_table",sale_id:sale.id,expected_updated_date:sale.updated_date});
+        update(d=>({...d,savedTable:updated.sale,tableDirty:false,items:updated.sale?.items?.map((row,i)=>({...row,selections:d.items[i]?.selections||[],line_key:row.line_key||d.items[i]?.line_key}))||d.items}));
+        await tables.refetch();
+        if(!silently)toast.success("Itens salvos na comanda.");
+        return updated.sale;
       }
-      resetCart();
-      tablesQuery.refetch();
-      toast.success("Venda finalizada! Itens pendentes em Pedidos → PDV: a enviar.");
-    } catch (e) { toast.error("Erro ao finalizar venda"); }
-    finally { saving.current = false; setSubmitting(false); }
+      const result=await call({...data,action:"save_order"});
+      setPendingSale(result.sale);
+      update(d=>({...d,items:[],saleRequestId:null,notes:"",discount:"",extra_fee:""}));
+      if(!silently)toast.success("Pedido salvo! Envie os itens para preparo.");
+      return result.sale;
+    }catch(e){toast.error(errorMessage(e));return null;}
+    finally{lock.current=false;setBusy(false);}
   };
-
-  const openTables = tablesQuery.data || [];
-
-  return (
-    <div className="space-y-4">
-      {/* Mode switcher */}
-      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/8 bg-white/[0.035] p-2">
-        <button onClick={() => { setMode("counter"); setActiveTable(null); resetCart(); }} className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${mode === "counter" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-500 hover:bg-white/[0.04]"}`}>
-          <Store className="h-4 w-4" /> Venda balcão
-        </button>
-        <button onClick={() => setMode("table")} className={`flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${mode === "table" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-500 hover:bg-white/[0.04]"}`}>
-          <Utensils className="h-4 w-4" /> Mesas
-        </button>
+  const send=async()=>{
+    let sale=draft.savedTable;
+    if(!sale||draft.tableDirty||draft.mode!=="table"){
+      sale=await save({silently:true});
+      if(!sale)return;
+    }
+    if(!sale.kitchen_dispatch_pending){toast.info("Não há novos itens aguardando envio.");return;}
+    try{
+      setBusy(true);
+      const res=await base44.functions.invoke("manageKitchen",{action:"dispatch",source:"pos",id:sale.id,organization_id:selectedOrganization,expected_status:"pending"});
+      if(!res.data?.ok)throw new Error(res.data?.error||"Falha ao enviar preparo.");
+      const latest=await base44.entities.PosSale.get(sale.id);
+      if(draft.mode==="table")update(d=>({...d,savedTable:latest,tableDirty:false}));
+      else setPendingSale(null);
+      toast.success("Itens enviados para Pedidos.");
+      await tables.refetch();
+      cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});
+    }catch(e){toast.error(errorMessage(e));}
+    finally{setBusy(false);}
+  };
+  const finalize=async(confirmed)=>{
+    if(lock.current)return;
+    lock.current=true;setBusy(true);
+    try{
+      requireValid();
+      const payErr=validatePayment(draft.payment_method,totals.total,{cashReceived:draft.cash_received,paymentParts:draft.payment_parts});
+      if(payErr)throw new Error(payErr);
+      if(!confirmed)throw new Error("Confirme o recebimento do pagamento.");
+      if(!window.confirm("Confirmar "+money.format(totals.total)+" recebido e finalizar a venda?"))return;
+      const data=payload();
+      let response;
+      if(draft.mode==="table"){
+        if(!draft.savedTable)throw new Error("Abra e salve a mesa antes de fechar a conta.");
+        if(draft.tableDirty)throw new Error("Salve as alterações da comanda antes de fechar.");
+        response=await call({...data,action:"close_table",sale_id:draft.savedTable.id,expected_updated_date:draft.savedTable.updated_date,payment_confirmed:true});
+      }else {
+        response=await call({...data,action:"finalize",payment_confirmed:true});
+      }
+      const completed=response.sale||{...draft.savedTable,table_status:"closed",payment_status:"paid"};
+      setPendingSale(completed.kitchen_dispatch_pending?completed:null);
+      update(d=>({...createDraft(d.id),mode:d.mode}));
+      toast.success("Venda finalizada e pagamento registrado.");
+      await tables.refetch();
+      cache.invalidateQueries({queryKey:["pos-sales-report",selectedOrganization]});
+      cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});
+    }catch(e){toast.error(errorMessage(e));}
+    finally{lock.current=false;setBusy(false);}
+  };
+  const lookup=async()=>{
+    const phone=cleanPhone(draft.customer.phone);
+    if(phone.length<10){toast.error("Digite o telefone com DDD antes de buscar.");return;}
+    setCustomerBusy(true);
+    try{
+      const res=await base44.entities.Customer.filter({organization_id:selectedOrganization,phone},{limit:10});
+      const found=asArray(res)[0];
+      if(!found){toast.info("Cliente não encontrado. Preencha os dados para continuar.");return;}
+      update(d=>({...d,customer:{...d.customer,name:found.name||d.customer.name,phone:found.phone||d.customer.phone,
+        district:found.district||d.customer.district,street:found.street||d.customer.street,
+        number:found.number||d.customer.number,reference:found.reference||d.customer.reference,
+        city:found.city||d.customer.city,postal_code:found.postal_code||d.customer.postal_code,
+        cpf:found.national_id||d.customer.cpf},tableDirty:d.savedTable?true:d.tableDirty}));
+      toast.success("Cadastro do cliente localizado.");
+    }catch(e){toast.error("Não foi possível pesquisar clientes: "+errorMessage(e));}
+    finally{setCustomerBusy(false);}
+  };
+  const currentProduct=customizing?.product;
+  return <div className="space-y-4 text-slate-100">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h2 className="text-xl font-bold text-white sm:text-2xl">PDV</h2><p className="mt-1 text-xs text-slate-400">Venda rápida · Balcão · Retirada · Delivery · Mesas</p></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-2 rounded-xl border border-white/10 bg-[#151922] p-1">
+          <input aria-label="Número da mesa" placeholder="N. mesa + Enter" value={tableQuickSearch} onChange={e=>setTableQuickSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")handleTableQuick();}} className="w-28 bg-transparent px-2 text-xs text-slate-100 outline-none placeholder:text-slate-500 sm:w-36"/>
+          <button onClick={handleTableQuick} aria-label="Buscar mesa" className="rounded-lg bg-amber-400/15 px-2.5 py-2 text-xs font-bold text-amber-200"><UtensilsCrossed className="h-4 w-4"/></button>
+        </div>
+        <button onClick={refresh} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151922] px-3 text-xs font-semibold text-slate-300 hover:text-white"><RefreshCw className="h-3.5 w-3.5"/>Atualizar</button>
       </div>
-
-      <PosKitchenDispatch key={`${selectedOrganization}:${activeTable?.id || lastCounterSale?.id || "none"}`} sale={mode === "table" ? activeTable : lastCounterSale} organization={selectedOrganization} currentUser={currentUser} onSent={(id) => { setActiveTable((sale) => sale?.id === id ? { ...sale, kitchen_dispatch_pending: false } : sale); setLastCounterSale((sale) => sale?.id === id ? null : sale); }} />
-
-      {/* Table management bar */}
-      {mode === "table" && (
-        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="font-semibold text-white">Mesas abertas</h3>
-            <button onClick={openTable} className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-200"><Plus className="h-4 w-4" />Abrir mesa</button>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {openTables.length === 0 ? (
-              <p className="col-span-full py-6 text-center text-sm text-slate-500">Nenhuma mesa aberta</p>
-            ) : openTables.map((t) => (
-              <button key={t.id} onClick={() => selectTable(t)} className={`rounded-xl border p-3 text-left transition ${activeTable?.id === t.id ? "border-cyan-400/30 bg-cyan-400/[0.08]" : "border-white/8 bg-black/20 hover:bg-white/[0.04]"}`}>
-                <p className="text-sm font-bold text-white">{t.table_label}</p>
-                <p className="mt-1 text-xs text-slate-500">{(t.items || []).length} item(ns)</p>
-                <p className="mt-1 text-sm font-bold text-emerald-300">{money.format(Number(t.total || 0))}</p>
-                <p className="mt-0.5 text-[10px] text-slate-600">{t.opened_at ? timeFmt.format(new Date(t.opened_at)) : ""}</p>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-        {/* Product grid */}
-        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4">
-          <div className="relative mb-4">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar produto..." className="w-full rounded-xl border border-white/10 bg-black py-2.5 pl-10 pr-4 text-sm text-white outline-none focus:border-cyan-400/40" />
-          </div>
-          {groupsQuery.isError && <p role="alert" className="mb-3 rounded-xl border border-rose-400/25 p-3 text-xs text-rose-300">Não foi possível carregar os complementos. Atualize a página antes de registrar vendas.</p>}
-          {groupsQuery.isLoading && <p className="mb-3 text-xs text-slate-500">Carregando as opções do cardápio...</p>}
-          {productsQuery.isLoading ? (
-            <div className="flex min-h-[200px] items-center justify-center"><Clock className="h-6 w-6 animate-spin text-cyan-300" /></div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="flex min-h-[200px] flex-col items-center justify-center text-center">
-              <Receipt className="mb-2 h-8 w-8 text-slate-600" />
-              <p className="text-sm text-slate-500">Nenhum produto cadastrado</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {filteredProducts.map((p) => (
-                <button key={p.id} disabled={groupsQuery.isLoading || groupsQuery.isError} onClick={() => handleProductPick(p)} className="flex flex-col rounded-xl border border-white/8 bg-black/20 p-3 text-left transition hover:border-cyan-400/30 hover:bg-white/[0.04]">
-                  {p.image_url && <img src={p.image_url} alt={p.name} className="mb-2 h-16 w-full rounded-lg object-cover" />}
-                  <p className="line-clamp-2 text-xs font-semibold text-white">{p.name}</p>
-                  <p className="mt-1 text-sm font-bold text-cyan-300">{money.format(Number(p.price || 0))}</p>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Cart / ticket */}
-        <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 lg:sticky lg:top-20 lg:self-start">
-          <div className="flex items-center justify-between">
-            <h3 className="flex items-center gap-2 font-semibold text-white">
-              <ShoppingCart className="h-4 w-4" />
-              {mode === "table" && activeTable ? activeTable.table_label : "Venda balcão"}
-            </h3>
-            {cart.length > 0 && <button onClick={resetCart} className="text-xs text-slate-500 hover:text-rose-300">Limpar</button>}
-          </div>
-
-          <div className="mt-3 max-h-[300px] space-y-2 overflow-y-auto">
-            {cart.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">Selecione produtos para iniciar</p>
-            ) : cart.map((item) => (
-              <div key={item.line_key || item.product_id} className="flex items-center gap-2">
-                <div className="flex-1 min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-200">{item.name}</p>
-                  <p className="text-xs text-slate-500">{money.format(item.unit_price)}</p>
-                  {(item.selected_complements || []).map((g, index) => <p key={index} className="text-[11px] text-slate-500">{g.group_name}: {(g.options || []).map(o => o.name).join(", ")}</p>)}
-                  {item.notes && <p className="text-[11px] italic text-slate-500">{item.notes}</p>}
-                </div>
-                <div className="flex items-center gap-1">
-                  <button onClick={() => updateQty(item.line_key || item.product_id, -1)} className="w-6 h-6 rounded border border-white/10 flex items-center justify-center text-slate-400"><Minus className="h-3 w-3" /></button>
-                  <span className="w-6 text-center text-xs font-bold text-white">{item.quantity}</span>
-                  <button onClick={() => updateQty(item.line_key || item.product_id, 1)} className="w-6 h-6 rounded bg-cyan-400/20 flex items-center justify-center text-cyan-200"><Plus className="h-3 w-3" /></button>
-                </div>
-                <strong className="w-16 text-right text-xs text-emerald-300">{money.format(item.unit_price * item.quantity)}</strong>
-                <button onClick={() => removeFromCart(item.line_key || item.product_id)} className="text-slate-600 hover:text-rose-300"><Trash2 className="h-3.5 w-3.5" /></button>
-              </div>
-            ))}
-          </div>
-
-          {cart.length > 0 && (
-            <div className="mt-3 border-t border-white/8 pt-3 space-y-2">
-              <div className="flex justify-between text-sm"><span className="text-slate-500">Subtotal</span><span className="text-slate-300">{money.format(subtotal)}</span></div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-slate-500">Desconto</span>
-                <input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="R$ 0,00" className="w-24 rounded-lg border border-white/10 bg-black px-2 py-1 text-right text-xs text-white outline-none focus:border-cyan-400/40" />
-              </div>
-              <div className="flex justify-between border-t border-white/8 pt-2"><strong className="text-white">Total</strong><strong className="text-lg text-emerald-300">{money.format(total)}</strong></div>
-
-              <label className="dark block text-xs text-muted-foreground">Observações para a cozinha<textarea value={notes} maxLength={2000} onChange={(event) => setNotes(event.target.value)} placeholder="Ex.: sem cebola" className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm text-foreground" /></label>
-              {mode === "table" && activeTable && (
-                <button disabled={submitting} onClick={saveTableItems} className="w-full rounded-xl border border-cyan-400/20 bg-cyan-400/5 py-2.5 text-xs font-bold text-cyan-200 disabled:opacity-50">{submitting ? "Salvando..." : "Salvar itens na mesa"}</button>
-              )}
-
-              <button disabled={submitting || (mode === "table" && !activeTable)} onClick={() => setCheckoutOpen(true)} className="w-full rounded-xl bg-cyan-300 py-3 text-sm font-bold text-black disabled:opacity-50">Finalizar venda</button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {selectedProduct && <ProductCustomizer
-        key={selectedProduct.id}
-        product={selectedProduct}
-        groups={(groupsQuery.data || []).map(group => ({ ...group, options: (group.options || []).filter(o => o.active !== false) }))}
-        primaryColor="#0891b2"
-        onClose={() => setSelectedProduct(null)}
-        onAdd={addToCart}
-      />}
-
-      {/* Checkout modal */}
-      {checkoutOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setCheckoutOpen(false)} />
-          <div className="relative w-full sm:max-w-sm bg-[#0a0a0a] rounded-t-2xl sm:rounded-2xl border border-white/10 p-5">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-bold text-white"><Wallet className="h-5 w-5 text-cyan-300" />Pagamento</h3>
-              <button onClick={() => setCheckoutOpen(false)} className="text-slate-500 hover:text-white"><X className="h-5 w-5" /></button>
-            </div>
-            <div className="mt-4 text-center">
-              <p className="text-sm text-slate-500">Total a pagar</p>
-              <p className="text-3xl font-bold text-emerald-300">{money.format(total)}</p>
-            </div>
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              {PAYMENT_METHODS.map((m) => (
-                <button key={m.value} onClick={() => setPaymentMethod(m.value)} className={`rounded-xl border py-3 text-sm font-semibold transition ${paymentMethod === m.value ? "border-cyan-400/40 bg-cyan-400/15 text-cyan-200" : "border-white/10 text-slate-400 hover:bg-white/[0.04]"}`}>{m.label}</button>
-              ))}
-            </div>
-            <button disabled={submitting} onClick={completeSale} className="mt-5 w-full rounded-xl bg-emerald-400 py-3 text-sm font-bold text-black disabled:opacity-50">
-              {submitting ? "Processando..." : <><Check className="mr-1 inline h-4 w-4" />Confirmar venda</>}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
-  );
+    {pendingSale&&<PosKitchenDispatch key={pendingSale.id} sale={pendingSale} organization={selectedOrganization} currentUser={currentUser} onSent={()=>{setPendingSale(null);cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});}}/>}
+    <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#151922] p-2">
+      {drafts.map((item,index)=><div key={item.id} className={"flex shrink-0 items-center gap-1 rounded-xl border px-1 "+(activeId===item.id?"border-cyan-400/35 bg-cyan-400/15":"border-white/10 bg-[#0b0f16]")}>
+        <button onClick={()=>selectTab(item.id)} className={"min-h-9 px-3 text-xs font-semibold "+(activeId===item.id?"text-cyan-200":"text-slate-400")}>Pedido {index+1}{item.items.length?" · "+item.items.reduce((n,i)=>n+i.quantity,0):""}</button>
+        {drafts.length>1&&<button aria-label={"Fechar Pedido "+(index+1)} onClick={()=>closeTab(item.id)} className="rounded-lg p-1.5 text-slate-500 hover:text-rose-300"><X className="h-3.5 w-3.5"/></button>}
+      </div>)}
+      <button onClick={newTab} aria-label="Nova venda" className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-dashed border-cyan-400/35 text-cyan-300 hover:bg-cyan-400/10"><Plus className="h-4 w-4"/></button>
+      <span className="ml-auto hidden shrink-0 text-[11px] text-slate-500 sm:block">Vendas simultâneas sem perder o carrinho</span>
+    </div>
+    <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(210px,0.93fr)_minmax(290px,1.6fr)_minmax(258px,1.06fr)] xl:gap-4">
+      <div id="pos-customer" className="min-w-0"><PosCustomerForm draft={draft} onMode={modeChange} onCustomer={setCustomer} onLookup={lookup} customerBusy={customerBusy} openTables={tables.data||[]} onOpenTable={openTable} onSelectTable={chooseTable} canEdit={canOperate} tableBusy={busy}/></div>
+      <div className="min-w-0"><PosCatalog products={productList} categories={categoryList} loading={products.isLoading||categories.isLoading} blocked={products.isError||groups.isError||groups.isLoading||!canOperate} search={search} onSearch={setSearch} category={category} onCategory={setCategory} onPick={onPick}/></div>
+      <PosCart draft={{...draft,sentEditable:Object.fromEntries(draft.items.map(item=>[item.line_key||itemSignature(item),isSentLineEditable(item,draft.savedTable?.kitchen_batches||[])]))}}
+        onChange={patch} onQuantity={adjustQty} onRemove={removeItem} onEdit={editItem} totals={totals}
+        onSave={()=>save()} onSend={send} onFinalize={finalize} onClear={clear} saving={busy} canOperate={canOperate} tableDirty={draft.tableDirty}
+        stockAlert={outOfStock} onReview={()=>document.getElementById("pos-customer")?.scrollIntoView({behavior:"smooth",block:"start"})}/>
+    </div>
+    <div className="lg:hidden"><a href="#pos-cart" className="fixed bottom-[max(16px,env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-3 text-xs font-bold text-[#071e28] shadow-2xl"><ShoppingCart className="h-4 w-4"/>{draft.items.reduce((s,i)=>s+i.quantity,0)} itens · {money.format(totals.total||0)} <ArrowRight className="h-4 w-4"/></a></div>
+    {currentProduct&&<ProductCustomizer key={currentProduct.id+":"+String(customizing.index)} product={currentProduct} groups={itemOptions} initial={customizing.initial||null} primaryColor="#0891b2" onClose={()=>setCustomizing(null)} onAdd={onAdd}/>}
+    <p className="text-xs text-slate-600">Os valores do PDV são conferidos no servidor antes de registrar vendas. Pagamentos são confirmados manualmente pelo operador.</p>
+  </div>;
 }
