@@ -113,8 +113,8 @@ export default function StoreMenu({mode="online"}) {
         {store?.banner_url&&<div className="absolute inset-0 bg-black/40" />}
         <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6">
           <div className="mx-auto max-w-5xl flex items-end gap-4">
-            <div className={"flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-lg sm:h-20 sm:w-20 "+(design.logo_background_mode==="solid"?"border border-white/30":"")} style={{backgroundColor:design.logo_background_mode==="solid"?design.logo_background_color:"transparent"}}>
-              {store?.logo_url?<img src={store.logo_url} alt={store.display_name} className="h-full w-full object-contain"/>:<span className="text-2xl font-black" style={{color:design.logo_background_mode==="solid"?contrastText(design.logo_background_color):design.header_text_color}}>{store?.display_name?.charAt(0)||"N"}</span>}
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-transparent shadow-lg sm:h-20 sm:w-20">
+              {store?.logo_url?<img src={store.logo_url} alt={store.display_name} className="h-full w-full rounded-2xl object-contain"/>:<span className="text-2xl font-black" style={{color:design.header_text_color}}>{store?.display_name?.charAt(0)||"N"}</span>}
             </div>
             <div className="pb-1 flex-1 min-w-0">
               <h1 className="truncate text-xl font-black sm:text-2xl" style={{color:design.header_text_color}}>{store?.display_name}</h1>
