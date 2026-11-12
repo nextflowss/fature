@@ -108,7 +108,8 @@ test("delivery zones show selectable regions and an updated cost in customer che
 });
 test("paused last region cannot silently re-enable delivery from default rate",()=>{
   const fn=read("base44/functions/getPublicMenu/entry.ts");
-  assert.match(fn,/delivery_zones_configured: Boolean/);
+  assert.match(fn,/delivery_zones_configured: zoneMode/);
+  assert.match(fn,/!zoneMode \|\|/);
   assert.match(fn,/zonesResult\.items\|\|\[\]\)\.some\(z=>z\.active!==false\)/);
   const checkout=read("src/components/delivery/CheckoutFlow.jsx");
   assert.match(checkout,/!zonesRequired\|\|Boolean\(selectedZone\)/);
@@ -119,6 +120,25 @@ test("delivery zone manager never deletes historical references, checks owner an
   assert.match(fn,/organization_id:org,updated_date:existing\.updated_date/);
   assert.match(fn,/active:action==="toggle"/);
   assert.doesNotMatch(fn,/\.delete\(/);
+});
+test("fixed fee and per-neighborhood fee are selected explicitly and validated on the backend",()=>{
+  const schema=JSON.parse(read("base44/entities/StoreProfile.jsonc"));
+  assert.deepEqual(schema.properties.delivery_fee_mode.enum,["fixed","zone"]);
+  assert.equal(schema.properties.delivery_fee_mode.default,"fixed");
+  const manager=read("base44/functions/manageDeliveryZones/entry.ts");
+  assert.match(manager,/action==="set_mode"/);
+  assert.match(manager,/enabled\.length===0/);
+  assert.match(manager,/organization_id:org,updated_date:profile\.updated_date/);
+  const publicMenu=read("base44/functions/getPublicMenu/entry.ts");
+  assert.match(publicMenu,/delivery_zones_configured: zoneMode/);
+  assert.match(publicMenu,/delivery_fee_mode: zoneMode\?"zone":"fixed"/);
+  const create=read("base44/functions/createNativeOrder/entry.ts");
+  assert.match(create,/if\(fulfillmentType==="delivery"&&zoneMode\)/);
+  assert.match(create,/latest\.items\[0\]\.delivery_fee_mode/);
+  const ui=read("src/components/delivery/store/DeliveryZonesPanel.jsx");
+  assert.match(ui,/Por bairro/);
+  assert.match(ui,/Taxa fixa/);
+  assert.match(ui,/hasActiveZones/);
 });
 test("settings navigation keeps design intact and adds real user and zone panels",()=>{
   const ui=read("src/components/delivery/StorePanel.jsx");
