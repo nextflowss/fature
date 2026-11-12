@@ -1,7 +1,7 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
-import {CheckCircle2,Copy,Link2,MessageCircle,QrCode,RefreshCcw,ShieldCheck,Smartphone,Unplug,WifiOff} from "lucide-react";
+import {CheckCircle2,Copy,Link2,MessageCircle,QrCode,RefreshCcw,ShieldCheck,Smartphone,Unplug} from "lucide-react";
 
 const errorText=e=>e?.response?.data?.error||e?.message||"Não foi possível concluir a operação.";
 const stateInfo={
