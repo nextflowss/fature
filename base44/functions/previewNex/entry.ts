@@ -4,7 +4,12 @@ import {nexGreeting,nexSafePreview} from "./nexModel.mjs";
 
 const fail=(error,status=400)=>Response.json({ok:false,error},{status});
 const limited=(text,max=1500)=>String(text??"").trim().slice(0,max);
-const asText=result=>typeof result==="string"?result:typeof result?.text==="string"?result.text:JSON.stringify(result??"");
+const asText=result=>typeof result==="string"?result:
+  typeof result?.text==="string"?result.text:
+  typeof result?.response==="string"?result.response:
+  typeof result?.data==="string"?result.data:
+  typeof result?.data?.text==="string"?result.data.text:
+  JSON.stringify(result??"");
 export default async function(req:Request):Promise<Response>{
  if(req.method!=="POST")return fail("Método não permitido.",405);
  try{
