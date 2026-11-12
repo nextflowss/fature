@@ -5,8 +5,12 @@ import { PAYMENT_METHODS, inputClass, money, cents } from "./posModel.mjs";
 const smallBtn="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-40";
 export default function PosCart({
   draft, onChange, onQuantity, onRemove, onEdit, totals, onSave, onSend, onFinalize,
-  onClear, saving, canOperate, tableDirty, stockAlert, onReview, onValidateCoupon, couponBusy,
+  onClear, saving, canOperate, permissions={}, tableDirty, stockAlert, onReview, onValidateCoupon, couponBusy,
 }) {
+  const canAdjust=permissions.can_adjust_items===true;
+  const canPay=permissions.can_change_payment===true;
+  const canKitchen=permissions.can_operate_kitchen===true;
+  const canCloseTable=permissions.can_close_table===true;
   const [showCoupon,setShowCoupon]=useState(false);
   const [couponInput,setCouponInput]=useState("");
   const [couponFeedback,setCouponFeedback]=useState("");
@@ -81,8 +85,8 @@ export default function PosCart({
       {draft.coupon_code&&<p className="mt-2 text-xs font-semibold text-emerald-300">Cupom {draft.coupon_code} válido: - {money.format(draft.coupon_discount||0)}</p>}
       <div className="mt-4 border-t border-white/10 pt-3">
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-[11px] font-semibold text-slate-400">Desconto (R$)<input disabled={!canOperate} inputMode="decimal" value={draft.discount} onChange={e=>change({discount:e.target.value})} placeholder="0,00" className={inputClass+" mt-1"}/></label>
-          <label className="block text-[11px] font-semibold text-slate-400">Acréscimo (R$)<input disabled={!canOperate} inputMode="decimal" value={draft.extra_fee} onChange={e=>change({extra_fee:e.target.value})} placeholder="0,00" className={inputClass+" mt-1"}/></label>
+          <label className="block text-[11px] font-semibold text-slate-400">Desconto (R$)<input disabled={!canAdjust} inputMode="decimal" value={draft.discount} onChange={e=>change({discount:e.target.value})} placeholder="0,00" className={inputClass+" mt-1"}/></label>
+          <label className="block text-[11px] font-semibold text-slate-400">Acréscimo (R$)<input disabled={!canAdjust} inputMode="decimal" value={draft.extra_fee} onChange={e=>change({extra_fee:e.target.value})} placeholder="0,00" className={inputClass+" mt-1"}/></label>
         </div>
         <label className="mt-3 block text-[11px] font-semibold text-slate-400">Observações da venda<textarea maxLength={2000} rows={2} value={draft.notes} onChange={e=>change({notes:e.target.value})} placeholder="Recado para a produção ou atendimento..." className={inputClass+" mt-1 resize-none"}/></label>
         <div className="mt-3 space-y-1.5 text-xs text-slate-400">
@@ -98,13 +102,13 @@ export default function PosCart({
     {items.length>0 && <div className="space-y-2 rounded-2xl border border-cyan-400/20 bg-[#131e27] p-3 sm:p-4">
       {isTable&&!draft.savedTable&&<p className="text-xs text-amber-200">Salve a comanda antes de fechar a conta.</p>}\n      {isTable&&tableDirty&&draft.savedTable&&<p className="text-xs text-amber-200">Há itens ou valores não salvos. Salve a comanda antes do fechamento.</p>}
       <label className="flex items-start gap-2 text-xs leading-5 text-slate-300"><input type="checkbox" checked={confirmReceived} onChange={e=>setConfirmReceived(e.target.checked)} className="mt-1 accent-emerald-400"/>Confirmo que recebi o pagamento nas formas selecionadas.</label>
-      <button onClick={()=>onFinalize(confirmReceived)} disabled={saving||!canOperate||!items.length||Boolean(totals.error)||isTable&&(!draft.savedTable||tableDirty)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-3 text-sm font-extrabold text-emerald-950 shadow-lg shadow-emerald-950/10 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40"><BadgeCheck className="h-4 w-4"/>{saving?"Processando...":isTable?"Fechar mesa e receber":"Finalizar venda"}</button>
+      <button onClick={()=>onFinalize(confirmReceived)} disabled={saving||!canOperate||!canPay||(isTable&&!canCloseTable)||!items.length||Boolean(totals.error)||isTable&&(!draft.savedTable||tableDirty)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-3 text-sm font-extrabold text-emerald-950 shadow-lg shadow-emerald-950/10 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40"><BadgeCheck className="h-4 w-4"/>{saving?"Processando...":isTable?"Fechar mesa e receber":"Finalizar venda"}</button>
       <div className="grid grid-cols-2 gap-2">
         <button onClick={onSave} disabled={saving||!canOperate} className={smallBtn+" border-cyan-400/25 bg-cyan-400/10 text-cyan-200"}><Receipt className="h-3.5 w-3.5"/>{isTable?"Salvar comanda":"Salvar pedido"}</button>
-        <button onClick={onSend} disabled={saving||!canOperate} className={smallBtn+" border-amber-400/25 bg-amber-400/10 text-amber-200"}><Send className="h-3.5 w-3.5"/>Enviar preparo</button>
+        <button onClick={onSend} disabled={saving||!canOperate||!canKitchen} className={smallBtn+" border-amber-400/25 bg-amber-400/10 text-amber-200"}><Send className="h-3.5 w-3.5"/>Enviar preparo</button>
       </div>
       <button onClick={onReview} className="flex w-full items-center justify-center gap-1 text-xs text-slate-500 hover:text-slate-300"><CheckCircle2 className="h-3 w-3"/>Conferir modalidade e cliente</button>
     </div>}
-    {!canOperate&&<p className="rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-xs text-amber-200">Apenas administradores podem registrar e finalizar vendas.</p>}
+    {!canOperate&&<p className="rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-xs text-amber-200">Seu perfil não tem permissão para operar o PDV.</p>}
   </aside>;
 }
