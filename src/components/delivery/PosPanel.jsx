@@ -155,9 +155,12 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   const customerPayload=()=>({...draft.customer,table_label:draft.customer.table_label.trim()});
   const payload=()=>({
     organization_id:selectedOrganization,client_request_id:requestId(),
-    mode:draft.mode,customer:customerPayload(),notes:draft.notes,discount:draft.discount||0,extra_fee:draft.extra_fee||0,coupon_code:draft.coupon_code||"",
+    mode:draft.mode,customer:customerPayload(),notes:draft.notes,
+    discount:cents(draft.discount||0)/100,extra_fee:cents(draft.extra_fee||0)/100,coupon_code:draft.coupon_code||"",
     items:draft.items.map(item=>({product_id:item.product_id,quantity:item.quantity,selections:item.selections||[],notes:item.notes||""})),
-    payment_method:draft.payment_method,payment_parts:draft.payment_parts,cash_received:draft.cash_received,
+    payment_method:draft.payment_method,
+    payment_parts:draft.payment_parts.map(part=>({...part,amount:cents(part.amount)/100})),
+    cash_received:draft.cash_received===""?"":cents(draft.cash_received)/100,
   });
   const call=async data=>{
     const res=await base44.functions.invoke("managePosSale",data);
