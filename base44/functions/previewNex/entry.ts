@@ -24,7 +24,7 @@ export default async function(req:Request):Promise<Response>{
   const profiles=items(await svc.NexProfile.filter({organization_id:org},{limit:2}));
   if(profiles.length!==1||profiles[0].setup_completed!==true)return fail("Configure o Nex antes de iniciar os testes.",409);
   const profile=profiles[0];
-  const conversations=items(await svc.NexConversation.filter({organization_id:org,actor_email:actor,channel:"preview",contact_key:"preview:"+actor},{limit:2}));
+  const conversations=items(await svc.NexConversation.filter({organization_id:org,actor_email:actor,channel:"preview",contact_key:"preview:"+actor,status:"open"},{limit:2}));
   if(conversations.length>1)return fail("Histórico duplicado; solicite suporte.",409);
   let conv=conversations[0]||null;
   if(action==="reset"){
