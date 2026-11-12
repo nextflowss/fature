@@ -29,6 +29,7 @@ export default async function(req: Request): Promise<Response> {
     if (!profile) return Response.json({ error: "Loja não encontrada" }, { status: 404 });
     const orgId = profile.organization_id;
     const channels=effectiveChannels(profile);
+    const zoneMode=profile.delivery_fee_mode==="zone";
 
     // The public menu only reads data from the resolved store organization.
     const [categoriesResult, productsResult, groupsResult, zonesResult] = await Promise.all([
@@ -76,7 +77,7 @@ export default async function(req: Request): Promise<Response> {
         address_city: profile.address_city,
         whatsapp_number: profile.whatsapp_number,
         is_open: channels.any,
-        accept_delivery: channels.delivery && (!(zonesResult.items||[]).length || (zonesResult.items||[]).some(z=>z.active!==false)),
+        accept_delivery: channels.delivery && (!zoneMode || (zonesResult.items||[]).some(z=>z.active!==false)),
         accept_pickup: channels.pickup,
         accept_dine_in: channels.table,
         closure_mode: channels.mode,
@@ -93,8 +94,9 @@ export default async function(req: Request): Promise<Response> {
         auto_accept_online_orders: profile.auto_accept_online_orders ?? false,
         show_whatsapp_after_order: profile.show_whatsapp_after_order ?? true,
         require_table_phone: profile.require_table_phone ?? false,
-        delivery_zones_configured: Boolean((zonesResult.items||[]).length),
-        delivery_zones: (zonesResult.items||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name).localeCompare(String(b.name),"pt-BR")).map(z=>({id:z.id,name:z.name,city:z.city||"",fee:Number(z.fee||0),estimated_minutes:Number(z.estimated_minutes||30)})),
+        delivery_fee_mode: zoneMode?"zone":"fixed",
+        delivery_zones_configured: zoneMode,
+        delivery_zones: (zoneMode?(zonesResult.items||[]):[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name).localeCompare(String(b.name),"pt-BR")).map(z=>({id:z.id,name:z.name,city:z.city||"",fee:Number(z.fee||0),estimated_minutes:Number(z.estimated_minutes||30)})),
       },
       categories: (categoriesResult.items || []).filter(isCategoryOpen),
       products: (productsResult.items || []).filter(p=>!p.category_id||(categoriesResult.items||[]).some(c=>c.id===p.category_id&&isCategoryOpen(c))).map((p) => ({
