@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, RefreshCw, ShoppingBag, Store, Truck,
-  Users, WalletCards, LogOut, X, Target, Monitor, Receipt
+  Users, WalletCards, LogOut, X, Target, Monitor, Receipt, Bot
 } from "lucide-react";
 
 import { base44 } from "@/api/base44Client";
@@ -20,6 +20,7 @@ import { createFinancePanel } from "@/components/delivery/FinancePanel";
 import ProductsPanel from "@/components/delivery/ProductsPanel";
 import StorePanel from "@/components/delivery/StorePanel";
 import SettingsErrorBoundary from "@/components/delivery/store/SettingsErrorBoundary";
+import NexPanel from "@/components/delivery/nex/NexPanel";
 import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
 import PosPanel from "@/components/delivery/PosPanel";
 import PosReportPanel from "@/components/delivery/PosReportPanel";
@@ -283,6 +284,7 @@ const nav = [
   { id: "pos_report", label: "Relatório PDV", icon: Receipt },
   { id: "analytics", label: "Análises", icon: BarChart3 },
   { id: "integration", label: "Integrações", icon: PlugZap },
+  { id: "nex", label: "Nex IA", icon: Bot },
   { id: "store", label: "Configurações", icon: Store },
 ];
 
@@ -1704,6 +1706,7 @@ export default function Dashboard() {
     analytics: renderAnalytics,
     products: () => <ProductsPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     store: () => <SettingsErrorBoundary key={selectedOrganization}><StorePanel selectedOrganization={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
+    nex: () => <SettingsErrorBoundary key={"nex:"+selectedOrganization}><NexPanel organizationId={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
     integration: renderIntegration,
   };
 
