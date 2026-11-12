@@ -17,7 +17,7 @@ import OrdersWorkspace from "@/components/delivery/OrdersWorkspace";
 import { createOverviewPanel } from "@/components/delivery/OverviewPanel";
 import { createIntegrationPanel } from "@/components/delivery/IntegrationPanel";
 import { createFinancePanel } from "@/components/delivery/FinancePanel";
-import { createProductsPanel } from "@/components/delivery/ProductsPanel";
+import ProductsPanel from "@/components/delivery/ProductsPanel";
 import { createStorePanel } from "@/components/delivery/StorePanel";
 import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
 import PosPanel from "@/components/delivery/PosPanel";
@@ -1691,7 +1691,6 @@ export default function Dashboard() {
     dayKey, isCancelled, money, MetricCard, base44, queryClientInstance, toast
   });
 
-  const { ProductsPanel } = createProductsPanel({ selectedOrganization, currentUser });
   const { StorePanel } = createStorePanel({ selectedOrganization, currentUser });
 
   const sections = {
@@ -1704,7 +1703,7 @@ export default function Dashboard() {
     finance: renderFinance,
     goals: renderGoals,
     analytics: renderAnalytics,
-    products: ProductsPanel,
+    products: () => <ProductsPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     store: StorePanel,
     integration: renderIntegration,
   };
