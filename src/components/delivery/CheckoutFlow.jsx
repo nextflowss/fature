@@ -20,7 +20,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
     customer_name:"",customer_phone:"",
     fulfillment_type:isTable?"table":store?.accept_delivery?"delivery":"pickup",
     table_label:tableName(defaultTable),
-    address_street:"",address_number:"",address_district:"",
+    address_street:"",address_number:"",address_district:"",delivery_zone_id:"",
     address_city:store?.address_city||"",address_postal_code:"",address_reference:"",
     payment_method:isTable?"Pagar na mesa / no caixa":"PIX",cash_change_for:"",
     notes:"",
@@ -28,14 +28,17 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
   const update=(field,value)=>{setForm(old=>({...old,[field]:value}));setError("");};
   const onlineAvailable=Boolean(isTable?store?.accept_dine_in:(store?.accept_delivery||store?.accept_pickup));
   const chosenAvailable=Boolean(form.fulfillment_type==="table"?store?.accept_dine_in:form.fulfillment_type==="delivery"?store?.accept_delivery:store?.accept_pickup);
+  const zones=Array.isArray(store?.delivery_zones)?store.delivery_zones:[];
+  const zonesRequired=store?.delivery_zones_configured===true;
+  const selectedZone=zones.find(zone=>zone.id===form.delivery_zone_id)||null;
   const hasPhone=digits(form.customer_phone).length;
   const validTable=/^[a-zA-ZÀ-ÿ0-9 -]{1,60}$/.test(tableName(form.table_label))&&/\d/.test(tableName(form.table_label));
   const canProceedStep1=isTable
-    ?validTable&&(!hasPhone||hasPhone>=10)&&(!form.customer_name||form.customer_name.trim().length>=2)
+    ?validTable&&(store?.require_table_phone===true?hasPhone>=10:(!hasPhone||hasPhone>=10))&&(!form.customer_name||form.customer_name.trim().length>=2)
     :form.customer_name.trim().length>=2&&hasPhone>=10&&chosenAvailable;
   const canProceedStep2=isTable||form.fulfillment_type==="pickup"||
-    (Boolean(form.address_street.trim())&&Boolean(form.address_number.trim())&&Boolean(form.address_district.trim()));
-  const deliveryFee=form.fulfillment_type==="delivery"?Number(store?.delivery_fee_default||0):0;
+    (Boolean(form.address_street.trim())&&Boolean(form.address_number.trim())&&Boolean(form.address_district.trim())&&(!zonesRequired||Boolean(selectedZone)));
+  const deliveryFee=form.fulfillment_type==="delivery"?Number(selectedZone?.fee??store?.delivery_fee_default??0):0;
   const grandTotal=Math.round((Number(cartTotal)+deliveryFee)*100)/100;
   const cash=Number(String(form.cash_change_for||"").replace(",","."));
   const cashValid=form.payment_method!=="Dinheiro"||!form.cash_change_for||(Number.isFinite(cash)&&cash>=grandTotal);
@@ -54,6 +57,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
         address_street:isTable?"":form.address_street,
         address_number:isTable?"":form.address_number,
         address_district:isTable?"":form.address_district,
+        delivery_zone_id:form.fulfillment_type==="delivery"?form.delivery_zone_id:"",
         address_city:isTable?"":form.address_city,
         address_postal_code:isTable?"":form.address_postal_code,
         address_reference:isTable?"":form.address_reference,
@@ -61,7 +65,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
         client_request_id:requestIdRef.current,
         payment_method:isTable?"Pagar na mesa / no caixa":form.payment_method,
         cash_change_for:!isTable&&form.payment_method==="Dinheiro"&&form.cash_change_for?cash:undefined,
-        notes:form.notes,
+        notes:store?.show_order_notes===false?"":form.notes,
       };
       const res=await base44.functions.invoke("createNativeOrder",payload);
       const data=res.data||res;
@@ -80,7 +84,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
       <div className="flex justify-between text-sm"><span className="text-slate-500">Total</span><strong className="text-slate-800">{money.format(confirmation.total)}</strong></div>
       {isTable&&<p className="mt-2 text-xs text-slate-500">Pagamento no fechamento da conta. Guarde o número do pedido.</p>}
     </div>
-    {store?.whatsapp_number&&<a href={"https://wa.me/55"+String(store.whatsapp_number).replace(/\D/g,"")+"?text="+encodeURIComponent("Olá! Fiz o pedido #"+confirmation.order_number+(isTable?" na mesa "+form.table_label:"")+".")} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white"><MessageCircle className="h-4 w-4"/>Contatar estabelecimento</a>}
+    {store?.show_whatsapp_after_order!==false&&store?.whatsapp_number&&<a href={"https://wa.me/55"+String(store.whatsapp_number).replace(/\D/g,"")+"?text="+encodeURIComponent("Olá! Fiz o pedido #"+confirmation.order_number+(isTable?" na mesa "+form.table_label:"")+".")} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white"><MessageCircle className="h-4 w-4"/>Contatar estabelecimento</a>}
     <button onClick={onBack} className="mt-5 text-sm font-bold text-cyan-700">Voltar ao cardápio</button>
   </div>;
 
@@ -96,7 +100,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
         <p className="mt-1 text-xs text-slate-500">Confira o número indicado na sua mesa para o pedido chegar ao lugar certo.</p>
       </div>}
       <div><label className="text-xs font-semibold text-slate-500">Nome {isTable?"(opcional)":"completo *"}</label><div className="relative"><User className="absolute left-3 top-4 h-4 w-4 text-slate-400"/><input autoComplete="name" maxLength={180} value={form.customer_name} onChange={e=>update("customer_name",e.target.value)} placeholder="Digite seu nome" className={input+" pl-10"}/></div></div>
-      <div><label className="text-xs font-semibold text-slate-500">Telefone / WhatsApp {isTable?"(opcional)":"*"}</label><div className="relative"><Phone className="absolute left-3 top-4 h-4 w-4 text-slate-400"/><input inputMode="tel" autoComplete="tel" maxLength={18} value={form.customer_phone} onChange={e=>update("customer_phone",e.target.value)} placeholder="(98) 99999-9999" className={input+" pl-10"}/></div></div>
+      <div><label className="text-xs font-semibold text-slate-500">Telefone / WhatsApp {isTable&&store?.require_table_phone!==true?"(opcional)":"*"}</label><div className="relative"><Phone className="absolute left-3 top-4 h-4 w-4 text-slate-400"/><input inputMode="tel" autoComplete="tel" maxLength={18} value={form.customer_phone} onChange={e=>update("customer_phone",e.target.value)} placeholder="(98) 99999-9999" className={input+" pl-10"}/></div></div>
       {!isTable&&<div><p className="mb-2 text-xs font-semibold text-slate-500">Como prefere receber?</p><div className="grid grid-cols-2 gap-2">
         {store?.accept_delivery&&<button onClick={()=>update("fulfillment_type","delivery")} className={"flex min-h-11 items-center justify-center gap-2 rounded-xl border text-sm font-semibold "+(form.fulfillment_type==="delivery"?"border-transparent text-white":"border-slate-200 text-slate-600")} style={form.fulfillment_type==="delivery"?{backgroundColor:primaryColor}:{}}><Truck className="h-4 w-4"/>Entrega</button>}
         {store?.accept_pickup&&<button onClick={()=>update("fulfillment_type","pickup")} className={"flex min-h-11 items-center justify-center gap-2 rounded-xl border text-sm font-semibold "+(form.fulfillment_type==="pickup"?"border-transparent text-white":"border-slate-200 text-slate-600")} style={form.fulfillment_type==="pickup"?{backgroundColor:primaryColor}:{}}><Store className="h-4 w-4"/>Retirada</button>}
@@ -114,7 +118,9 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
           <label className="text-xs text-slate-500">Rua / avenida *<input maxLength={250} value={form.address_street} onChange={e=>update("address_street",e.target.value)} placeholder="Sua rua" className={input}/></label>
           <label className="text-xs text-slate-500">Número *<input maxLength={50} value={form.address_number} onChange={e=>update("address_number",e.target.value)} placeholder="Nº ou S/N" className={input}/></label>
         </div>
-        <label className="block text-xs text-slate-500">Bairro / condomínio *<input maxLength={150} value={form.address_district} onChange={e=>update("address_district",e.target.value)} placeholder="Seu bairro" className={input}/></label>
+        {zonesRequired?<label className="block text-xs text-slate-500">Bairro / condomínio atendido *<select value={form.delivery_zone_id} onChange={e=>{const zone=zones.find(z=>z.id===e.target.value);setForm(old=>({...old,delivery_zone_id:e.target.value,address_district:zone?.name||"",address_city:zone?.city||old.address_city}));setError("");}} className={input}><option value="">Selecione sua região</option>{zones.map(zone=><option key={zone.id} value={zone.id}>{zone.name} · {money.format(zone.fee)}</option>)}</select>{zones.length===0&&<span className="mt-1 block text-rose-600">Nenhuma região aceita entregas neste momento.</span>}</label>
+          :<label className="block text-xs text-slate-500">Bairro / condomínio *<input maxLength={150} value={form.address_district} onChange={e=>update("address_district",e.target.value)} placeholder="Seu bairro" className={input}/></label>}
+        {selectedZone&&<p className="rounded-lg bg-cyan-50 p-2 text-xs text-cyan-800">Taxa: {money.format(selectedZone.fee)} · previsão de até {selectedZone.estimated_minutes} minutos</p>}
         <div className="grid grid-cols-2 gap-2"><label className="block text-xs text-slate-500">Cidade<input maxLength={150} value={form.address_city} onChange={e=>update("address_city",e.target.value)} className={input}/></label><label className="block text-xs text-slate-500">CEP (opcional)<input maxLength={20} inputMode="numeric" value={form.address_postal_code} onChange={e=>update("address_postal_code",e.target.value)} placeholder="00000-000" className={input}/></label></div>
         <label className="block text-xs text-slate-500">Complemento / referência<input maxLength={250} value={form.address_reference} onChange={e=>update("address_reference",e.target.value)} placeholder="Apto, bloco ou ponto de referência" className={input}/></label>
       </div>:<div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
@@ -130,7 +136,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
         {form.payment_method==="Dinheiro"&&<label className="block text-xs text-slate-500">Precisa de troco para quanto? (opcional)<input inputMode="decimal" value={form.cash_change_for} onChange={e=>update("cash_change_for",e.target.value)} placeholder="Ex.: 50,00" className={input}/>{!cashValid&&<span className="mt-1 block text-rose-600">O valor para troco deve cobrir o total.</span>}</label>}
         <p className="rounded-lg bg-slate-100 p-2 text-xs text-slate-500">A forma de pagamento será informada à loja. Este cardápio não cobra Pix nem cartão automaticamente.</p>
       </div>}
-      <label className="block text-xs text-slate-500">Observações para o pedido (opcional)<textarea rows={2} maxLength={2000} value={form.notes} onChange={e=>update("notes",e.target.value)} placeholder={isTable?"Ex.: servir sem talheres":"Ex.: portaria do edifício"} className={input+" resize-none"}/></label>
+      {store?.show_order_notes!==false&&<label className="block text-xs text-slate-500">Observações para o pedido (opcional)<textarea rows={2} maxLength={2000} value={form.notes} onChange={e=>update("notes",e.target.value)} placeholder={isTable?"Ex.: servir sem talheres":"Ex.: portaria do edifício"} className={input+" resize-none"}/></label>}
       <div className="flex gap-2"><button aria-label="Voltar" onClick={()=>setStep(1)} className="rounded-xl border border-slate-200 px-4 text-slate-700"><ArrowLeft className="h-4 w-4"/></button><button disabled={!canProceedStep2||!cashValid} onClick={()=>setStep(3)} style={{backgroundColor:primaryColor}} className="min-h-11 flex-1 rounded-xl text-sm font-bold text-white disabled:opacity-40">Revisar pedido</button></div>
     </div>}
 
