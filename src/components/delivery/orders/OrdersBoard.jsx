@@ -223,7 +223,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos, on
         <p className="text-slate-300"><span className="block font-semibold text-rose-400">Média de preparo</span><strong>{averages.prep===null?"—":averages.prep+" min"}</strong></p>
         <p className="text-slate-300"><span className="block font-semibold">Delivery</span><strong>{settings.data?.estimated_delivery_time||"—"}</strong></p>
         <p className="text-slate-300"><span className="block font-semibold">Retirada</span><strong>Não configurado</strong></p>
-        <p className="text-rose-700"><span className="block font-semibold">Possíveis atrasos</span><strong>{possibleLate === null ? "—" : possibleLate}</strong></p>
+        <p className="text-rose-300"><span className="block font-semibold">Possíveis atrasos</span><strong>{possibleLate === null ? "—" : possibleLate}</strong></p>
       </div>
     </div>
     <div className="mb-3 flex flex-col gap-2 rounded-xl bg-[#171b24] p-3 shadow-sm ring-1 ring-[#2b3241]">
@@ -247,7 +247,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos, on
       {showAdvanced && <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2"><label className="text-xs font-semibold text-slate-300">Origem</label><select value={source} onChange={e=>setSource(e.target.value)} className="min-w-[170px] flex-1 rounded-lg border border-[#343c50] bg-[#0e121b] px-2 py-2 text-xs text-slate-100 sm:flex-none">{sources.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select><span className="text-[11px] text-slate-400">Pedidos do InstaDelivery são somente leitura.</span></div>}
     </div>
     {partialFailure.length>0&&<p role="alert" className="mb-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">Não foi possível consultar todas as origens ({partialFailure.join(", ")}). Os resultados podem estar incompletos.</p>}
-    {!canOperate&&<p className="mb-3 rounded-lg bg-slate-100 p-2.5 text-xs text-slate-300">Seu perfil tem acesso de consulta. As ações de mudança de status e pagamento exigem administrador.</p>}
+    {!canOperate&&<p className="mb-3 rounded-lg border border-white/10 bg-white/[0.04] p-2.5 text-xs text-slate-300">Seu perfil tem acesso de consulta. As ações de mudança de status e pagamento exigem administrador.</p>}
     {isLoading ? <div className="flex min-h-44 items-center justify-center text-sm text-slate-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin"/>Carregando pedidos...</div> :
       <div className={"grid gap-3 "+(groups.length===3?"lg:grid-cols-3":"md:grid-cols-2")}>
         {groups.map(stage=>{
@@ -262,7 +262,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos, on
           </div>;
         })}
       </div>}
-    {!isLoading&& !hasRows && view==="active" && hasMore && <p className="mt-3 text-center text-xs text-slate-500">Há mais pedidos em páginas anteriores. Use “Exibir mais pedidos” para ampliar a consulta.</p>}
+    {!isLoading&& !hasRows && view==="active" && hasMore && <p className="mt-3 text-center text-xs text-slate-400">Há mais pedidos em páginas anteriores. Use “Exibir mais pedidos” para ampliar a consulta.</p>}
     {hasMore && <button disabled={queries.some(q=>q.isFetchingNextPage)} onClick={loadMore} className="mt-4 w-full rounded-lg bg-gradient-to-r from-cyan-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold text-white transition hover:from-cyan-500 hover:to-fuchsia-500 disabled:opacity-50"> {queries.some(q=>q.isFetchingNextPage)?"Carregando...":"Exibir mais pedidos"} </button>}
     {!hasMore&&scope.length>0&&<p className="mt-3 text-center text-[11px] text-slate-400">{scope.length} pedido(s) no filtro atual.</p>}
     {cancelTarget&&<div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setCancelTarget(null);}}>
