@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCircle, ShoppingBag, UtensilsCrossed, AlertCircle } from "lucide-react";
+import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCircle, ShoppingBag, UtensilsCrossed, AlertCircle, Truck } from "lucide-react";
 import { CheckoutFlow } from "@/components/delivery/CheckoutFlow";
 import ProductCustomizer from "@/components/delivery/ProductCustomizer";
 import StorefrontProductCard from "@/components/delivery/store/StorefrontProductCard";
