@@ -11,10 +11,12 @@ export default async function(req: Request): Promise<Response> {
     if (!validPublicSlug(slug)) return Response.json({ error: "Identificador da loja inválido" }, { status: 400 });
 
     // Public lookup: find store profile by slug (no auth required)
-    const profiles = await base44.asServiceRole.entities.StoreProfile.filter(
-      { slug },
-      { limit: 2 }
+    const publicProfiles=await base44.asServiceRole.entities.StoreProfile.filter(
+      {public_slug:slug},{limit:2}
     );
+    if ((publicProfiles.items||[]).length>1)return Response.json({error:"Link público duplicado."},{status:409});
+    const profiles = (publicProfiles.items||[]).length ? publicProfiles :
+      await base44.asServiceRole.entities.StoreProfile.filter({slug},{limit:2});
     if ((profiles.items||[]).length>1) return Response.json({error:"Identificador de loja duplicado."},{status:409});
     let profile = profiles.items?.[0];
     if (!profile) {
@@ -46,7 +48,7 @@ export default async function(req: Request): Promise<Response> {
 
     return Response.json({
       store: {
-        slug: profile.slug,
+        slug: profile.public_slug||profile.slug,
         display_name: profile.display_name,
         logo_url: profile.logo_url,
         banner_url: profile.banner_url,

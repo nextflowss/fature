@@ -39,7 +39,10 @@ export default async function(req: Request): Promise<Response> {
     }
 
     // Load store profile by slug
-    const storeResult = await base44.asServiceRole.entities.StoreProfile.filter({ slug }, { limit: 2 });
+    const publicResult=await base44.asServiceRole.entities.StoreProfile.filter({public_slug:slug},{limit:2});
+    if((publicResult.items||[]).length>1)return Response.json({error:"Link público duplicado."},{status:409});
+    const storeResult=(publicResult.items||[]).length ? publicResult :
+      await base44.asServiceRole.entities.StoreProfile.filter({slug},{limit:2});
     if ((storeResult.items||[]).length>1)return Response.json({error:"Identificador de loja duplicado."},{status:409});
     let store = storeResult.items?.[0];
     if (!store) {
@@ -99,7 +102,7 @@ export default async function(req: Request): Promise<Response> {
 
     const order = await base44.asServiceRole.entities.NativeOrder.create({
       organization_id: store.organization_id,
-      store_slug: store.slug,
+      store_slug: store.public_slug||store.slug,
       customer_name: customerName,
       customer_phone: customerPhone,
       fulfillment_type: fulfillmentType,

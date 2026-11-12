@@ -118,6 +118,10 @@
       "items": {
         "type": "string"
       }
+    },
+    "public_slug": {
+      "type": "string",
+      "description": "Short published company link; legacy slug remains for backward compatibility."
     }
   },
   "required": [

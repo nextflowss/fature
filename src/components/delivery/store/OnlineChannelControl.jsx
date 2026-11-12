@@ -30,7 +30,7 @@ export default function OnlineChannelControl({organizationId,currentUser,compact
   });
   const profile=query.data;
   const state=effectiveChannels(profile);
-  const slug=String(profile?.slug||"").trim();
+  const slug=String(profile?.public_slug||profile?.slug||"").trim();
   const links=useMemo(()=>{
     // The public published app origin is stable even when the admin is using
     // a temporary Base44 preview domain.
