@@ -19,13 +19,19 @@ export default async function(req: Request): Promise<Response> {
     const query = { id, organization_id: org, updated_date: record.updated_date,
       ...(source === 'pos' ? { kitchen_revision: record.kitchen_revision === undefined ? { $exists: false } : record.kitchen_revision } : { status: expected }),
     };
-    const nextStatus = { received: 'preparing', preparing: 'ready', ready: 'completed' };
+    const nextStatus = { received: 'preparing', preparing: 'ready', ready: 'completed', out_for_delivery: 'completed' };
     const now = new Date().toISOString();
     let patch;
     if (source === 'native') {
       if (!nextStatus[expected]) return Response.json({ error: 'Etapa inválida.' }, { status: 400 });
       if (record.status !== expected) return Response.json({ error: 'O pedido mudou. Atualize a fila.' }, { status: 409 });
-      patch = { status: nextStatus[expected] };
+      const next = expected === 'ready' && record.fulfillment_type === 'delivery' ? 'out_for_delivery' : nextStatus[expected];
+      patch = { status: next,
+        ...(next === 'preparing' ? { prep_started_at: now } : {}),
+        ...(next === 'ready' ? { ready_at: now } : {}),
+        ...(next === 'out_for_delivery' ? { dispatched_at: now } : {}),
+        ...(next === 'completed' ? { completed_at: now } : {}),
+      };
     } else {
       const batches = Array.isArray(record.kitchen_batches) ? record.kitchen_batches : [];
       if (action === 'dispatch') {
