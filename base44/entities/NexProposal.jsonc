@@ -1,0 +1,82 @@
+{
+  "name": "NexProposal",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "actor_email": {
+      "type": "string"
+    },
+    "original_message": {
+      "type": "string"
+    },
+    "suggested_name": {
+      "type": "string"
+    },
+    "suggested_tone": {
+      "type": "string"
+    },
+    "suggested_emojis": {
+      "type": "boolean"
+    },
+    "suggested_concise": {
+      "type": "boolean"
+    },
+    "new_rule_text": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "confirmed",
+        "rejected"
+      ],
+      "default": "pending"
+    },
+    "profile_revision": {
+      "type": "integer"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "resolved_at": {
+      "type": "string"
+    },
+    "resolved_by_email": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "organization_id",
+    "actor_email",
+    "state"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
