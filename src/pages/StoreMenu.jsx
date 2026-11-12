@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCircle, ShoppingBag } from "lucide-react";
+import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCircle, ShoppingBag, UtensilsCrossed, AlertCircle } from "lucide-react";
 import { CheckoutFlow } from "@/components/delivery/CheckoutFlow";
 import ProductCustomizer from "@/components/delivery/ProductCustomizer";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-export default function StoreMenu() {
+export default function StoreMenu({mode="online"}) {
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
+  const defaultTable=String(searchParams.get("mesa")||"").slice(0,60);
+  const isTable=mode==="table";
   const [store, setStore] = useState(null);
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
@@ -50,6 +53,7 @@ export default function StoreMenu() {
   });
 
   const featuredProducts = products.filter((p) => p.featured && p.available);
+  const modeAvailable=isTable?store?.accept_dine_in:Boolean(store?.accept_delivery||store?.accept_pickup);
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -66,7 +70,7 @@ export default function StoreMenu() {
   };
 
   const handleQuickAdd = (product) => {
-    if (product.available === false) return;
+    if (!modeAvailable || product.available === false) return;
     if (complementGroups.some(group => (group.product_ids || []).includes(product.id))) {
       setSelectedProduct(product);
     } else {
@@ -117,11 +121,12 @@ export default function StoreMenu() {
             <div className="pb-1 flex-1 min-w-0">
               <h1 className="text-xl sm:text-2xl font-black text-white truncate">{store?.display_name}</h1>
               <div className="flex items-center gap-2 mt-1">
-                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${store?.is_open ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"}`}>
-                  {store?.is_open ? "Aberto agora" : "Fechado"}
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${modeAvailable ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"}`}>
+                  {modeAvailable ? (isTable?"Mesa disponível":"Aceitando pedidos") : "Fechado para pedidos"}
                 </span>
-                {store?.accept_delivery && <span className="hidden sm:inline text-xs text-white/80">Delivery</span>}
-                {store?.accept_pickup && <span className="hidden sm:inline text-xs text-white/80">Retirada</span>}
+                {!isTable&&store?.accept_delivery && <span className="hidden sm:inline text-xs text-white/80">Delivery</span>}
+                {!isTable&&store?.accept_pickup && <span className="hidden sm:inline text-xs text-white/80">Retirada</span>}
+                {isTable&&<span className="hidden sm:inline text-xs text-white/80">Autoatendimento na mesa</span>}
               </div>
             </div>
           </div>
@@ -129,6 +134,20 @@ export default function StoreMenu() {
       </div>
 
       <div className="mx-auto max-w-3xl px-4 py-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">{isTable?<><UtensilsCrossed className="h-3.5 w-3.5"/>Cardápio da mesa</>:<><ShoppingBag className="h-3.5 w-3.5"/>Delivery e retirada</>}</span>
+          {isTable?<Link to={"/"+store?.slug} className="text-xs font-bold text-cyan-700">Ir para entrega/retirada</Link>:store?.accept_dine_in&&<Link to={"/"+store?.slug+"/mesa"} className="text-xs font-bold text-cyan-700">Pedir na mesa</Link>}
+        </div>
+        {isTable&&<div className="mb-4 rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-xs leading-5 text-slate-700">
+          <strong className="block text-slate-900">Faça seu pedido sem chamar o garçom.</strong>
+          Escolha os itens, personalize, informe o número da mesa e confirme. O pagamento é feito ao fechar a conta.
+          {defaultTable&&<span className="mt-1 block font-bold text-cyan-800">Mesa indicada pelo link: {defaultTable}</span>}
+        </div>}
+        {!modeAvailable&&<div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/>
+          <div><strong className="block">Este canal está temporariamente fechado.</strong>
+          Você pode consultar os produtos, mas não concluir novos pedidos por aqui.</div>
+        </div>}
         {/* Info bar */}
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mb-4">
           {store?.address_city && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{store.address_district ? `${store.address_district}, ` : ""}{store.address_city}</span>}
@@ -159,7 +178,7 @@ export default function StoreMenu() {
             <h2 className="text-sm font-bold text-slate-800 mb-3">Destaques</h2>
             <div className="grid grid-cols-2 gap-3">
               {featuredProducts.slice(0, 4).map((product) => (
-                <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => setSelectedProduct(product)} />
+                <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => modeAvailable&&product.available&&setSelectedProduct(product)} canOrder={modeAvailable} />
               ))}
             </div>
           </div>
@@ -174,7 +193,7 @@ export default function StoreMenu() {
               <h2 className="text-base font-bold text-slate-800 mb-3">{category.name}</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {catProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => setSelectedProduct(product)} />
+                  <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => modeAvailable&&product.available&&setSelectedProduct(product)} canOrder={modeAvailable} />
                 ))}
               </div>
             </div>
@@ -182,7 +201,7 @@ export default function StoreMenu() {
         }) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => setSelectedProduct(product)} />
+              <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => modeAvailable&&product.available&&setSelectedProduct(product)} canOrder={modeAvailable} />
             ))}
           </div>
         )}
@@ -196,7 +215,7 @@ export default function StoreMenu() {
       </div>
 
       {/* Cart bar */}
-      {cartCount > 0 && (
+      {cartCount > 0 && modeAvailable && (
         <div className="fixed bottom-0 left-0 right-0 z-40 p-4">
           <div className="mx-auto max-w-3xl">
             <button onClick={() => setCartOpen(true)} className="w-full flex items-center justify-between rounded-xl px-4 py-3 text-white font-bold shadow-lg" style={{ background: primaryColor }}>
@@ -242,7 +261,7 @@ export default function StoreMenu() {
                   <span className="text-slate-500">Total</span>
                   <strong className="text-lg text-slate-800">{money.format(cartTotal)}</strong>
                 </div>
-                <button onClick={() => setCheckoutOpen(true)} className="w-full rounded-xl py-3 text-white font-bold text-sm" style={{ background: primaryColor }}>
+                <button disabled={!modeAvailable} onClick={() => setCheckoutOpen(true)} className="w-full rounded-xl py-3 text-white font-bold text-sm disabled:opacity-40" style={{ background: primaryColor }}>
                   Finalizar pedido
                 </button>
               </div>
@@ -263,6 +282,8 @@ export default function StoreMenu() {
             <div className="flex-1 overflow-y-auto p-4">
               <CheckoutFlow
                 store={store}
+                mode={mode}
+                defaultTable={defaultTable}
                 cart={cart}
                 cartTotal={cartTotal}
                 primaryColor={primaryColor}
@@ -275,7 +296,7 @@ export default function StoreMenu() {
       )}
 
       {/* Product customization respects linked complement groups. The server recalculates every price. */}
-      {selectedProduct && <ProductCustomizer
+      {modeAvailable && selectedProduct && <ProductCustomizer
         key={selectedProduct.id}
         product={selectedProduct}
         groups={complementGroups}
@@ -290,7 +311,7 @@ export default function StoreMenu() {
   );
 }
 
-function ProductCard({ product, primaryColor, onAdd, onSelect }) {
+function ProductCard({ product, primaryColor, onAdd, onSelect, canOrder=true }) {
   return (
     <div className="flex gap-3 rounded-xl border border-slate-100 bg-white p-3 transition hover:shadow-md">
       <button onClick={onSelect} className="flex-1 text-left min-w-0">
@@ -303,7 +324,7 @@ function ProductCard({ product, primaryColor, onAdd, onSelect }) {
           {product.image_url && <img src={product.image_url} alt={product.name} className="w-16 h-16 rounded-lg object-cover shrink-0" />}
         </div>
       </button>
-      <button onClick={onAdd} disabled={!product.available} className="shrink-0 self-end w-8 h-8 rounded-lg flex items-center justify-center text-white disabled:opacity-30" style={{ background: primaryColor }}>
+      <button onClick={onAdd} disabled={!canOrder||!product.available} className="shrink-0 self-end w-8 h-8 rounded-lg flex items-center justify-center text-white disabled:opacity-30" style={{ background: primaryColor }}>
         <Plus className="h-4 w-4" />
       </button>
     </div>
