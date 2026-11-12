@@ -57,7 +57,7 @@ export default function PosCustomerForm({
           <Field label="Número" required><input maxLength={50} value={customer.number} onChange={e=>change("number",e.target.value)} placeholder="Nº" className={"mt-1 "+inputClass}/></Field>
           <Field label="Complemento"><input maxLength={250} value={customer.reference} onChange={e=>change("reference",e.target.value)} placeholder="Apto / referência" className={"mt-1 "+inputClass}/></Field>
         </div>
-        <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={customer.default_address} onChange={e=>change("default_address",e.target.checked)} className="accent-cyan-400"/> Usar como endereço padrão nesta venda</label>
+        {customer.customer_record_id && <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={customer.default_address} onChange={e=>change("default_address",e.target.checked)} className="accent-cyan-400"/> Atualizar o endereço padrão deste cliente</label>}
       </div>}
       {!isTable&&<Field label="Agendar pedido (opcional)">
         <div className="relative mt-1"><CalendarClock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500"/><input type="datetime-local" value={customer.scheduled_at} onChange={e=>change("scheduled_at",e.target.value)} className={inputClass+" pl-10 [color-scheme:dark]"}/></div>

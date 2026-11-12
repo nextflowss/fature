@@ -134,7 +134,16 @@ export default async function(req: Request): Promise<Response> {
       client_request_id:requestId,request_fingerprint:fingerprint,
     };
     const sale=await client.entities.PosSale.create(record);
-    return json({ok:true,sale,total:totals.total,created:true});
+    let addressUpdated=false;
+    if (mode==="delivery"&&body.customer?.default_address===true&&body.customer?.customer_record_id) {
+      try {
+        const updated=await client.entities.Customer.updateMany({
+          id:safe(body.customer.customer_record_id,110),organization_id:org,phone:customer.phone,
+        },{$set:{district:customer.district,street:customer.street,number:customer.number,reference:customer.reference,city:customer.city,postal_code:customer.postal_code}});
+        addressUpdated=updated.updated===1;
+      } catch(e) {console.error("pos_default_address_update_failed",e);}
+    }
+    return json({ok:true,sale,total:totals.total,created:true,address_updated:addressUpdated});
   } catch(e) {
     if (e instanceof OrderValidationError) return json({error:e.message},e.status||400);
     console.error("managePosSale failed",e);

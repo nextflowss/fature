@@ -302,6 +302,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
       const found=asArray(res)[0];
       if(!found){toast.info("Cliente não encontrado. Preencha os dados para continuar.");return;}
       update(d=>({...d,customer:{...d.customer,name:found.name||d.customer.name,phone:found.phone||d.customer.phone,
+        customer_record_id:found.id,default_address:false,
         district:found.district||d.customer.district,street:found.street||d.customer.street,
         number:found.number||d.customer.number,reference:found.reference||d.customer.reference,
         city:found.city||d.customer.city,postal_code:found.postal_code||d.customer.postal_code,
