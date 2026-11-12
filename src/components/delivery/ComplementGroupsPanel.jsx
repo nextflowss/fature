@@ -94,7 +94,7 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
               <select aria-label={"Pausa "+option.name} value={isTimedPause(option)?"timed":option.active===false?"paused":"active"}
                 onChange={e=>{
                   const action=e.target.value;
-                  changeOption(option.id, action==="paused"?{active:false,paused_until:""}:action==="1h"?{active:true,paused_until:new Date(Date.now()+3600000).toISOString()}:action==="3h"?{active:true,paused_until:new Date(Date.now()+10800000).toISOString()}:{active:true,paused_until:""});
+                  changeOption(option.id, action==="paused"?{active:false,paused_until:"1970-01-01T00:00:00.000Z"}:action==="1h"?{active:true,paused_until:new Date(Date.now()+3600000).toISOString()}:action==="3h"?{active:true,paused_until:new Date(Date.now()+10800000).toISOString()}:{active:true,paused_until:"1970-01-01T00:00:00.000Z"});
                 }}
                 className="rounded-lg border border-white/10 bg-black px-2 py-2 text-xs text-slate-200">
                 <option value="active">Disponível</option><option value="paused">Pausar</option><option value="1h">Pausa 1h</option><option value="3h">Pausa 3h</option>{isTimedPause(option)&&<option value="timed">Pausa temporária ativa</option>}
