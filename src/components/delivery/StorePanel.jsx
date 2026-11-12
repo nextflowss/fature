@@ -89,7 +89,7 @@ export function createStorePanel(ctx) {
                   <span className="text-xs text-slate-500 whitespace-nowrap">/</span>
                   <input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))} placeholder="minha-loja" className="flex-1 min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
                 </div>
-                {form.slug && <p className="mt-1 text-[11px] text-cyan-300/70">Pedido online: {window.location.origin}/{form.slug} · Mesa: {window.location.origin}/{form.slug}/mesa</p>}
+                {form.slug && <p className="mt-1 text-[11px] text-cyan-300/70">Pedido online: https://nextdeliverycontrol.base44.app/{form.slug} · Mesa: https://nextdeliverycontrol.base44.app/{form.slug}/mesa</p>}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Telefone</label>

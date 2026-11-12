@@ -32,7 +32,9 @@ export default function OnlineChannelControl({organizationId,currentUser,compact
   const state=effectiveChannels(profile);
   const slug=String(profile?.slug||"").trim();
   const links=useMemo(()=>{
-    const base=window.location.origin.replace(/\/$/,"");
+    // The public published app origin is stable even when the admin is using
+    // a temporary Base44 preview domain.
+    const base=(import.meta.env.VITE_PUBLIC_STORE_ORIGIN||"https://nextdeliverycontrol.base44.app").replace(/\/$/,"");
     return {delivery:slug?base+"/"+slug:"",table:slug?base+"/"+slug+"/mesa":""};
   },[slug]);
   const copy=async url=>{
@@ -75,9 +77,11 @@ export default function OnlineChannelControl({organizationId,currentUser,compact
         <h3 className="flex items-center gap-2 text-sm font-bold text-white"><CirclePause className="h-4 w-4 text-cyan-300"/>Funcionamento do cardápio online</h3>
         <p className="mt-1 text-[11px] leading-5 text-slate-400">Fechamento apenas dos canais próprios. PDV e pedidos já recebidos permanecem funcionando.</p>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <AvailabilityPill label="Delivery" open={state.delivery}/>
-          <AvailabilityPill label="Retirada" open={state.pickup}/>
-          <AvailabilityPill label="Mesa" open={state.table}/>
+          {query.isLoading?<span className="text-xs text-slate-500">Conferindo funcionamento...</span>:<>
+            <AvailabilityPill label="Delivery" open={state.delivery}/>
+            <AvailabilityPill label="Retirada" open={state.pickup}/>
+            <AvailabilityPill label="Mesa" open={state.table}/>
+          </>}
         </div>
       </div>
       {canEdit&&<div className="relative">
