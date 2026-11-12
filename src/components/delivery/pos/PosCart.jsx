@@ -1,16 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BadgeCheck, CheckCircle2, CreditCard, Minus, Plus, Receipt, ShoppingCart, Trash2, Pencil, Send, Wallet, Tag, AlertTriangle } from "lucide-react";
 import { PAYMENT_METHODS, inputClass, money, cents } from "./posModel.mjs";
 
 const smallBtn="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-40";
 export default function PosCart({
   draft, onChange, onQuantity, onRemove, onEdit, totals, onSave, onSend, onFinalize,
-  onClear, saving, canOperate, tableDirty, stockAlert, onReview,
+  onClear, saving, canOperate, tableDirty, stockAlert, onReview, onValidateCoupon, couponBusy,
 }) {
   const [showCoupon,setShowCoupon]=useState(false);
   const [couponInput,setCouponInput]=useState("");
   const [couponFeedback,setCouponFeedback]=useState("");
   const [confirmReceived,setConfirmReceived]=useState(false);
+  useEffect(()=>{setCouponInput(draft.coupon_code||"");setCouponFeedback("");setConfirmReceived(false);},[draft.id]);
   const isTable=draft.mode==="table";
   const isDelivery=draft.mode==="delivery";
   const items=draft.items;
@@ -74,8 +75,9 @@ export default function PosCart({
     </div>
     <div className="rounded-2xl border border-white/10 bg-[#151922] p-3 sm:p-4">
       <button onClick={()=>setShowCoupon(v=>!v)} className="flex w-full items-center justify-between text-left text-sm font-semibold text-white"><span className="flex items-center gap-2"><Tag className="h-4 w-4 text-cyan-300"/>Cupom</span><span className="text-xs font-normal text-slate-500">{showCoupon?"Ocultar":"Expandir"}</span></button>
-      {showCoupon&&<div className="mt-3 flex gap-2"><input placeholder="Código promocional" value={couponInput} onChange={e=>{setCouponInput(e.target.value);setCouponFeedback("");}} className={inputClass}/><button type="button" onClick={()=>setCouponFeedback("Cupons precisam ser cadastrados e validados no servidor. Nenhum desconto foi aplicado.")} className={smallBtn+" border-white/15 bg-white/5 text-slate-200"}>Validar</button></div>}
+      {showCoupon&&<div className="mt-3 flex gap-2"><input placeholder="Código promocional" value={couponInput} onChange={e=>{setCouponInput(e.target.value.toUpperCase());setCouponFeedback("");onChange({coupon_code:"",coupon_discount:0});}} className={inputClass}/><button type="button" onClick={async()=>{try{const result=await onValidateCoupon(couponInput);if(result){setCouponFeedback("Cupom aplicado: - "+money.format(result.discount));}}catch(e){setCouponFeedback(e?.message||"Falha na validação.");}}} disabled={couponBusy||!couponInput.trim()||!items.length} className={smallBtn+" border-white/15 bg-white/5 text-slate-200"}>Validar</button></div>}
       {couponFeedback&&<p className="mt-2 text-xs text-amber-200">{couponFeedback}</p>}
+      {draft.coupon_code&&<p className="mt-2 text-xs font-semibold text-emerald-300">Cupom {draft.coupon_code} válido: - {money.format(draft.coupon_discount||0)}</p>}
       <div className="mt-4 border-t border-white/10 pt-3">
         <div className="grid grid-cols-2 gap-2">
           <label className="block text-[11px] font-semibold text-slate-400">Desconto (R$)<input disabled={!canOperate} inputMode="decimal" value={draft.discount} onChange={e=>change({discount:e.target.value})} placeholder="0,00" className={inputClass+" mt-1"}/></label>
@@ -85,7 +87,7 @@ export default function PosCart({
         <div className="mt-3 space-y-1.5 text-xs text-slate-400">
           <div className="flex justify-between"><span>Subtotal</span><span>{money.format(totals.subtotal||0)}</span></div>
           {isDelivery&&<div className="flex justify-between"><span>Entrega</span><span>{money.format(totals.deliveryFee||0)}</span></div>}
-          <div className="flex justify-between"><span>Desconto</span><span>- {money.format(totals.discount||0)}</span></div>
+          <div className="flex justify-between"><span>Desconto total</span><span>- {money.format(totals.discount||0)}</span></div>
           <div className="flex justify-between"><span>Acréscimo</span><span>{money.format(totals.extraFee||0)}</span></div>
           <div className="flex items-baseline justify-between border-t border-white/10 pt-3"><strong className="text-sm text-white">Total</strong><strong className="text-xl text-emerald-300">{totals.error?"Verificar valores":money.format(total)}</strong></div>
           {totals.error&&<p className="text-rose-300">{totals.error}</p>}

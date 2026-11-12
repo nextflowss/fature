@@ -36,7 +36,7 @@ export function pricePreview(items, /** @type {{discount?:string|number,delivery
 export const cleanPhone = phone => String(phone || "").replace(/\D/g, "");
 export const newCustomer = () => ({ name:"", phone:"", district:"", street:"", number:"", reference:"", city:"", postal_code:"", birthday:"", email:"", cpf:"", scheduled_at:"", table_label:"", default_address:false });
 export const createDraft = (id) => ({
-  id, mode:"counter", customer:newCustomer(), items:[], notes:"", discount:"", extra_fee:"",
+  id, mode:"counter", customer:newCustomer(), items:[], notes:"", discount:"", extra_fee:"", coupon_code:"", coupon_discount:0,
   payment_method:"Dinheiro", payment_parts:[], cash_received:"", savedTable:null, saleRequestId:null,
 });
 
