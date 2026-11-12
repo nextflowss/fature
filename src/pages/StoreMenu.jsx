@@ -112,7 +112,7 @@ export default function StoreMenu({mode="online"}) {
         )}
         {store?.banner_url&&<div className="absolute inset-0 bg-black/40" />}
         <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6">
-          <div className="mx-auto max-w-3xl flex items-end gap-4">
+          <div className="mx-auto max-w-5xl flex items-end gap-4">
             <div className={"flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-lg sm:h-20 sm:w-20 "+(design.logo_background_mode==="solid"?"border border-white/30":"")} style={{backgroundColor:design.logo_background_mode==="solid"?design.logo_background_color:"transparent"}}>
               {store?.logo_url?<img src={store.logo_url} alt={store.display_name} className="h-full w-full object-contain"/>:<span className="text-2xl font-black" style={{color:design.logo_background_mode==="solid"?contrastText(design.logo_background_color):design.header_text_color}}>{store?.display_name?.charAt(0)||"N"}</span>}
             </div>
@@ -174,10 +174,10 @@ export default function StoreMenu({mode="online"}) {
         {/* Featured */}
         {!search && activeCategory === "all" && featuredProducts.length > 0 && (
           <div className="mb-6">
-            <h2 className="text-sm font-bold text-slate-800 mb-3">Destaques</h2>
-            <div className="grid grid-cols-2 gap-3">
+            <h2 className="mb-3 rounded-xl px-3 py-2 text-sm font-bold" style={categoryStyle}>Destaques</h2>
+            <div className={listGridClass}>
               {featuredProducts.slice(0, 4).map((product) => (
-                <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => modeAvailable&&product.available&&setSelectedProduct(product)} canOrder={modeAvailable} />
+                <StorefrontProductCard key={product.id} product={product} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
               ))}
             </div>
           </div>
@@ -189,18 +189,18 @@ export default function StoreMenu({mode="online"}) {
           if (catProducts.length === 0) return null;
           return (
             <div key={category.id} className="mb-6">
-              <h2 className="text-base font-bold text-slate-800 mb-3">{category.name}</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <h2 className="mb-3 rounded-xl px-3 py-2 text-base font-bold" style={categoryStyle}>{category.name}</h2>
+              <div className={listGridClass}>
                 {catProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => modeAvailable&&product.available&&setSelectedProduct(product)} canOrder={modeAvailable} />
+                  <StorefrontProductCard key={product.id} product={product} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
                 ))}
               </div>
             </div>
           );
         }) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={listGridClass}>
             {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} primaryColor={primaryColor} onAdd={() => handleQuickAdd(product)} onSelect={() => modeAvailable&&product.available&&setSelectedProduct(product)} canOrder={modeAvailable} />
+              <StorefrontProductCard key={product.id} product={product} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
             ))}
           </div>
         )}
@@ -217,7 +217,7 @@ export default function StoreMenu({mode="online"}) {
       {cartCount > 0 && modeAvailable && (
         <div className="fixed bottom-0 left-0 right-0 z-40 p-4">
           <div className="mx-auto max-w-3xl">
-            <button onClick={() => setCartOpen(true)} className="w-full flex items-center justify-between rounded-xl px-4 py-3 text-white font-bold shadow-lg" style={{ background: primaryColor }}>
+            <button onClick={() => setCartOpen(true)} className="flex w-full items-center justify-between rounded-xl px-4 py-3 font-bold shadow-lg" style={{background:primaryColor,color:buttonText}}>
               <span className="flex items-center gap-2"><ShoppingCart className="h-5 w-5" />{cartCount} {cartCount === 1 ? "item" : "itens"}</span>
               <span>{money.format(cartTotal)}</span>
             </button>
@@ -260,7 +260,7 @@ export default function StoreMenu({mode="online"}) {
                   <span className="text-slate-500">Total</span>
                   <strong className="text-lg text-slate-800">{money.format(cartTotal)}</strong>
                 </div>
-                <button disabled={!modeAvailable} onClick={() => setCheckoutOpen(true)} className="w-full rounded-xl py-3 text-white font-bold text-sm disabled:opacity-40" style={{ background: primaryColor }}>
+                <button disabled={!modeAvailable} onClick={() => setCheckoutOpen(true)} className="w-full rounded-xl py-3 font-bold text-sm disabled:opacity-40" style={{background:primaryColor,color:buttonText}}>
                   Finalizar pedido
                 </button>
               </div>
