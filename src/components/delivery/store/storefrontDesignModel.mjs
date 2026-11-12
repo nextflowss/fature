@@ -29,7 +29,7 @@ export const BRANDING_FIELDS = Object.freeze([...COLOR_FIELDS,
 export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 export function effectiveStorefrontDesign(profile = {}) {
   const input = profile || {};
-  const out = { ...STOREFRONT_DEFAULTS };
+  const out = /** @type {Record<string, any>} */ ({ ...STOREFRONT_DEFAULTS });
   for (const key of COLOR_FIELDS) if (typeof input[key] === "string" && HEX_COLOR.test(input[key])) out[key] = input[key];
   for (const key of ["logo_url","banner_url","page_background_url"]) {
     if (typeof input[key] === "string") out[key] = input[key];

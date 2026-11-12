@@ -68,7 +68,7 @@ test("public API exposes the theme plus sorted groups and options",()=>{
   for(const key of ["logo_url","banner_url","menu_layout","logo_background_mode","category_background_color","welcome_message","page_background_url","header_text_color"]){
     assert.match(src,new RegExp(key+": profile\\."+key));
   }
-  assert.match(src,/sort\\(\\(a,b\\)=>Number\\(a.sort_order\\|\\|0\\)/);
+  assert.ok(src.includes("sort((a,b)=>Number(a.sort_order||0)"));
 });
 test("storefront supports both layouts and product cards no longer contain plus button",()=>{
   const src=fs.readFileSync("src/pages/StoreMenu.jsx","utf8");
