@@ -27,11 +27,11 @@ function QRPreview({pairing}){
  if(!validQR&&!qrText&&!code)return <p className="rounded-xl border border-white/10 bg-black/20 p-4 text-xs text-slate-400">Conexão iniciada. Se o QR Code não aparecer, clique em <strong className="text-white">Atualizar status</strong> ou gere um novo código.</p>;
  return <div className="space-y-3 rounded-xl border border-cyan-300/15 bg-cyan-300/[0.04] p-4">
    {validQR&&<div className="flex flex-col items-center gap-3">
-     <img src={qr} alt="QR Code de pareamento WhatsApp" className="h-60 w-60 rounded-xl bg-white p-2 sm:h-64 sm:w-64"/>
+     <img src={qr} alt="QR Code de pareamento WhatsApp" className="aspect-square h-auto w-full max-w-[240px] rounded-xl bg-white p-2 sm:max-w-[256px]"/>
      <p className="max-w-sm text-center text-xs leading-5 text-slate-400">No WhatsApp, abra <strong>Aparelhos conectados</strong>, toque em <strong>Conectar aparelho</strong> e leia o código.</p>
    </div>}
    {!validQR&&qrText&&<div className="flex flex-col items-center gap-3">
-     <div className="rounded-xl bg-white p-3"><QRCodeSVG value={qrText} size={232} marginSize={1}/></div>
+     <div className="w-full max-w-[256px] rounded-xl bg-white p-3"><QRCodeSVG value={qrText} size={232} marginSize={1} className="h-auto w-full max-w-full"/></div>
      <p className="max-w-sm text-center text-xs leading-5 text-slate-400">No WhatsApp, abra <strong>Aparelhos conectados</strong>, toque em <strong>Conectar aparelho</strong> e escaneie o QR Code.</p>
    </div>}
    {code&&<div className="flex flex-col items-center gap-2">
@@ -129,11 +129,11 @@ export default function NexWhatsAppPanel({organizationId}){
  const details=stateInfo[status]||stateInfo.disconnected;
  const hasInstance=Boolean(data?.connection);
  const canProvision=data?.provisioningConfigured===true;
- return <section className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-white/10 bg-[#151923] p-4 sm:p-5">
-   <header className="flex flex-wrap items-start justify-between gap-3">
-     <div className="flex items-start gap-3">
-       <div className="rounded-xl bg-emerald-400/10 p-2.5 text-emerald-300"><MessageCircle className="h-5 w-5"/></div>
-       <div><h3 className="text-base font-bold text-white">Conexão do WhatsApp</h3>
+ return <section className="nd-page mx-auto max-w-3xl space-y-3 rounded-xl border border-white/10 bg-[#151923] p-3 sm:space-y-4 sm:rounded-2xl sm:p-5">
+   <header className="flex min-w-0 flex-wrap items-start justify-between gap-2 sm:gap-3">
+     <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
+       <div className="shrink-0 rounded-xl bg-emerald-400/10 p-2.5 text-emerald-300"><MessageCircle className="h-5 w-5"/></div>
+       <div className="min-w-0"><h3 className="text-sm font-bold text-white sm:text-base">Conexão do WhatsApp</h3>
          <p className="mt-1 max-w-xl text-xs leading-5 text-slate-400">Uma instância UAZAPI exclusiva para esta empresa. O pareamento é feito por QR Code ou código, sem compartilhar tokens.</p>
        </div>
      </div>
@@ -146,10 +146,10 @@ export default function NexWhatsAppPanel({organizationId}){
    {data&&!canProvision&&!hasInstance&&<div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-200">
      A conexão automática ainda precisa ser habilitada pelo administrador da plataforma: servidor UAZAPI, token administrativo e chave de criptografia. O cliente não precisa preencher essas credenciais.
    </div>}
-   {hasInstance&&<div className="grid gap-2 sm:grid-cols-3">
-     <div className="rounded-xl border border-white/10 bg-black/20 p-3"><p className="text-[11px] text-slate-400">Provedor</p><p className="mt-1 text-sm font-bold text-white">UAZAPI</p></div>
-     <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3"><p className="text-[11px] text-slate-400">Instância</p><p className="mt-1 truncate text-sm font-bold text-white" title={data.connection.instanceName}>{data.connection.instanceName||"—"}</p></div>
-     <div className="rounded-xl border border-white/10 bg-black/20 p-3"><p className="text-[11px] text-slate-400">Número</p><p className="mt-1 text-sm font-bold text-white">{data.connection.numberLast4?"Final "+data.connection.numberLast4:"Aguardando pareamento"}</p></div>
+   {hasInstance&&<div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
+     <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-2.5 sm:p-3"><p className="text-[11px] text-slate-400">Provedor</p><p className="mt-1 text-sm font-bold text-white">UAZAPI</p></div>
+     <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-2.5 sm:p-3"><p className="text-[11px] text-slate-400">Número</p><p className="mt-1 truncate text-sm font-bold text-white">{data.connection.numberLast4?"Final "+data.connection.numberLast4:"Aguardando pareamento"}</p></div>
+     <div className="col-span-2 min-w-0 rounded-xl border border-white/10 bg-black/20 p-2.5 sm:col-span-1 sm:p-3"><p className="text-[11px] text-slate-400">Instância</p><p className="mt-1 truncate text-sm font-bold text-white" title={data.connection.instanceName}>{data.connection.instanceName||"—"}</p></div>
    </div>}
    {!hasInstance&&canProvision&&<div className="rounded-xl border border-white/10 bg-black/20 p-4">
      <p className="text-sm font-semibold text-white">Conectar o número desta empresa</p>
@@ -158,9 +158,9 @@ export default function NexWhatsAppPanel({organizationId}){
    </div>}
    {hasInstance&&!connected&&<div className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
      <p className="text-sm font-semibold text-white">Vincular WhatsApp à instância</p>
-     <div className="flex flex-wrap gap-2">
-       <button disabled={Boolean(busy)} onClick={()=>{setShowPhone(false);void act("connect",{mode:"qr"});}} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-cyan-300 px-3 text-xs font-bold text-slate-950 disabled:opacity-40"><QrCode className="h-4 w-4"/>Gerar QR Code</button>
-       <button disabled={Boolean(busy)} onClick={()=>setShowPhone(v=>!v)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-bold text-slate-200 disabled:opacity-40"><Link2 className="h-4 w-4"/>Usar código</button>
+     <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+       <button disabled={Boolean(busy)} onClick={()=>{setShowPhone(false);void act("connect",{mode:"qr"});}} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-2 text-xs font-bold text-slate-950 disabled:opacity-40 sm:px-3"><QrCode className="h-4 w-4"/>Gerar QR Code</button>
+       <button disabled={Boolean(busy)} onClick={()=>setShowPhone(v=>!v)} className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-white/15 px-2 text-xs font-bold text-slate-200 disabled:opacity-40 sm:px-3"><Link2 className="h-4 w-4"/>Usar código</button>
      </div>
      {showPhone&&<div className="flex flex-col gap-2 sm:flex-row">
        <input inputMode="tel" maxLength={19} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Ex.: 5598999999999" aria-label="Número para pareamento" className={input}/>
@@ -175,10 +175,10 @@ export default function NexWhatsAppPanel({organizationId}){
    {data?.warning&&<p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{data.warning}</p>}
    {data?.connection?.lastError&&<p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">Última falha: {data.connection.lastError}</p>}
    <div className="flex flex-wrap gap-2">
-     <button disabled={Boolean(busy)||loading||!data} onClick={()=>void refresh(false)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-semibold text-slate-200 disabled:opacity-40">
+     <button disabled={Boolean(busy)||loading||!data} onClick={()=>void refresh(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-semibold text-slate-200 disabled:opacity-40">
        <RefreshCcw className={"h-4 w-4 "+(busy==="refresh"?"animate-spin":"")}/>Atualizar status
      </button>
-     {hasInstance&&!["disconnected","pending"].includes(status)&&<button disabled={Boolean(busy)} onClick={disconnect} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 text-xs font-semibold text-rose-300 disabled:opacity-40"><Unplug className="h-4 w-4"/>Desconectar</button>}
+     {hasInstance&&!["disconnected","pending"].includes(status)&&<button disabled={Boolean(busy)} onClick={disconnect} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 text-xs font-semibold text-rose-300 disabled:opacity-40"><Unplug className="h-4 w-4"/>Desconectar</button>}
    </div>
    <p className="flex items-start gap-2 border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-500">
      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0"/>A conexão é independente do Next OS e pertence somente à empresa selecionada. Nenhuma credencial aparece aqui. Use um número WhatsApp Business dedicado.
