@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { nextNativeStatus } from './nativeTransition.mjs';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -25,7 +26,8 @@ export default async function(req: Request): Promise<Response> {
     if (source === 'native') {
       if (!nextStatus[expected]) return Response.json({ error: 'Etapa inválida.' }, { status: 400 });
       if (record.status !== expected) return Response.json({ error: 'O pedido mudou. Atualize a fila.' }, { status: 409 });
-      const next = expected === 'ready' && record.fulfillment_type === 'delivery' ? 'out_for_delivery' : nextStatus[expected];
+      const next = nextNativeStatus(expected, record.fulfillment_type);
+      if (!next) return Response.json({ error: 'Transição de preparo inválida.' }, { status: 400 });
       patch = { status: next,
         ...(next === 'preparing' ? { prep_started_at: now } : {}),
         ...(next === 'ready' ? { ready_at: now } : {}),
