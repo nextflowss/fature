@@ -1,0 +1,278 @@
+{
+  "status": "PENDING_EXPLICIT_PUBLICATION_APPROVAL",
+  "organization_id": "nextflows",
+  "instructions": "Publish reviewed frontend first. Re-read records and compare before values. Temporarily pause affected products during migration. Apply group and product changes, restore previous availability, verify totals. Roll back before values if any verification fails. Never change historical orders.",
+  "changes": [
+    {
+      "product_id": "6af5cddcd13dda2e63973f52",
+      "group_id": "6af5cdff85f753dda7bd7e3d",
+      "product_name": "Mini Salgados",
+      "before": {
+        "product_price": 0.7,
+        "available": true,
+        "group_name": "Mini Salgados — quantidade (valores finais: 1un R$ 0,70; 50un R$ 30; 100un R$ 60)",
+        "options": [
+          {
+            "id": "quantidade_mini_3",
+            "name": "Cento (100un) — total R$ 60,00",
+            "price": 59.3,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "quantidade_mini_2",
+            "name": "Meio Cento (50un) — total R$ 30,00",
+            "price": 29.3,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          },
+          {
+            "id": "quantidade_mini_1",
+            "name": "Mini Salgado UN — total R$ 0,70",
+            "price": 0,
+            "active": true,
+            "sort_order": 3,
+            "paused_until": null
+          }
+        ]
+      },
+      "after": {
+        "product_price": 0,
+        "available": true,
+        "group_name": "Mini Salgados — quantidade",
+        "options": [
+          {
+            "id": "quantidade_mini_3",
+            "name": "Cento (100un)",
+            "price": 60,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "quantidade_mini_2",
+            "name": "Meio Cento (50un)",
+            "price": 30,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          },
+          {
+            "id": "quantidade_mini_1",
+            "name": "Mini Salgado UN",
+            "price": 0.7,
+            "active": true,
+            "sort_order": 3,
+            "paused_until": null
+          }
+        ]
+      }
+    },
+    {
+      "product_id": "6af5cddcd13dda2e63973f64",
+      "group_id": "6af5cdff85f753dda7bd7e46",
+      "product_name": "Creme de Galinha",
+      "before": {
+        "product_price": 8,
+        "available": true,
+        "group_name": "Creme de Galinha — tamanho da porção",
+        "options": [
+          {
+            "id": "creme_galinha_porcao_2",
+            "name": "Porção Grande 500ml — total R$ 14,00",
+            "price": 6,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "creme_galinha_porcao_1",
+            "name": "Porção Média 250ml — total R$ 8,00",
+            "price": 0,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          }
+        ]
+      },
+      "after": {
+        "product_price": 0,
+        "available": true,
+        "group_name": "Creme de Galinha — tamanho da porção",
+        "options": [
+          {
+            "id": "creme_galinha_porcao_2",
+            "name": "Porção Grande 500ml",
+            "price": 14,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "creme_galinha_porcao_1",
+            "name": "Porção Média 250ml",
+            "price": 8,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          }
+        ]
+      }
+    },
+    {
+      "product_id": "6af5cddcd13dda2e63973f65",
+      "group_id": "6af5cdff85f753dda7bd7e47",
+      "product_name": "Mingau de Milho",
+      "before": {
+        "product_price": 8,
+        "available": true,
+        "group_name": "Mingau de Milho — tamanho da porção",
+        "options": [
+          {
+            "id": "mingau_milho_porcao_2",
+            "name": "Porção Grande 500ml — total R$ 14,00",
+            "price": 6,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "mingau_milho_porcao_1",
+            "name": "Porção Média 250ml — total R$ 8,00",
+            "price": 0,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          }
+        ]
+      },
+      "after": {
+        "product_price": 0,
+        "available": true,
+        "group_name": "Mingau de Milho — tamanho da porção",
+        "options": [
+          {
+            "id": "mingau_milho_porcao_2",
+            "name": "Porção Grande 500ml",
+            "price": 14,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "mingau_milho_porcao_1",
+            "name": "Porção Média 250ml",
+            "price": 8,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          }
+        ]
+      }
+    },
+    {
+      "product_id": "6af5cddcd13dda2e63973f66",
+      "group_id": "6af5cdff85f753dda7bd7e48",
+      "product_name": "Caldo de Ovos",
+      "before": {
+        "product_price": 8,
+        "available": true,
+        "group_name": "Caldo de Ovos — tamanho da porção",
+        "options": [
+          {
+            "id": "caldo_ovos_porcao_2",
+            "name": "Porção Grande 500ml — total R$ 13,00",
+            "price": 5,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "caldo_ovos_porcao_1",
+            "name": "Porção Média 250ml — total R$ 8,00",
+            "price": 0,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          }
+        ]
+      },
+      "after": {
+        "product_price": 0,
+        "available": true,
+        "group_name": "Caldo de Ovos — tamanho da porção",
+        "options": [
+          {
+            "id": "caldo_ovos_porcao_2",
+            "name": "Porção Grande 500ml",
+            "price": 13,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "caldo_ovos_porcao_1",
+            "name": "Porção Média 250ml",
+            "price": 8,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          }
+        ]
+      }
+    },
+    {
+      "product_id": "6af5cddcd13dda2e63973f67",
+      "group_id": "6af5cdff85f753dda7bd7e49",
+      "product_name": "Vatapá",
+      "before": {
+        "product_price": 8,
+        "available": true,
+        "group_name": "Vatapá — tamanho da porção",
+        "options": [
+          {
+            "id": "vatapa_porcao_2",
+            "name": "Porção Grande 500ml — total R$ 14,00",
+            "price": 6,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "vatapa_porcao_1",
+            "name": "Porção Pequena 250ml — total R$ 8,00",
+            "price": 0,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          }
+        ]
+      },
+      "after": {
+        "product_price": 0,
+        "available": true,
+        "group_name": "Vatapá — tamanho da porção",
+        "options": [
+          {
+            "id": "vatapa_porcao_2",
+            "name": "Porção Grande 500ml",
+            "price": 14,
+            "active": true,
+            "sort_order": 1,
+            "paused_until": null
+          },
+          {
+            "id": "vatapa_porcao_1",
+            "name": "Porção Pequena 250ml",
+            "price": 8,
+            "active": true,
+            "sort_order": 2,
+            "paused_until": null
+          }
+        ]
+      }
+    }
+  ]
+}
