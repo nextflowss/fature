@@ -3,11 +3,12 @@ import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
 import {
-  Bot,Brain,Check,ChevronRight,Edit3,MessageCircle,Phone,
+  Bot,Brain,Check,ChevronRight,Edit3,MessageCircle,
   RotateCcw,Save,Send,ShieldCheck,Sparkles,Trash2,WifiOff,X
 } from "lucide-react";
 import {NEX_DEFAULTS,NEX_TONE_LABELS,nexGreeting,nexName} from "./nexModel.mjs";
 import {useTenantPermissions} from "../users/useTenantPermissions.js";
+import NexWhatsAppPanel from "./NexWhatsAppPanel";
 
 const input="mt-1 w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1017] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50 disabled:opacity-50";
 const errorMessage=e=>e?.response?.data?.error||e?.message||"Não foi possível concluir esta operação.";
@@ -72,7 +73,7 @@ function ProfileEditor({initial,storeName,onSave,saving,onCancel=()=>{},firstTim
          </div>
          <p className="mt-3 text-xs leading-5 text-slate-500">O nome pode ser alterado depois, inclusive ensinando o Nex pelo chat do administrador.</p>
          <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-[11px] leading-5 text-amber-100">
-           <WifiOff className="h-4 w-4 shrink-0"/>WhatsApp ainda não conectado nesta implantação
+           <WifiOff className="h-4 w-4 shrink-0"/>Conecte seu WhatsApp pela aba WhatsApp depois de salvar.
          </div>
        </div>
      </div>
@@ -317,17 +318,6 @@ export default function NexPanel({organizationId,currentUser}){
    </nav>
    {tab==="learning"&&<LearningPanel organizationId={organizationId} profile={profile} data={data} refresh={refresh}/>}
    {tab==="preview"&&<PreviewPanel key={organizationId} organizationId={organizationId} profile={profile} storeName={storeName}/>}
-   {tab==="whatsapp"&&<section className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-white/10 bg-[#151923] p-4 sm:p-5">
-     <div className="flex items-start gap-3"><Phone className="mt-0.5 h-5 w-5 text-emerald-300"/><div><h3 className="text-sm font-bold text-white">WhatsApp do atendente</h3>
-       <p className="mt-1 text-xs leading-5 text-slate-400">Cada empresa precisa conectar sua própria instância para receber e responder mensagens.</p></div></div>
-     <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-100">
-       <p className="flex items-center gap-2 font-bold"><WifiOff className="h-4 w-4"/>Não conectado</p>
-       <p className="mt-1">O Nex já pode ser personalizado e treinado aqui. A integração de envio e recebimento com o provedor UAZAPI ainda requer uma instância autenticada e configuração segura do webhook.</p>
-     </div>
-     <div className="rounded-xl border border-white/10 bg-black/20 p-3 text-xs text-slate-300">
-       <strong className="block text-white">Número informado:</strong><span className="mt-1 block">{profile.whatsapp_phone||"Nenhum"}</span>
-       <p className="mt-3 text-[11px] leading-5 text-slate-500">Salvar um número não ativa o atendimento. Nenhum token do WhatsApp é solicitado nem exibido nesta tela.</p>
-     </div>
-   </section>}
+   {tab==="whatsapp"&&<NexWhatsAppPanel key={organizationId} organizationId={organizationId}/>}
  </div>;
 }
