@@ -56,7 +56,7 @@ export function createStorePanel(ctx) {
     }, [profile]);
 
     const save = useMutation({
-      mutationFn: async (data) => {
+      mutationFn: async (/** @type {any} */ data) => {
         if(!canEdit)throw new Error("Somente administradores podem editar a loja.");
         const { id, ...rest } = data;
         if (id) return base44.entities.StoreProfile.update(id, rest);
