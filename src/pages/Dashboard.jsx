@@ -21,6 +21,7 @@ import ProductsPanel from "@/components/delivery/ProductsPanel";
 import StorePanel from "@/components/delivery/StorePanel";
 import SettingsErrorBoundary from "@/components/delivery/store/SettingsErrorBoundary";
 import NexPanel from "@/components/delivery/nex/NexPanel";
+import IntegrationsWorkspace from "@/components/delivery/IntegrationsWorkspace";
 import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
 import PosPanel from "@/components/delivery/PosPanel";
 import PosReportPanel from "@/components/delivery/PosReportPanel";
@@ -1707,7 +1708,7 @@ export default function Dashboard() {
     products: () => <ProductsPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     store: () => <SettingsErrorBoundary key={selectedOrganization}><StorePanel selectedOrganization={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
     nex: () => <SettingsErrorBoundary key={"nex:"+selectedOrganization}><NexPanel organizationId={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
-    integration: renderIntegration,
+    integration: () => <SettingsErrorBoundary key={"integrations:"+selectedOrganization}><IntegrationsWorkspace organizationId={selectedOrganization} currentUser={currentUser} renderInstaDelivery={renderIntegration}/></SettingsErrorBoundary>,
   };
 
   const navigateFromMenu = (id) => {
