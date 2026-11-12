@@ -19,7 +19,8 @@ export default async function(req: Request): Promise<Response> {
     const customerPhone = String(body.customer_phone || "").replace(/\D/g, "");
     const items = Array.isArray(body.items) ? body.items : [];
     const paymentMethod = clean(body.payment_method, 60);
-    const notes = clean(body.notes, 2000);
+    let notes = clean(body.notes, 2000);
+    const deliveryZoneId = clean(body.delivery_zone_id,120);
     const requestId = String(body.client_request_id || "").trim();
     if (requestId && !/^[a-z0-9-]{16,100}$/i.test(requestId)) return Response.json({ error: "Identificador de tentativa inválido." }, { status: 400 });
     if (!validPublicSlug(slug)) return Response.json({ error: "Identificador da loja inválido." }, { status: 400 });
@@ -51,9 +52,12 @@ export default async function(req: Request): Promise<Response> {
       store=aliases.items?.[0];
     }
     if (!store) return Response.json({ error: "Loja não encontrada." }, { status: 404 });
+    if(store.require_table_phone===true&&fulfillmentType==="table"&&customerPhone.length<10)
+      return Response.json({error:"Informe seu telefone para o pedido da mesa."},{status:400});
+    if(store.show_order_notes===false)notes="";
     let requestFingerprint = "";
     if (requestId) {
-      const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, ...(fulfillmentType==="table"?{tableLabel}:{}), items, paymentMethod, notes, address_street: clean(body.address_street, 250), address_number: clean(body.address_number, 50), address_district: clean(body.address_district, 150), address_city: clean(body.address_city, 150), address_postal_code: clean(body.address_postal_code, 20), address_reference: clean(body.address_reference, 250) });
+      const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, ...(fulfillmentType==="table"?{tableLabel}:{}), items, paymentMethod, notes, deliveryZoneId, address_street: clean(body.address_street, 250), address_number: clean(body.address_number, 50), address_district: clean(body.address_district, 150), address_city: clean(body.address_city, 150), address_postal_code: clean(body.address_postal_code, 20), address_reference: clean(body.address_reference, 250) });
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(signature));
       requestFingerprint = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
       const existingResult = await base44.asServiceRole.entities.NativeOrder.filter({ organization_id: store.organization_id, client_request_id: requestId }, { limit: 2 });
@@ -83,12 +87,22 @@ export default async function(req: Request): Promise<Response> {
     const orderItems = priced.items;
 
     // Only delivery uses a minimum order threshold; QR table orders may be small.
-    if (fulfillmentType === "delivery" && minOrder > 0 && subtotal < minOrder) {
+    if (fulfillmentType === "delivery" && store.require_delivery_minimum!==false && minOrder > 0 && subtotal < minOrder) {
       return Response.json({ error: `Pedido mínimo de R$ ${minOrder.toFixed(2).replace(".", ",")} não atingido.` }, { status: 400 });
     }
 
-    const deliveryFee = fulfillmentType === "delivery" ? toCents(store.delivery_fee_default || 0, "Taxa de entrega") / 100 : 0;
-    const total = Math.round((subtotal + deliveryFee) * 100) / 100;
+    let zone = null;
+    if(fulfillmentType==="delivery"){
+      const zoneResult=await base44.asServiceRole.entities.DeliveryZone.filter({organization_id:store.organization_id},{limit:300});
+      const configured=zoneResult.items||[];
+      if(configured.length){
+        zone=configured.find(item=>item.id===deliveryZoneId&&item.active!==false)||null;
+        if(!zone)return Response.json({error:"Bairro não atendido. Selecione uma região disponível."},{status:409});
+      }
+    }
+    const deliveryFee=fulfillmentType==="delivery"
+      ?toCents(zone?zone.fee:store.delivery_fee_default||0,"Taxa de entrega")/100:0;
+    const total=Math.round((subtotal+deliveryFee)*100)/100;
     let cashChangeFor=0;
     if(fulfillmentType!=="table"&&paymentMethod==="Dinheiro"&&body.cash_change_for!=null&&body.cash_change_for!==""){
       cashChangeFor=toCents(body.cash_change_for,"Valor para troco")/100;
@@ -100,6 +114,11 @@ export default async function(req: Request): Promise<Response> {
     const latest=await base44.asServiceRole.entities.StoreProfile.filter({id:store.id,organization_id:store.organization_id},{limit:1});
     if (!latest.items?.[0] || !effectiveChannels(latest.items[0])[fulfillmentType])
       return Response.json({error:"O atendimento deste canal foi encerrado enquanto você finalizava. Seu pedido não foi enviado."},{status:409});
+    if(fulfillmentType==="delivery" && zone){
+      const checked=await base44.asServiceRole.entities.DeliveryZone.filter({id:zone.id,organization_id:store.organization_id,active:true},{limit:2});
+      if(!checked.items?.[0]||checked.items[0].updated_date!==zone.updated_date)
+        return Response.json({error:"A taxa ou disponibilidade do bairro foi alterada. Atualize o pedido."},{status:409});
+    }
 
     const order = await base44.asServiceRole.entities.NativeOrder.create({
       organization_id: store.organization_id,
@@ -110,8 +129,9 @@ export default async function(req: Request): Promise<Response> {
       table_label: fulfillmentType==="table" ? tableLabel : "",
       address_street: fulfillmentType==="delivery" ? clean(body.address_street, 250) : "",
       address_number: fulfillmentType==="delivery" ? clean(body.address_number, 50) : "",
-      address_district: fulfillmentType==="delivery" ? clean(body.address_district, 150) : "",
-      address_city: fulfillmentType==="delivery" ? clean(body.address_city, 150) : "",
+      address_district: fulfillmentType==="delivery" ? (zone?.name||clean(body.address_district, 150)) : "",
+      delivery_zone_id: fulfillmentType==="delivery"?(zone?.id||""):"",
+      address_city: fulfillmentType==="delivery" ? (zone?.city||clean(body.address_city, 150)) : "",
       address_postal_code: fulfillmentType==="delivery" ? clean(body.address_postal_code, 20) : "",
       address_reference: fulfillmentType==="delivery" ? clean(body.address_reference, 250) : "",
       items: orderItems,
@@ -123,7 +143,8 @@ export default async function(req: Request): Promise<Response> {
       cash_change_for:cashChangeFor||undefined,
       client_request_id: requestId || undefined,
       request_fingerprint: requestFingerprint || undefined,
-      status: "received",
+      status: latest.items[0].auto_accept_online_orders===true?"preparing":"received",
+      ...(latest.items[0].auto_accept_online_orders===true?{prep_started_at:new Date().toISOString()}:{}),
       notes,
       source: fulfillmentType==="table"?"native_table":"native",
       confirmed_at: new Date().toISOString(),
