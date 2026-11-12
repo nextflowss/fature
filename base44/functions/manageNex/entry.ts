@@ -112,7 +112,7 @@ export default async function(req:Request):Promise<Response>{
       parsed.rule?"Orientação permanente: "+parsed.rule:""
     ].filter(Boolean);
     const reply="Entendi! Vou "+(updates.length?"propor estas alterações:\n• "+updates.join("\n• "):"revisar essa orientação.")+
-      "\n\n**Confirme para salvar na memória da empresa.** Nenhuma mudança foi aplicada ainda.";
+      "\n\nConfirme para salvar na memória da empresa. Nenhuma mudança foi aplicada ainda.";
     try{
       await svc.NexAdminMessage.create({organization_id:organization,actor_email:actor,role:"admin",text:message,proposal_id:created.id,request_id:requestId});
       await svc.NexAdminMessage.create({organization_id:organization,actor_email:actor,role:"nex",text:reply,proposal_id:created.id,request_id:requestId});
