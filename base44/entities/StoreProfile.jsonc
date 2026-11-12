@@ -122,6 +122,60 @@
     "public_slug": {
       "type": "string",
       "description": "Short published company link; legacy slug remains for backward compatibility."
+    },
+    "header_background_color": {
+      "type": "string",
+      "default": "#132c3d"
+    },
+    "header_text_color": {
+      "type": "string",
+      "default": "#ffffff"
+    },
+    "logo_background_mode": {
+      "type": "string",
+      "enum": [
+        "transparent",
+        "solid"
+      ],
+      "default": "solid"
+    },
+    "logo_background_color": {
+      "type": "string",
+      "default": "#ffffff"
+    },
+    "category_background_color": {
+      "type": "string",
+      "default": "#f8fafc"
+    },
+    "category_text_color": {
+      "type": "string",
+      "default": "#0f172a"
+    },
+    "welcome_message": {
+      "type": "string"
+    },
+    "welcome_background_color": {
+      "type": "string",
+      "default": "#f1f5f9"
+    },
+    "welcome_text_color": {
+      "type": "string",
+      "default": "#0f172a"
+    },
+    "page_background_color": {
+      "type": "string",
+      "default": "#f8fafc"
+    },
+    "page_background_url": {
+      "type": "string"
+    },
+    "menu_layout": {
+      "type": "string",
+      "enum": [
+        "list",
+        "grid"
+      ],
+      "default": "list"
     }
   },
   "required": [
