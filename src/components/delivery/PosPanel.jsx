@@ -9,6 +9,7 @@ import PosCustomerForm from "@/components/delivery/pos/PosCustomerForm";
 import PosCatalog from "@/components/delivery/pos/PosCatalog";
 import PosCart from "@/components/delivery/pos/PosCart";
 import PosCouponsPanel from "@/components/delivery/pos/PosCouponsPanel";
+import PosPendingSales from "@/components/delivery/pos/PosPendingSales";
 import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents } from "@/components/delivery/pos/posModel.mjs";
 
 const asArray = response=>Array.isArray(response)?response:(response?.items||[]);
@@ -239,6 +240,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
       }
       const result=await call({...data,action:"save_order"});
       setPendingSale(result.sale);
+      cache.invalidateQueries({queryKey:["pos-pending-sales",selectedOrganization]});
       update(d=>({...d,items:[],saleRequestId:null,notes:"",discount:"",extra_fee:""}));
       if(!silently)toast.success("Pedido salvo! Envie os itens para preparo.");
       return result.sale;
@@ -288,6 +290,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
       update(d=>({...createDraft(d.id),mode:d.mode}));
       toast.success("Venda finalizada e pagamento registrado.");
       await tables.refetch();
+      cache.invalidateQueries({queryKey:["pos-pending-sales",selectedOrganization]});
       cache.invalidateQueries({queryKey:["pos-sales-report",selectedOrganization]});
       cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});
     }catch(e){toast.error(errorMessage(e));}
@@ -325,6 +328,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
       </div>
     </div>
     {pendingSale&&<PosKitchenDispatch key={pendingSale.id} sale={pendingSale} organization={selectedOrganization} currentUser={currentUser} onSent={()=>{setPendingSale(null);cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});}}/>}
+    <PosPendingSales organizationId={selectedOrganization} canOperate={canOperate}/>
     <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#151922] p-2">
       {drafts.map((item,index)=><div key={item.id} className={"flex shrink-0 items-center gap-1 rounded-xl border px-1 "+(activeId===item.id?"border-cyan-400/35 bg-cyan-400/15":"border-white/10 bg-[#0b0f16]")}>
         <button onClick={()=>selectTab(item.id)} className={"min-h-9 px-3 text-xs font-semibold "+(activeId===item.id?"text-cyan-200":"text-slate-400")}>Pedido {index+1}{item.items.length?" · "+item.items.reduce((n,i)=>n+i.quantity,0):""}</button>
