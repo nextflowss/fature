@@ -9,7 +9,7 @@ const typeName = { delivery:"DELIVERY", pickup:"RETIRADA", counter:"BALCÃO EXPR
 const methodLabel = method => String(method || "A conferir");
 const itemOptions = (item) => (item.selected_complements || []).flatMap(group => (group.options || []).map(o => o.name)).join(", ");
 
-export default function OrderCard({ order, organizationId, busy, canOperate, onAdvance, onPaid, onCancel, onOpenPos, onCopy, onPrint, onWhatsapp, instagramUrl }) {
+export default function OrderCard({ order, organizationId, busy, canOperate, onAdvance, onPaid, onCancel, onOpenPos, onOpenKitchen, onCopy, onPrint, onWhatsapp, instagramUrl }) {
   const [expanded, setExpanded] = useState(false);
   const status = order.status === "completed" && order.type === "table" ? "table_completed" : order.status;
   const tone = STATUS_META[status] || STATUS_META.unknown;
@@ -33,7 +33,8 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
   const canAdvance = order.source === "native"
     ? ["received","preparing","ready","out_for_delivery"].includes(order.status)
     : order.source === "pos" && (order.kitchenPending || (order.batches || []).some(b=>["received","preparing","ready"].includes(b.status)));
-  const advanceLabel = order.source === "pos" && order.kitchenPending ? "Enviar à produção"
+  const multipleActiveBatches = order.source === "pos" && !order.kitchenPending && (order.batches || []).filter(batch => ["received","preparing","ready"].includes(batch.status)).length > 1;
+  const advanceLabel = multipleActiveBatches ? "Ver envios na fila" : order.source === "pos" && order.kitchenPending ? "Enviar à produção"
     : order.status === "received" ? "Aceitar" : order.status === "preparing" ? "Pronto"
     : order.status === "ready" && order.type === "delivery" ? "Saiu" : order.status === "ready" ? "Concluir"
     : order.status === "out_for_delivery" ? "Entregue" : "Avançar";
@@ -64,7 +65,7 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
         {order.status === "unknown" && <span className="rounded bg-amber-200 px-2 py-1 text-[10px] font-semibold text-amber-900">Status: {String(order.rawStatus || "não mapeado")}</span>}
       </div>
       {!readOnly && <div className="flex flex-wrap gap-1.5 pt-1">
-        {canAdvance && <button disabled={isBusy} onClick={() => onAdvance(order)} className={BUTTON + " flex-1 border-sky-600 bg-sky-600 text-white hover:bg-sky-700"}>{isBusy ? <RefreshCw className="h-3.5 w-3.5 animate-spin"/> : <Check className="h-3.5 w-3.5"/>}{advanceLabel}</button>}
+        {canAdvance && <button disabled={isBusy} onClick={() => multipleActiveBatches ? onOpenKitchen() : onAdvance(order)} className={BUTTON + " flex-1 border-sky-600 bg-sky-600 text-white hover:bg-sky-700"}>{isBusy ? <RefreshCw className="h-3.5 w-3.5 animate-spin"/> : <Check className="h-3.5 w-3.5"/>}{advanceLabel}</button>}
         {order.source === "native" && order.paymentState !== "paid" && order.status !== "cancelled" && <button disabled={isBusy} onClick={() => onPaid(order)} className={BUTTON + " border-slate-400 bg-white/80 text-slate-800 hover:bg-white"}>Pago</button>}
         {canCancel && <button disabled={isBusy} onClick={() => onCancel(order)} title="Cancelar com motivo" className={BUTTON + " border-rose-300 bg-rose-100 text-rose-800"}><XCircle className="h-3.5 w-3.5"/>Cancelar</button>}
       </div>}

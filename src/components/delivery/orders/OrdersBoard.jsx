@@ -47,7 +47,7 @@ function escapeHTML(text) {
   return String(text??"").replace(/[&<>"']/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
 
-export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) {
+export default function OrdersBoard({ organizationId, currentUser, onOpenPos, onOpenKitchen }) {
   const client = useQueryClient();
   const native = useSourceOrders(organizationId,"native");
   const pos = useSourceOrders(organizationId,"pos");
@@ -247,7 +247,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
             <h3 className={"sticky top-0 z-10 mb-2 rounded-md py-1.5 text-center text-xs font-semibold text-slate-900 "+meta.tint}>{meta.label} ({rows.length})</h3>
             <div className="space-y-2">
               {!rows.length&&<p className="px-1 py-6 text-center text-xs text-slate-500">{meta.empty}</p>}
-              {rows.map(order=><OrderCard key={order.key} order={order} organizationId={organizationId} busy={busy} canOperate={canOperate} onAdvance={advance} onPaid={paid} onCancel={target=>{setCancelTarget(target);setCancelReason("");}} onOpenPos={onOpenPos} onCopy={copy} onPrint={print} onWhatsapp={whatsapp} instagramUrl={instagramUrl}/>)}
+              {rows.map(order=><OrderCard key={order.key} order={order} organizationId={organizationId} busy={busy} canOperate={canOperate} onAdvance={advance} onPaid={paid} onCancel={target=>{setCancelTarget(target);setCancelReason("");}} onOpenPos={onOpenPos} onOpenKitchen={onOpenKitchen} onCopy={copy} onPrint={print} onWhatsapp={whatsapp} instagramUrl={instagramUrl}/>)}
             </div>
           </div>;
         })}
