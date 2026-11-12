@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import OnlineChannelControl from "./store/OnlineChannelControl";
+import { validPublicSlug } from "./store/availabilityModel.mjs";
 
 export function createStorePanel(ctx) {
   const { selectedOrganization, currentUser } = ctx;
@@ -26,7 +27,7 @@ export function createStorePanel(ctx) {
       if (profile) {
         setForm({
           id: profile.id || null,
-          slug: profile.slug || "",
+          slug: profile.public_slug || profile.slug || "",
           display_name: profile.display_name || "",
           phone: profile.phone || "",
           whatsapp_number: profile.whatsapp_number || "",
@@ -58,9 +59,16 @@ export function createStorePanel(ctx) {
     const save = useMutation({
       mutationFn: async (/** @type {any} */ data) => {
         if(!canEdit)throw new Error("Somente administradores podem editar a loja.");
-        const { id, ...rest } = data;
-        if (id) return base44.entities.StoreProfile.update(id, rest);
-        return base44.entities.StoreProfile.create({ ...rest, organization_id: selectedOrganization });
+        const { id, slug, ...rest } = data;
+        const shortName=slugify(slug);
+        if(!validPublicSlug(shortName))throw new Error("Use um identificador de 3 a 60 letras, números e hífen, sem nome reservado.");
+        const found=await base44.entities.StoreProfile.filter({public_slug:shortName},{limit:3});
+        if((Array.isArray(found)?found:found?.items||[]).some(store=>store.id!==id))
+          throw new Error("Este link já pertence a outra loja.");
+        // Keep the former slug for old shared links and use public_slug only
+        // for the two new customer-facing URLs.
+        if(id)return base44.entities.StoreProfile.update(id,{...rest,public_slug:shortName});
+        return base44.entities.StoreProfile.create({...rest,slug:shortName,public_slug:shortName,organization_id:selectedOrganization});
       },
       onSuccess: () => { toast.success("Configurações salvas"); queryClient.invalidateQueries({ queryKey: ["store-profile"] }); },
       onError: (e) => toast.error("Erro ao salvar: " + e.message),
