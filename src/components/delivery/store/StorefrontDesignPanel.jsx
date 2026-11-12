@@ -75,12 +75,12 @@ function FileUpload({label,field,value,onChange,uploading,setUploading,disabled,
 function Preview({design,name}){
   const text=contrastText(design.primary_color);
   const grid=design.menu_layout==="grid";
-  const logoSolid=design.logo_background_mode==="solid";
+
   return <div className="overflow-hidden rounded-2xl border border-white/15 bg-white shadow-xl">
     <div className="relative flex h-32 items-end bg-cover bg-center p-3" style={{backgroundColor:design.header_background_color,backgroundImage:design.banner_url?"linear-gradient(0deg,rgba(0,0,0,.55),transparent),url("+JSON.stringify(design.banner_url)+")":"none"}}>
       <div className="flex items-end gap-2">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl" style={{backgroundColor:logoSolid?design.logo_background_color:"transparent"}}>
-          {design.logo_url?<img src={design.logo_url} alt="" className="h-full w-full object-contain"/>:<span className="font-bold text-slate-700" style={{color:contrastText(logoSolid?design.logo_background_color:design.header_background_color)}}>{name?.charAt(0)||"L"}</span>}
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-transparent">
+          {design.logo_url?<img src={design.logo_url} alt="" className="h-full w-full rounded-xl object-contain"/>:<span className="font-bold" style={{color:design.header_text_color}}>{name?.charAt(0)||"L"}</span>}
         </div>
         <div><strong className="text-sm" style={{color:design.header_text_color}}>{name||"Sua loja"}</strong><p className="text-[9px] text-emerald-200">Aceitando pedidos</p></div>
       </div>
@@ -150,14 +150,7 @@ export default function StorefrontDesignPanel({organizationId,currentUser,profil
         <div className="space-y-3">
           <h3 className="text-sm font-semibold text-white">Imagens da loja</h3>
           <FileUpload label="Capa do cardápio" field="banner_url" shape="cover" value={form.banner_url} onChange={v=>update("banner_url",v)} uploading={uploading} setUploading={setUploading} disabled={disabled} helper="Foto horizontal (ideal 1600 × 600 px). PNG, JPG ou WebP, até 8 MB."/>
-          <FileUpload label="Logotipo" field="logo_url" shape="logo" value={form.logo_url} onChange={v=>update("logo_url",v)} uploading={uploading} setUploading={setUploading} disabled={disabled} helper="Imagem quadrada (ideal 512 × 512 px). Para transparência real, envie PNG com fundo transparente."/>
-          <div className="rounded-xl border border-white/10 p-3"><p className="text-xs font-semibold text-slate-200">Como exibir o logotipo?</p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {[{id:"transparent",name:"Sem fundo"},{id:"solid",name:"Com fundo"}].map(opt=><button type="button" key={opt.id} disabled={disabled} aria-pressed={form.logo_background_mode===opt.id} onClick={()=>update("logo_background_mode",opt.id)} className={"min-h-10 rounded-xl border px-3 text-xs font-semibold disabled:opacity-40 "+(form.logo_background_mode===opt.id?"border-cyan-300 bg-cyan-300/10 text-cyan-100":"border-white/10 bg-black/20 text-slate-400")}>{opt.name}</button>)}
-            </div>
-            {form.logo_background_mode==="solid"&&<div className="mt-3"><ColorInput title="Cor de fundo do logotipo" value={form.logo_background_color} disabled={disabled} onChange={v=>update("logo_background_color",v)}/></div>}
-            <p className="mt-2 text-[11px] leading-4 text-slate-500">“Sem fundo” não remove automaticamente o fundo da foto. Use um PNG transparente para esse efeito.</p>
-          </div>
+          <FileUpload label="Logotipo" field="logo_url" shape="logo" value={form.logo_url} onChange={v=>update("logo_url",v)} uploading={uploading} setUploading={setUploading} disabled={disabled} helper="Envie o logotipo (ideal 512 × 512 px). A transparência é mantida automaticamente; imagens com fundo aparecem com os cantos arredondados."/>
           <FileUpload label="Imagem de fundo do cardápio (opcional)" field="page_background_url" shape="cover" value={form.page_background_url} onChange={v=>update("page_background_url",v)} uploading={uploading} setUploading={setUploading} disabled={disabled} helper="Imagem decorativa discreta; o sistema mantém os cartões e textos legíveis. Até 8 MB."/>
         </div>
         <div className="space-y-3">
