@@ -1,7 +1,8 @@
 import { Search, LayoutGrid, PackageOpen, Plus, Sparkles } from "lucide-react";
+import {startingPrice} from "@/components/delivery/catalog/catalogDisplayPrice.mjs";
 import { inputClass, money } from "./posModel.mjs";
 
-export default function PosCatalog({ products=[], categories=[], search, onSearch, category, onCategory, onPick, loading, blocked }) {
+export default function PosCatalog({ products=[], groups=[], categories=[], search, onSearch, category, onCategory, onPick, loading, blocked }) {
   const categoryMap=new Map(categories.map(group=>[group.id,group.name]));
   const filtered=products.filter(item=>{
     if (item.active===false||item.available===false||item.stock_enabled===true&&Number(item.stock_quantity||0)<=0) return false;
@@ -36,7 +37,7 @@ export default function PosCatalog({ products=[], categories=[], search, onSearc
               {item.featured&&<span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-amber-400 px-2 py-1 text-[10px] font-bold text-amber-950"><Sparkles className="h-3 w-3"/>Destaque</span>}
               <span className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-cyan-400 text-[#052329] shadow-lg"><Plus className="h-4 w-4"/></span>
             </div>
-            <div className="flex min-h-[68px] flex-1 flex-col gap-1 p-2.5"><p className="line-clamp-2 text-xs font-semibold leading-4 text-slate-100">{item.name}</p><p className="mt-auto text-[13px] font-bold text-cyan-300">{money.format(Number(item.price||0))}</p></div>
+            <div className="flex min-h-[68px] flex-1 flex-col gap-1 p-2.5"><p className="line-clamp-2 text-xs font-semibold leading-4 text-slate-100">{item.name}</p><p className="mt-auto text-[13px] font-bold text-cyan-300">{startingPrice(item,groups)===null?"Indisponível":(Number(item.price)===0?"A partir de ":"")+money.format(startingPrice(item,groups))}</p></div>
           </button>)}
         </div>
       </section>)}
