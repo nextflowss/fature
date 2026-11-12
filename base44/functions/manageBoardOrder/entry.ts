@@ -1,4 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.59";
+import {requireTenantPermissions} from "./requireTenantPermissions.mjs";
 
 // Confirm payment or cancel an owned, native order. Imported InstaDelivery orders stay read-only.
 export default async function(req: Request): Promise<Response> {
@@ -7,7 +8,7 @@ export default async function(req: Request): Promise<Response> {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(() => null);
     if (!user) return Response.json({ error: "Faça login para continuar." }, { status: 401 });
-    if (user.role !== "admin") return Response.json({ error: "Esta ação exige autorização administrativa." }, { status: 403 });
+
     const rawBody = await req.text();
     if (rawBody.length > 8000) return Response.json({ error: "Solicitação muito grande." }, { status: 413 });
     const body = JSON.parse(rawBody || "{}");
@@ -18,7 +19,8 @@ export default async function(req: Request): Promise<Response> {
     if (!["mark_paid","cancel"].includes(action) || !id || id.length > 100 || !organization || organization.length > 120 || !expectedStatus) {
       return Response.json({ error: "Ação inválida." }, { status: 400 });
     }
-    // The app's admin role is the super-admin; regular tenant accounts are read-only.
+    const permission=action==="mark_paid"?"can_change_payment":"can_cancel_orders";
+    if(!(await requireTenantPermissions(base44,user,organization,[permission])))return Response.json({error:"Seu perfil não permite esta operação."},{status:403});
     const result = await base44.asServiceRole.entities.NativeOrder.filter({ id, organization_id: organization }, { limit: 1 });
     const order = (result.items || result || [])[0];
     if (!order) return Response.json({ error: "Pedido não encontrado nesta empresa." }, { status: 404 });
