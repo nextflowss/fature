@@ -39,7 +39,7 @@ export function nexParseInstruction(raw){
  if(text.length<3||text.length>700)throw new Error("Envie uma orientação entre 3 e 700 caracteres.");
  // This proposes changes. Nothing is applied without explicit confirmation.
  const normalized=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- const match=text.match(/(?:seu nome (?:vai ser|ser[aá]|agora [eé])|(?:vo[cêe]|tu) (?:vai se chamar|pode se chamar)|(?:te|se) chame|chame[- ]se)\s+([\p{L}][\p{L} '-]{1,35}?)(?=[.!?,;]|\s+e\s+(?:quero|prefiro|responda|use|não|nao)|$)/iu);
+ const match=text.match(/(?:seu nome (?:vai ser|ser[aá]|agora [eé]|[eé])|(?:mude|troque|altere) seu nome (?:para|pra)|(?:vo[cêe]|tu) (?:vai se chamar|pode se chamar)|(?:te|se) chame|chame[- ]se)\s+([\p{L}][\p{L} '-]{1,35}?)(?=[.!?,;]|\s+e\s+(?:quero|prefiro|responda|use|não|nao)|$)/iu);
  const suggest={};
  if(match){
    const name=nexName(match[1]);
