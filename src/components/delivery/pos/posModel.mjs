@@ -85,7 +85,7 @@ export function addItem(existing, newItem) {
   const quantity = Math.max(1,Math.min(30,Number(newItem.quantity || 1)));
   if (index === -1) return [...existing, { ...newItem, line_key:signature, quantity }];
   const old=existing[index];
-  if (old.quantity + quantity > 100) return existing;
+  if (old.quantity + quantity > 30) return existing;
   return existing.map((item,i)=>i===index?{...item,quantity:old.quantity+quantity}:item);
 }
 export function isSentLineEditable(item, batches = []) {

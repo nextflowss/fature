@@ -22,7 +22,7 @@ export default async function(req: Request): Promise<Response> {
     if (!body || typeof body!=="object" || Array.isArray(body)) return json({error:"Formato inválido."},400);
     const action = safe(body.action,30), org=safe(body.organization_id,120);
     const requestId=safe(body.client_request_id,110);
-    if (!["open_table","save_table","save_order","finalize","close_table","validate_coupon"].includes(action) || !org) return json({error:"Ação inválida."},400);
+    if (!["open_table","save_table","save_order","finalize","close_table","validate_coupon","settle_order","cancel_order"].includes(action) || !org) return json({error:"Ação inválida."},400);
     if (["save_order","finalize","open_table"].includes(action) && !validRequestId(requestId)) return json({error:"Identificador da operação inválido."},400);
     const client=base44.asServiceRole;
     const profileResult=await client.entities.StoreProfile.filter({organization_id:org},{limit:1});
@@ -57,6 +57,34 @@ export default async function(req: Request): Promise<Response> {
     }
 
     const saleId=safe(body.sale_id,110);
+    if (action==="settle_order"||action==="cancel_order") {
+      if (!saleId) return json({error:"Pedido não informado."},400);
+      const sale=rows(await client.entities.PosSale.filter({id:saleId,organization_id:org},{limit:1}))[0];
+      if (!sale || sale.sale_type!=="counter") return json({error:"Pedido de balcão não localizado nesta empresa."},404);
+      if (action==="settle_order" && sale.status==="completed" && sale.payment_status==="paid") return json({ok:true,already_saved:true,total:sale.total,sale_id:saleId});
+      if (sale.status!=="open" || sale.payment_status==="paid") return json({error:"Este pedido já foi encerrado ou pago. Atualize a tela."},409);
+      if (!sale.updated_date || body.expected_updated_date!==sale.updated_date) return json({error:"Pedido atualizado por outro operador. Recarregue antes de finalizar."},409);
+      if (action==="cancel_order") {
+        if ((sale.kitchen_batches||[]).length || sale.kitchen_dispatch_pending!==true) return json({error:"Este pedido já foi enviado ou processado. Confirme o cancelamento diretamente com a produção."},409);
+        const reason=safe(body.reason,500);
+        if (reason.length<3) return json({error:"Informe o motivo do cancelamento."},400);
+        const updated=await client.entities.PosSale.updateMany(
+          {id:saleId,organization_id:org,status:"open",payment_status:"pending",updated_date:sale.updated_date},
+          {$set:{status:"cancelled",cancellation_reason:reason,cancelled_at:now,kitchen_dispatch_pending:false}}
+        );
+        if (updated.updated!==1) return json({error:"Este pedido mudou. Atualize e tente novamente."},409);
+        return json({ok:true,cancelled:true,sale_id:saleId});
+      }
+      if (!Array.isArray(sale.items)||!sale.items.length) return json({error:"Pedido sem itens."},400);
+      const payment=normalizePayments(safe(body.payment_method,40),body.payment_parts,Number(sale.total||0),body.cash_received,body.payment_confirmed);
+      const updated=await client.entities.PosSale.updateMany(
+        {id:saleId,organization_id:org,status:"open",payment_status:"pending",updated_date:sale.updated_date},
+        {$set:{...payment,payment_status:"paid",status:"completed",paid_at:now,closed_at:now}}
+      );
+      if (updated.updated!==1) return json({error:"O pedido foi modificado por outra pessoa. Atualize."},409);
+      return json({ok:true,sale_id:saleId,total:sale.total,paid:true});
+    }
+
     if (action==="save_table"||action==="close_table") {
       if (!saleId) return json({error:"Mesa não informada."},400);
       const sale=rows(await client.entities.PosSale.filter({id:saleId,organization_id:org},{limit:1}))[0];

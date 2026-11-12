@@ -223,6 +223,13 @@
     "coupon_discount": {
       "type": "number",
       "default": 0
+    },
+    "cancelled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancellation_reason": {
+      "type": "string"
     }
   },
   "required": [
