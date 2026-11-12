@@ -82,29 +82,29 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
     const slugify = (text) => text.toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
     return (
-      <div className="space-y-5">
-        <nav aria-label="Seções das configurações" className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#151922] p-2 text-xs font-semibold">
-          {[["general","Gerais"],["users","Usuários"],["fees","Taxas de entrega"],["design","Design do cardápio"],["availability","Funcionamento"]].map(([key,label])=><button type="button" key={key} aria-pressed={activeTab===key} onClick={()=>setActiveTab(key)} className={"min-h-10 rounded-lg px-3 text-xs font-bold transition "+(activeTab===key?"bg-cyan-300 text-black":"bg-white/5 text-slate-300 hover:bg-white/10")}>{label}</button>)}
+      <div className="nd-page space-y-3 sm:space-y-5">
+        <nav aria-label="Seções das configurações" className="nd-tabs">
+          {[["general","Gerais"],["users","Usuários"],["fees","Taxas de entrega"],["design","Design do cardápio"],["availability","Funcionamento"]].map(([key,label])=><button type="button" key={key} aria-pressed={activeTab===key} onClick={()=>setActiveTab(key)} className={"nd-tab "+(activeTab===key?"nd-tab--active":"")}>{label}</button>)}
         </nav>
         {activeTab==="general"&&<>
-        <div id="dados-loja" className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
+        <div id="dados-loja" className="min-w-0 rounded-xl border border-white/8 bg-white/[0.035] p-3 sm:rounded-2xl sm:p-5">
           <div className="flex items-center gap-2 mb-4">
             <Store className="h-5 w-5 text-cyan-300" />
             <h2 className="font-semibold text-white">Dados da loja</h2>
           </div>
           <form onSubmit={(e) => { e.preventDefault(); save.mutate(form); }} className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Nome de exibição *</label>
                 <input value={form.display_name} onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value, slug: f.slug || slugify(e.target.value) }))} required className="w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
               </div>
-              <div className="col-span-2">
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-400 mb-1 flex items-center gap-1"><Globe className="h-3 w-3" />Link do cardápio</label>
                 <div className="flex items-center gap-1">
                   <span className="text-xs text-slate-500 whitespace-nowrap">/</span>
                   <input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))} placeholder="minha-loja" className="flex-1 min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
                 </div>
-                {form.slug && <p className="mt-1 text-[11px] text-cyan-300/70">Pedido online: https://nextdeliverycontrol.base44.app/{form.slug} · Mesa: https://nextdeliverycontrol.base44.app/{form.slug}/mesa</p>}
+                {form.slug && <p className="mt-1 break-words text-[11px] leading-5 text-cyan-300/70">Pedido online: https://nextdeliverycontrol.base44.app/{form.slug} · Mesa: https://nextdeliverycontrol.base44.app/{form.slug}/mesa</p>}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Telefone</label>
@@ -152,7 +152,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Pedido mínimo</label>
                 <input inputMode="decimal" value={form.min_order_value} onChange={(e) => setForm((f) => ({ ...f, min_order_value: Number(e.target.value) || 0 }))} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
               </div>
-              <div className="col-span-2">
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-400 mb-1"><Clock className="inline h-3 w-3" /> Tempo estimado de entrega</label>
                 <input value={form.estimated_delivery_time} onChange={(e) => setForm((f) => ({ ...f, estimated_delivery_time: e.target.value }))} placeholder="30-45 min" className="w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
               </div>
