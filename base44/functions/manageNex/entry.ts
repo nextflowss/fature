@@ -71,6 +71,26 @@ export default async function(req:Request):Promise<Response>{
     if(!/^[a-zA-Z0-9_-]{8,120}$/.test(requestId))return fail("Identificador da conversa inválido.");
     const prev=items(await svc.NexProposal.filter({organization_id:organization,actor_email:actor,request_id:requestId},{limit:2}));
     if(prev.length)return Response.json({ok:true,proposal:prev[0],reused:true});
+    const priorReply=items(await svc.NexAdminMessage.filter({organization_id:organization,actor_email:actor,request_id:requestId,role:"nex"},{limit:2}));
+    if(priorReply.length)return Response.json({ok:true,reply:priorReply[0].text,reused:true});
+    const normal=message.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const isInquiry=(/\?\s*$/.test(message)||/^(oi|ola|bom dia|boa tarde|boa noite)( nex)?[.!]?$/i.test(normal))&&
+      !/\b(aprenda|lembre|mude|troque|altere|ensine|de agora em diante)\b/i.test(normal);
+    if(isInquiry){
+      const active=(Array.isArray(profile.rules)?profile.rules:[]).filter(rule=>rule.active!==false);
+      const answer=/\b(seu nome|como se chama|quem e voce)\b/.test(normal)?
+        "Eu sou "+profile.display_name+", seu assistente virtual. Meu jeito de conversar está configurado como "+profile.tone+".":
+        /\b(regras|aprendeu|memoria|orientacoes)\b/.test(normal)?
+        "Tenho "+active.length+" orientação(ões) permanente(s) desta empresa. Você pode ver e desativar cada uma ao lado.":
+        /\b(whatsapp|conectado)\b/.test(normal)?
+        "A personalização já funciona, mas o WhatsApp ainda não está conectado a uma instância autorizada nesta implantação.":
+        "Oi! Eu sou "+profile.display_name+", assistente virtual da sua empresa. Pode me ensinar uma orientação; antes de salvá-la, vou pedir sua confirmação.";
+      await svc.NexAdminMessage.create({organization_id:organization,actor_email:actor,role:"admin",text:message,request_id:requestId});
+      await svc.NexAdminMessage.create({organization_id:organization,actor_email:actor,role:"nex",text:answer,request_id:requestId});
+      return Response.json({ok:true,reply:answer,proposal:null});
+    }
+    const pendingList=items(await svc.NexProposal.filter({organization_id:organization,actor_email:actor,state:"pending"},{limit:30}));
+    if(pendingList.some(p=>Date.parse(p.expires_at)>Date.now()))return fail("Confirme ou cancele a orientação anterior antes de ensinar outra.",409);
     const parsed=nexParseInstruction(message);
     const ruleCount=(Array.isArray(profile.rules)?profile.rules:[]).filter(rule=>rule.active!==false).length;
     if(parsed.rule && ruleCount>=60)return fail("Memória cheia. Desative orientações antigas antes de ensinar novas regras.",409);
