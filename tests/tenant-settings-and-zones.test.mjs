@@ -67,7 +67,7 @@ test("role checks are enforced by the server before POS, kitchen, cancellation a
   ]){
     const fn=read("base44/functions/"+file+"/entry.ts");
     assert.match(fn,/requireTenantPermissions/);
-    for(const key of perms)assert.ok(fn.includes('"'+key+'"'),file+" needs "+key);
+    for(const key of perms)assert.ok(fn.includes('"'+key+'"')||fn.includes("'"+key+"'"),file+" needs "+key);
   }
 });
 test("general flags validate boolean values and owner membership with optimistic concurrency",()=>{
