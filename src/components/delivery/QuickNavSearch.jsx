@@ -12,7 +12,11 @@ export default function QuickNavSearch({ items, currentSection, onNavigate, user
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const root = useRef(null);
+  const mobileInput = useRef(null);
   useEffect(() => { setState(readState(key)); }, [key]);
+  useEffect(() => {
+    if(open && window.matchMedia("(max-width: 639px)").matches)mobileInput.current?.focus();
+  },[open]);
   useEffect(() => {
     if (!currentSection || !items.some(item => item.id === currentSection)) return;
     setState(prev => {
@@ -40,13 +44,20 @@ export default function QuickNavSearch({ items, currentSection, onNavigate, user
     try { window.localStorage.setItem(key, JSON.stringify(next)); } catch { /* unavailable storage */ }
     return next;
   });
-  return <div className="relative" ref={root}>
-    <div className={`flex items-center rounded-xl border border-white/10 bg-white/[0.035] ${open ? "w-[min(65vw,230px)]" : "w-[42px]"} sm:w-[185px] lg:w-[235px]`}>
+  return <div className="relative shrink-0" ref={root}>
+    <button type="button" aria-label="Pesquisar páginas" aria-expanded={open} aria-controls="next-delivery-quick-search-results"
+      onClick={() => setOpen(value => !value)} className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-white/10 bg-white/[0.035] text-slate-300 sm:hidden">
+      <Search className="h-4.5 w-4.5"/>
+    </button>
+    <div className="hidden items-center rounded-xl border border-white/10 bg-white/[0.035] sm:flex sm:w-[185px] lg:w-[235px]">
       <Search className="ml-3 h-4 w-4 shrink-0 text-slate-400" />
-      <input aria-label="Pesquisar páginas" value={query} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} className={`w-full min-w-0 bg-transparent px-2 py-2.5 text-xs text-white outline-none placeholder:text-slate-500 ${open ? "" : "max-sm:sr-only"}`} placeholder="Pesquisar páginas" />
-      {!open && <button type="button" className="absolute inset-0 sm:hidden" aria-label="Abrir busca rápida" onClick={() => setOpen(true)} />}
+      <input aria-label="Pesquisar páginas" value={query} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} className="w-full min-w-0 bg-transparent px-2 py-2.5 text-sm text-white outline-none placeholder:text-slate-500" placeholder="Pesquisar páginas" />
     </div>
-    {open && <div className="absolute right-0 top-full z-50 mt-2 w-[min(88vw,320px)] rounded-2xl border border-white/15 bg-[#101015] p-2 shadow-2xl">
+    {open && <div id="next-delivery-quick-search-results" className="absolute right-0 top-full z-50 mt-2 w-[min(88vw,320px)] rounded-2xl border border-white/15 bg-[#101015] p-2 shadow-2xl">
+      <label className="mb-2 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 sm:hidden">
+        <Search className="h-4 w-4 shrink-0 text-slate-400"/>
+        <input ref={mobileInput} aria-label="Pesquisar páginas no celular" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar páginas..." className="h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-slate-500"/>
+      </label>
       <div className="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{query ? "Resultados" : "Acessos rápidos e favoritos"}</div>
       <div className="max-h-72 overflow-y-auto">
         {results.length ? results.map(item => <div key={item.id} className="flex items-center gap-1 rounded-lg hover:bg-white/5">
