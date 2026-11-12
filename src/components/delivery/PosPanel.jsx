@@ -10,7 +10,7 @@ import PosCatalog from "@/components/delivery/pos/PosCatalog";
 import PosCart from "@/components/delivery/pos/PosCart";
 import PosCouponsPanel from "@/components/delivery/pos/PosCouponsPanel";
 import PosPendingSales from "@/components/delivery/pos/PosPendingSales";
-import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents } from "@/components/delivery/pos/posModel.mjs";
+import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents, scopeCustomerForMode } from "@/components/delivery/pos/posModel.mjs";
 
 const asArray = response=>Array.isArray(response)?response:(response?.items||[]);
 const errorMessage = error=>error?.response?.data?.error||error?.message||"Não foi possível completar a operação.";
@@ -157,14 +157,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     if(!draft.saleRequestId)update(d=>({...d,saleRequestId:id}));
     return id;
   };
-  const customerPayload=()=>{
-    const c=draft.customer;
-    const basic={name:c.name||"",cpf:c.cpf||"",scheduled_at:c.scheduled_at||""};
-    if (draft.mode==="counter") return basic;
-    if (draft.mode==="pickup") return {...basic,phone:c.phone,birthday:c.birthday,email:c.email};
-    if (draft.mode==="table") return {...basic,phone:c.phone,birthday:c.birthday,email:c.email,table_label:c.table_label.trim()};
-    return {...c,table_label:""};
-  };
+  const customerPayload=()=>scopeCustomerForMode(draft.mode,draft.customer);
   const payload=()=>({
     organization_id:selectedOrganization,client_request_id:requestId(),
     mode:draft.mode,customer:customerPayload(),notes:draft.notes,

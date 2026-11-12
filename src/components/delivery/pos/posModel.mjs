@@ -41,6 +41,15 @@ export const createDraft = (id) => ({
   payment_method:"Dinheiro", payment_parts:[], cash_received:"", savedTable:null, saleRequestId:null,
 });
 
+export function scopeCustomerForMode(mode, customer) {
+  const c=customer||{};
+  const basic={name:c.name||"",cpf:c.cpf||"",scheduled_at:c.scheduled_at||""};
+  if (mode==="counter") return basic;
+  if (mode==="pickup") return {...basic,phone:c.phone||"",birthday:c.birthday||"",email:c.email||""};
+  if (mode==="table") return {...basic,phone:c.phone||"",birthday:c.birthday||"",email:c.email||"",table_label:String(c.table_label||"").trim()};
+  return {...c,table_label:""};
+}
+
 export function validateCustomer(mode, customer) {
   const phone = cleanPhone(customer.phone);
   if (mode === "delivery" || mode === "pickup") {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addItem, pricePreview, validateCustomer, validatePayment, itemSignature } from '../src/components/delivery/pos/posModel.mjs';
+import { addItem, pricePreview, scopeCustomerForMode, validateCustomer, validatePayment, itemSignature } from '../src/components/delivery/pos/posModel.mjs';
 import { readCustomer, normalizePayments, readDiscount, assertSentItemsPreserved } from '../base44/functions/managePosSale/posRules.mjs';
 
 test('PDV: totals use cents for delivery, discount and surcharge',()=>{
@@ -49,4 +49,18 @@ test('PDV: per-line quantity cannot exceed backend limit',()=>{
   const a={product_id:'x',quantity:30,notes:'',selections:[],unit_price:10};
   const b={...a,quantity:1};
   assert.equal(addItem(addItem([],a),b)[0].quantity,30);
+});
+
+test('PDV: hidden delivery contact is not submitted in counter mode',()=>{
+  const form={name:'Maria',phone:'98999999999',district:'Centro',street:'Rua 1',number:'10',email:'pessoa@exemplo.com',cpf:'12345678900',table_label:'Mesa 2'};
+  const result=scopeCustomerForMode('counter',form);
+  assert.equal(result.name,'Maria');
+  assert.equal(result.phone,undefined);
+  assert.equal(result.street,undefined);
+  assert.equal(result.email,undefined);
+});
+test('PDV: delivery preserves address and excludes table label',()=>{
+  const result=scopeCustomerForMode('delivery',{name:'Maria',district:'Centro',street:'Rua A',table_label:'Mesa 7'});
+  assert.equal(result.street,'Rua A');
+  assert.equal(result.table_label,'');
 });
