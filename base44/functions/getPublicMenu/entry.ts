@@ -23,11 +23,11 @@ export default async function(req: Request): Promise<Response> {
     const [categoriesResult, productsResult, groupsResult] = await Promise.all([
       base44.asServiceRole.entities.ProductCategory.filter(
         { organization_id: orgId, active: true },
-        { sort: "sort_order", limit: 200, fields: ["id", "name", "sort_order", "description"] }
+        { sort: "sort_order", limit: 200, fields: ["id", "name", "sort_order", "description", "paused_until", "active"] }
       ),
       base44.asServiceRole.entities.Product.filter(
         { organization_id: orgId, active: true },
-        { sort: "sort_order", limit: 500, fields: ["id", "name", "description", "price", "image_url", "category_id", "available", "featured", "sort_order", "variations", "additionals", "stock_enabled", "stock_quantity"] }
+        { sort: "sort_order", limit: 500, fields: ["id", "name", "description", "price", "image_url", "category_id", "available", "featured", "sort_order", "variations", "additionals", "stock_enabled", "stock_quantity", "paused_until"] }
       ),
       base44.asServiceRole.entities.ComplementGroup.filter(
         { organization_id: orgId, active: true },

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, Minus, Plus, X } from "lucide-react";
+import { isComplementActive, isOptionActive } from "@/components/delivery/catalog/catalogModel.mjs";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -8,15 +9,17 @@ export default function ProductCustomizer({ product, groups, primaryColor, onClo
   const [selected, setSelected] = useState(() => Object.fromEntries((initial?.selections || []).map(group => [group.group_id, group.option_ids || []])));
   const [quantity, setQuantity] = useState(() => Number(initial?.quantity || 1));
   const [notes, setNotes] = useState(() => initial?.notes || "");
-  const relevantGroups = useMemo(() => (groups || []).filter(g => (g.product_ids || []).includes(product.id)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)), [groups, product.id]);
+  const relevantGroups = useMemo(() => (groups || []).filter(g => isComplementActive(g) && (g.product_ids || []).includes(product.id)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)), [groups, product.id]);
   const optionsCost = relevantGroups.reduce((sum, group) => {
     const chosen = selected[group.id] || [];
-    return sum + (group.options || []).filter(o => chosen.includes(o.id)).reduce((total, o) => total + Number(o.price || 0), 0);
+    return sum + (group.options || []).filter(o => isOptionActive(o) && chosen.includes(o.id)).reduce((total, o) => total + Number(o.price || 0), 0);
   }, 0);
   const unitPrice = Math.round((Number(product.price || 0) + optionsCost) * 100) / 100;
   const complete = relevantGroups.every(g => {
-    const count = (selected[g.id] || []).length;
-    return count >= Number(g.min_select || 0) && count <= Number(g.max_select || 1);
+    const chosen=selected[g.id]||[];
+    const options=new Set((g.options||[]).filter(isOptionActive).map(o=>o.id));
+    const count=chosen.length;
+    return chosen.every(id=>options.has(id))&&count>=Number(g.min_select||0)&&count<=Number(g.max_select||1);
   });
   const toggle = (group, optionId) => {
     const current = selected[group.id] || [];
@@ -41,7 +44,7 @@ export default function ProductCustomizer({ product, groups, primaryColor, onClo
         <div><h2 className={"text-lg font-extrabold " + (dark ? "text-white" : "text-slate-900")}>{product.name}</h2>{product.description && <p className={"mt-1 text-sm leading-5 " + (dark ? "text-slate-400" : "text-slate-500")}>{product.description}</p>}<p className="mt-2 font-bold" style={{ color: primaryColor }}>{currency.format(product.price)}</p></div>
         {relevantGroups.map(group => <section key={group.id} className={"overflow-hidden rounded-2xl border " + (dark ? "border-white/10" : "border-slate-200")}>
           <div className={"px-4 py-3 " + (dark ? "bg-[#202633]" : "bg-slate-50")}><div className="flex items-start justify-between gap-2"><h3 className={"text-sm font-bold " + (dark ? "text-white" : "text-slate-900")}>{group.name}</h3><span className={"shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold " + (Number(group.min_select || 0) > 0 ? "bg-amber-100 text-amber-700" : "bg-slate-200 text-slate-600")}>{Number(group.min_select || 0) > 0 ? "Obrigatório" : "Opcional"}</span></div>{group.description && <p className={"mt-1 text-xs " + (dark ? "text-slate-400" : "text-slate-500")}>{group.description}</p>}<p className={"mt-1 text-[11px] " + (dark ? "text-slate-400" : "text-slate-500")}>Escolha de {group.min_select || 0} a {group.max_select || 1} · {(selected[group.id] || []).length} selecionada(s)</p></div>
-          <div className={"divide-y " + (dark ? "divide-white/10" : "divide-slate-100")}>{(group.options || []).map(option => {
+          <div className={"divide-y " + (dark ? "divide-white/10" : "divide-slate-100")}>{(group.options || []).filter(isOptionActive).map(option => {
             const checked = (selected[group.id] || []).includes(option.id);
             return <button type="button" key={option.id} aria-pressed={checked} onClick={() => toggle(group, option.id)} className={"flex w-full items-center gap-3 px-4 py-3 text-left " + (dark ? "hover:bg-white/5" : "hover:bg-slate-50")}>
               <span className={"flex h-5 w-5 shrink-0 items-center justify-center border " + (Number(group.max_select || 1) === 1 ? "rounded-full " : "rounded-md ") + (checked ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 bg-white")}>{checked && <Check className="h-3 w-3" />}</span>

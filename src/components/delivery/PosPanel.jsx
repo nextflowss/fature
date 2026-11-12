@@ -10,6 +10,7 @@ import PosCatalog from "@/components/delivery/pos/PosCatalog";
 import PosCart from "@/components/delivery/pos/PosCart";
 import PosCouponsPanel from "@/components/delivery/pos/PosCouponsPanel";
 import PosPendingSales from "@/components/delivery/pos/PosPendingSales";
+import { isGroupVisible, isProductAvailable, isComplementActive, isOptionActive } from "@/components/delivery/catalog/catalogModel.mjs";
 import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents, scopeCustomerForMode } from "@/components/delivery/pos/posModel.mjs";
 
 const asArray = response=>Array.isArray(response)?response:(response?.items||[]);
@@ -93,16 +94,18 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     });
     return ()=>unsub();
   },[selectedOrganization,cache]);
-  const categoryList=categories.data||[];
-  const productList=products.data||[];
-  const options=groups.data||[];
+  const allCategories=categories.data||[];
+  const categoryList=allCategories.filter(isGroupVisible);
+  const catById=new Map(allCategories.map(row=>[row.id,row]));
+  const productList=(products.data||[]).filter(item=>isProductAvailable(item,catById.get(item.category_id)) && (!item.category_id||catById.has(item.category_id)));
+  const options=(groups.data||[]).filter(isComplementActive);
   const fee=draft.mode==="delivery"?Number(profile.data?.delivery_fee_default||0):0;
   const totals=useMemo(()=>pricePreview(draft.items,{discount:(cents(draft.discount||0)+cents(draft.coupon_discount||0))/100,extraFee:draft.extra_fee||0,deliveryFee:fee}),[draft.items,draft.discount,draft.coupon_discount,draft.extra_fee,fee]);
   const outOfStock=draft.items.some(item=>{
     const itemData=productList.find(p=>p.id===item.product_id);
     return !itemData||itemData.available===false||itemData.stock_enabled&&Number(itemData.stock_quantity||0)<item.quantity;
   });
-  const itemOptions = useMemo(()=>options.map(group=>({...group,options:(group.options||[]).filter(o=>o.active!==false)})),[options]);
+  const itemOptions = useMemo(()=>options.map(group=>({...group,options:(group.options||[]).filter(isOptionActive)})),[options]);
 
   const newTab=()=>{const id=nextId;setNextId(n=>n+1);setDrafts(d=>[...d,createDraft(id)]);setActiveId(id);setPendingSale(null);setSearch("");setCategory("all");};
   const selectTab=id=>{setActiveId(id);setPendingSale(null);};
