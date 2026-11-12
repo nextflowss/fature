@@ -54,7 +54,8 @@ export function pairingView(p){
    }
    for(const k of ["paircode","pairingCode","pairing_code","code"]){
      const code=plain(src[k],45);
-     if(code.length>=6&&code.length<=16&&/^[A-Za-z0-9-]+$/.test(code)){pairingCode=pairingCode||code;}
+     const valid=k==="code"?/^[A-Z0-9-]{6,16}$/.test(code):/^[A-Za-z0-9-]{6,16}$/.test(code);
+     if(valid){pairingCode=pairingCode||code;}
    }
    requestId=requestId||plain(src.request_id||src.requestId,120);
  }
