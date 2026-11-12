@@ -33,7 +33,27 @@ export default async function(req:Request):Promise<Response>{
   const state=()=>({ok:true,provider:"uazapi",serverConfigured:cfg.serverConfigured,
     provisioningConfigured:cfg.provisioningConfigured,connection:publicConnection(conn),
     agentRepliesEnabled:false});
-  if(op==="status")return Response.json(state());
+  if(op==="status"){
+    if(conn&&cfg.serverConfigured&&cfg.encryptionKey.length>=32){
+      try{
+        const token=await decryptToken(conn,cfg.encryptionKey);
+        const provider=await providerJson(fetch,cfg.baseUrl,"/instance/status",{method:"GET",token});
+        const checked=providerState(provider),phone=providerNumber(provider);
+        const patch:any={last_checked_at:now,last_error:""};
+        if(checked)patch.status=checked;
+        if(phone)patch.numero_conectado=phone;
+        if(checked==="connected"&&!conn.connected_at)patch.connected_at=now;
+        const updated=await svc.NexWhatsAppConnection.updateMany(
+          {id:conn.id,organization_id:org,active:true,updated_date:conn.updated_date},{$set:patch}
+        );
+        if(updated.updated===1)conn={...conn,...patch};
+        return Response.json({...state(),statusVerified:!!checked,pairing:pairingView(provider)});
+      }catch{
+        return Response.json({...state(),statusVerified:false,warning:"Não foi possível confirmar o estado atual na UAZAPI. Use Atualizar status."});
+      }
+    }
+    return Response.json({...state(),statusVerified:!conn});
+  }
   if(!cfg.serverConfigured)return fail("Configure o servidor UAZAPI nas configurações seguras da plataforma.",503,"SERVER_NOT_CONFIGURED");
   if(cfg.encryptionKey.length<32)return fail("A chave de criptografia das instâncias ainda não foi configurada.",503,"KEY_NOT_CONFIGURED");
   if(op==="provision"){
@@ -78,7 +98,7 @@ export default async function(req:Request):Promise<Response>{
       if(phone)patch.numero_conectado=phone;
       if(checked==="connected"&&!conn.connected_at)patch.connected_at=now;
       await update(patch);
-      return Response.json({...state(),pairing:checked==="connected"?null:pairingView(provider)});
+      return Response.json({...state(),statusVerified:!!checked,pairing:checked==="connected"?null:pairingView(provider)});
     }catch(error){
       // Never overwrite 'connected' with 'disconnected' on transient network failure.
       if(error instanceof UazapiFailure && error.code!=="VERSION_CONFLICT"){
@@ -101,7 +121,7 @@ export default async function(req:Request):Promise<Response>{
     const checked=providerState(provider);
     await update({status:checked==="connected"?"connected":"connecting",last_error:"",last_checked_at:now,
       ...(checked==="connected"?{connected_at:now,numero_conectado:providerNumber(provider)||conn.numero_conectado||""}:{})});
-    return Response.json({...state(),pairing:checked==="connected"?null:pairingView(provider)});
+    return Response.json({...state(),statusVerified:checked==="connected",pairing:checked==="connected"?null:pairingView(provider)});
   }
   if(op==="disconnect"){
     if(conn.status==="disconnected")return Response.json({...state(),alreadyDisconnected:true,pairing:null});
