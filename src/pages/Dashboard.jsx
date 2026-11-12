@@ -19,6 +19,7 @@ import { createIntegrationPanel } from "@/components/delivery/IntegrationPanel";
 import { createFinancePanel } from "@/components/delivery/FinancePanel";
 import ProductsPanel from "@/components/delivery/ProductsPanel";
 import StorePanel from "@/components/delivery/StorePanel";
+import SettingsErrorBoundary from "@/components/delivery/store/SettingsErrorBoundary";
 import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
 import PosPanel from "@/components/delivery/PosPanel";
 import PosReportPanel from "@/components/delivery/PosReportPanel";
@@ -1702,7 +1703,7 @@ export default function Dashboard() {
     goals: renderGoals,
     analytics: renderAnalytics,
     products: () => <ProductsPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
-    store: () => <StorePanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
+    store: () => <SettingsErrorBoundary key={selectedOrganization}><StorePanel selectedOrganization={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
     integration: renderIntegration,
   };
 
