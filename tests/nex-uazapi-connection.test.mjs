@@ -69,7 +69,10 @@ test("pareamento por QR base64, data URL e código, sem URLs externas",()=>{
  assert.equal(pair.pairingCode,"ABCD-EFGH");
  assert.equal(pair.requestId,"req-123");
  assert.equal(pairingView({qrcode:"https://attacker.invalid/steal"}).qrCode,"");
- assert.equal(pairingView({code:"tokencurious"}).pairingCode,"tokencurious"); // provider pair code shape, never an instance token
+ assert.equal(pairingView({code:"tokencurious"}).pairingCode,""); // ambiguous token-like field cannot leak into UI
+ const raw="2@"+("A".repeat(180))+",X";
+ assert.equal(pairingView({qr:raw}).qrText,raw);
+ assert.equal(pairingView({qr:"not-a-qr-string"}).qrText,"");
 });
 test("request UAZAPI usa cabeçalho seguro, HTTPS e proíbe redirecionamento",async()=>{
  let request;
@@ -128,6 +131,7 @@ test("backend tem proteção por empresa, estados, ações e não usa webhook gl
  assert.match(fn,/\/instance\/create/);
  assert.match(fn,/\/instance\/connect/);
  assert.match(fn,/\/instance\/status/);
+ assert.match(fn,/statusVerified/);
  assert.match(fn,/\/instance\/disconnect/);
  assert.match(fn,/updated_date:conn\.updated_date/);
  assert.doesNotMatch(fn,/\/globalwebhook/);
@@ -138,6 +142,8 @@ test("a UI oferece QR/código/status/desconexão, não mostra token",()=>{
  const ui=read("src/components/delivery/nex/NexWhatsAppPanel.jsx");
  const root=read("src/components/delivery/nex/NexPanel.jsx");
  assert.match(ui,/Gerar QR Code/);
+ assert.match(ui,/QRCodeSVG/);
+ assert.match(ui,/pairing\?\.qrText/);
  assert.match(ui,/Usar código/);
  assert.match(ui,/Atualizar status/);
  assert.match(ui,/Desconectar/);
