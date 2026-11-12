@@ -1697,7 +1697,7 @@ export default function Dashboard() {
   const sections = {
     overview: renderOverview,
     orders: () => <OrdersWorkspace key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} renderExternalOrders={renderOrders} onOpenPos={() => setSection("pos")} />,
-    native_orders: () => <NativeOrdersPanel selectedOrganization={selectedOrganization} />,
+    native_orders: () => <NativeOrdersPanel selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     kitchen: () => <KitchenPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     pos_report: () => <PosReportPanel selectedOrganization={selectedOrganization} />,

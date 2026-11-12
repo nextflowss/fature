@@ -91,7 +91,7 @@ export function normalizePos(sale) {
 const externalType = order => {
   const raw = order.raw_last_payload || {};
   const t = raw._fulfillment_type;
-  if (["delivery","pickup","counter_express","table"].includes(t)) return t;
+  if (["delivery","pickup","counter_express","table"].includes(t)) return t === "counter_express" ? "counter" : t;
   if (raw.mesa || raw.numero_mesa || raw.comanda) return "table";
   if (raw.logradouro_destinatario || raw.bairro_destinatario || number(order.delivery_fee) > 0) return "delivery";
   if (number(order.origin) === 2 && /balc[aã]o express/i.test(String(order.customer_name || ""))) return "counter";
@@ -122,7 +122,7 @@ export function normalizeInsta(order) {
 export const statusForColumn = (order) => order.status === "completed" && order.type === "table" ? "table_completed" : order.status;
 export function filterBoardOrders(orders, filters = {}) {
   const { period, view, source, type, search, day, table } = /** @type {any} */ (filters);
-  const yesterday = (() => { const d = new Date(day || new Date()); d.setDate(d.getDate()-1); return localDay(d); })();
+  const yesterday = (() => { const key = localDay(day || new Date()); if (!key) return ""; const d = new Date(key + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0,10); })();
   return orders.filter(order => {
     const rowDay = localDay(order.time);
     if (period === "today" && rowDay !== localDay(day || new Date())) return false;

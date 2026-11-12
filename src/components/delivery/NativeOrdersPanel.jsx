@@ -46,7 +46,7 @@ export default function NativeOrdersPanel({ selectedOrganization, currentUser })
 
   const orders = useMemo(() => {
     const rows = query.data || [];
-    if (filter === "active") return rows.filter((o) => ["received", "preparing", "ready"].includes(o.status));
+    if (filter === "active") return rows.filter((o) => ["received", "preparing", "ready", "out_for_delivery"].includes(o.status));
     if (filter === "today") {
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
       return rows.filter((o) => String(o.created_date || "").slice(0, 10) === today);
