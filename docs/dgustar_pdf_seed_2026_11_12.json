@@ -1,0 +1,882 @@
+{
+  "source": "menu-dgustar.pdf",
+  "date": "2026-11-12",
+  "organization_id": "nextflows",
+  "tenant_name": "Dgustar VG",
+  "groups": [
+    {
+      "name": "Combos",
+      "sort_order": 1
+    },
+    {
+      "name": "Salgados e Sanduíches",
+      "sort_order": 2
+    },
+    {
+      "name": "Bolos e Tortas",
+      "sort_order": 3
+    },
+    {
+      "name": "Doces e Bombons",
+      "sort_order": 4
+    },
+    {
+      "name": "Cremes e Caldos",
+      "sort_order": 5
+    },
+    {
+      "name": "Bebidas",
+      "sort_order": 6
+    }
+  ],
+  "products": [
+    {
+      "group": "Combos",
+      "name": "Combo Fit",
+      "price": 16,
+      "description": "Sanduíche natural + suco geladinho. Leve, equilibrado e na medida certa.",
+      "slug": "combo-fit",
+      "source_page": 2,
+      "sort_order": 1
+    },
+    {
+      "group": "Combos",
+      "name": "Combo Quero Dgustar",
+      "price": 25,
+      "description": "1 refrigerante lata 350ml + 1 fatia de torta + 10 mini salgados.",
+      "slug": "combo-quero-dgustar",
+      "source_page": 2,
+      "sort_order": 2
+    },
+    {
+      "group": "Combos",
+      "name": "Kit 50 Mini Salgados",
+      "price": 30,
+      "description": "50 mini salgados sortidos, com sabores variados para aproveitar um pouco de tudo.",
+      "slug": "kit-50-mini-salgados",
+      "source_page": 2,
+      "sort_order": 3
+    },
+    {
+      "group": "Combos",
+      "name": "Combo Tô com Fome",
+      "price": 32,
+      "description": "2 coxinhas de frango com catupiry + 1 fatia de torta + 1 refrigerante lata. Combo completo para matar a fome.",
+      "slug": "combo-to-com-fome",
+      "source_page": 2,
+      "sort_order": 4
+    },
+    {
+      "group": "Combos",
+      "name": "Kit 100 Mini Salgados",
+      "price": 60,
+      "description": "100 mini salgados sortidos, com sabores variados para aproveitar um pouco de tudo.",
+      "slug": "kit-100-mini-salgados",
+      "source_page": 2,
+      "sort_order": 5
+    },
+    {
+      "group": "Combos",
+      "name": "Combo Mini 20",
+      "price": 20,
+      "description": "20 mini salgados + refrigerante PET 200ml + 2 docinhos de brinde.",
+      "slug": "combo-mini-20",
+      "source_page": 2,
+      "sort_order": 6
+    },
+    {
+      "group": "Combos",
+      "name": "Combo Jeitinho Brasileiro",
+      "price": 15,
+      "description": "Coxinhas de frango com catupiry + suco natural. Para matar a vontade com muito sabor.",
+      "slug": "combo-jeitinho-brasileiro",
+      "source_page": 3,
+      "sort_order": 7
+    },
+    {
+      "group": "Salgados e Sanduíches",
+      "name": "Coxinha",
+      "price": 8,
+      "description": "Recheio cremoso, massa leve e crocante. Impossível resistir!",
+      "slug": "coxinha",
+      "source_page": 4,
+      "sort_order": 1
+    },
+    {
+      "group": "Salgados e Sanduíches",
+      "name": "Pastel Árabe",
+      "price": 8,
+      "description": "Recheado, temperado e com sabor marcante. Uma delícia diferente para experimentar!",
+      "slug": "pastel-arabe",
+      "source_page": 4,
+      "sort_order": 2
+    },
+    {
+      "group": "Salgados e Sanduíches",
+      "name": "Mini Salgados",
+      "price": 0.7,
+      "description": "Sabores sortidos. Escolha unidade (R$ 0,70), meio cento (R$ 30,00) ou cento (R$ 60,00).",
+      "slug": "mini-salgados",
+      "source_page": 4,
+      "sort_order": 3
+    },
+    {
+      "group": "Salgados e Sanduíches",
+      "name": "Sanduíche Natural",
+      "price": 10,
+      "description": "Uma opção leve para qualquer hora do dia!",
+      "slug": "sanduiche-natural",
+      "source_page": 4,
+      "sort_order": 4
+    },
+    {
+      "group": "Salgados e Sanduíches",
+      "name": "Risoles",
+      "price": 8,
+      "description": "Escolha o sabor: carne ou presunto e queijo.",
+      "slug": "risoles",
+      "source_page": 4,
+      "sort_order": 5
+    },
+    {
+      "group": "Salgados e Sanduíches",
+      "name": "Enroladinho de Salsicha",
+      "price": 8,
+      "description": "Enroladinho de salsicha.",
+      "slug": "enroladinho-de-salsicha",
+      "source_page": 4,
+      "sort_order": 6
+    },
+    {
+      "group": "Salgados e Sanduíches",
+      "name": "Empada de Frango",
+      "price": 8,
+      "description": "Empada de frango.",
+      "slug": "empada-de-frango",
+      "source_page": 5,
+      "sort_order": 7
+    },
+    {
+      "group": "Bolos e Tortas",
+      "name": "Bolo de Pote",
+      "price": 15,
+      "description": "Sabor em camadas! Perfeito para quem ama uma sobremesa prática e deliciosa.",
+      "slug": "bolo-de-pote",
+      "source_page": 6,
+      "sort_order": 1
+    },
+    {
+      "group": "Bolos e Tortas",
+      "name": "Fatias de Torta",
+      "price": 14,
+      "description": "Aquela fatia caprichada para adoçar o dia!",
+      "slug": "fatias-de-torta",
+      "source_page": 6,
+      "sort_order": 2
+    },
+    {
+      "group": "Bolos e Tortas",
+      "name": "Bolo de Piscina",
+      "price": 28,
+      "description": "Recheio generoso e cobertura de dar água na boca. Um verdadeiro mergulho no sabor!",
+      "slug": "bolo-de-piscina",
+      "source_page": 6,
+      "sort_order": 3
+    },
+    {
+      "group": "Bolos e Tortas",
+      "name": "Pudim",
+      "price": 10,
+      "description": "Deliciosa fatia de pudim caseiro, cremoso e irresistível.",
+      "slug": "pudim",
+      "source_page": 6,
+      "sort_order": 4
+    },
+    {
+      "group": "Bolos e Tortas",
+      "name": "Taça de Pudim com Coco",
+      "price": 15,
+      "description": "Delicioso pudim de coco cremoso para uma sobremesa perfeita. Uma explosão de sabor em cada colherada.",
+      "slug": "taca-de-pudim-com-coco",
+      "source_page": 6,
+      "sort_order": 5
+    },
+    {
+      "group": "Bolos e Tortas",
+      "name": "Tortinele",
+      "price": 8,
+      "description": "Tortinele.",
+      "slug": "tortinele",
+      "source_page": 6,
+      "sort_order": 6
+    },
+    {
+      "group": "Bolos e Tortas",
+      "name": "Tentação dgustar",
+      "price": 20,
+      "description": "Escolha o sabor da sua casquinha.",
+      "slug": "tentacao-dgustar",
+      "source_page": 6,
+      "sort_order": 7
+    },
+    {
+      "group": "Doces e Bombons",
+      "name": "Surpresa",
+      "price": 10,
+      "description": "Um doce simples para combinar com você!",
+      "slug": "surpresa",
+      "source_page": 7,
+      "sort_order": 1
+    },
+    {
+      "group": "Doces e Bombons",
+      "name": "Morango Cravejado",
+      "price": 15,
+      "description": "Morango do Amor é a sobremesa perfeita para adoçar seu dia.",
+      "slug": "morango-cravejado",
+      "source_page": 7,
+      "sort_order": 2
+    },
+    {
+      "group": "Doces e Bombons",
+      "name": "Docinho",
+      "price": 2,
+      "description": "Deliciosos docinhos artesanais, feitos com amor!",
+      "slug": "docinho",
+      "source_page": 7,
+      "sort_order": 3
+    },
+    {
+      "group": "Doces e Bombons",
+      "name": "Trufas",
+      "price": 6,
+      "description": "Morango fresco, recheado, banhado no chocolate e finalizado com um toque especial. Uma explosão de sabor em cada mordida!",
+      "slug": "trufas",
+      "source_page": 7,
+      "sort_order": 4
+    },
+    {
+      "group": "Doces e Bombons",
+      "name": "Taça Da Felicidade",
+      "price": 15,
+      "description": "Descubra o sabor da felicidade em cada gole com nosso cardápio de coquetéis exclusivos e refrescantes. Cheers!",
+      "slug": "taca-da-felicidade",
+      "source_page": 7,
+      "sort_order": 5
+    },
+    {
+      "group": "Doces e Bombons",
+      "name": "Surpresa de Pudim com Uva",
+      "price": 13,
+      "description": "Surpresa de pudim com uva.",
+      "slug": "surpresa-de-pudim-com-uva",
+      "source_page": 7,
+      "sort_order": 6
+    },
+    {
+      "group": "Cremes e Caldos",
+      "name": "Creme de Galinha",
+      "price": 8,
+      "description": "Cremoso, quentinho e cheio de sabor de casa! Escolha a porção de 250ml ou 500ml.",
+      "slug": "creme-de-galinha",
+      "source_page": 8,
+      "sort_order": 1
+    },
+    {
+      "group": "Cremes e Caldos",
+      "name": "Mingau de Milho",
+      "price": 8,
+      "description": "Doce, quentinho e com gostinho de infância! Escolha a porção de 250ml ou 500ml.",
+      "slug": "mingau-de-milho",
+      "source_page": 8,
+      "sort_order": 2
+    },
+    {
+      "group": "Cremes e Caldos",
+      "name": "Caldo de Ovos",
+      "price": 8,
+      "description": "Uma opção leve e nutritiva para aquecer seu dia! Escolha a porção de 250ml ou 500ml.",
+      "slug": "caldo-de-ovos",
+      "source_page": 8,
+      "sort_order": 3
+    },
+    {
+      "group": "Cremes e Caldos",
+      "name": "Vatapá",
+      "price": 8,
+      "description": "Cremoso, bem temperado e com aquele toque nordestino! Escolha a porção de 250ml ou 500ml.",
+      "slug": "vatapa",
+      "source_page": 8,
+      "sort_order": 4
+    },
+    {
+      "group": "Bebidas",
+      "name": "Refri Pet 200ml",
+      "price": 3,
+      "description": "Só para dar aquele gole geladinho! Escolha o sabor do refrigerante.",
+      "slug": "refri-pet-200ml",
+      "source_page": 9,
+      "sort_order": 1
+    },
+    {
+      "group": "Bebidas",
+      "name": "Refri Pet Guaraná Antárctica 1L",
+      "price": 8,
+      "description": "Um guaraná para completar o pedido.",
+      "slug": "refri-pet-guarana-antarctica-1l",
+      "source_page": 9,
+      "sort_order": 2
+    },
+    {
+      "group": "Bebidas",
+      "name": "Refri Lata 350ml",
+      "price": 6,
+      "description": "Refrigerante geladinho na medida certa. Escolha o sabor.",
+      "slug": "refri-lata-350ml",
+      "source_page": 9,
+      "sort_order": 3
+    },
+    {
+      "group": "Bebidas",
+      "name": "Sucos Naturais",
+      "price": 8,
+      "description": "Refrescância direto da fruta! Escolha o sabor e a opção com ou sem leite.",
+      "slug": "sucos-naturais",
+      "source_page": 9,
+      "sort_order": 4
+    },
+    {
+      "group": "Bebidas",
+      "name": "Água Mineral 500ml s/ Gás",
+      "price": 3,
+      "description": "Água mineral 500ml sem gás.",
+      "slug": "agua-mineral-500ml-sem-gas",
+      "source_page": 9,
+      "sort_order": 5
+    },
+    {
+      "group": "Bebidas",
+      "name": "Água Mineral 200ml",
+      "price": 1,
+      "description": "Água mineral 200ml.",
+      "slug": "agua-mineral-200ml",
+      "source_page": 9,
+      "sort_order": 6
+    }
+  ],
+  "complement_groups": [
+    {
+      "key": "sabor_suco",
+      "name": "Sucos Naturais — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Combo Fit",
+        "Combo Jeitinho Brasileiro",
+        "Sucos Naturais"
+      ],
+      "options": [
+        {
+          "name": "Abacaxi",
+          "price": 0
+        },
+        {
+          "name": "Acerola",
+          "price": 0
+        },
+        {
+          "name": "Bacuri",
+          "price": 2
+        },
+        {
+          "name": "Cajá",
+          "price": 0
+        },
+        {
+          "name": "Caju",
+          "price": 0
+        },
+        {
+          "name": "Goiaba",
+          "price": 0
+        },
+        {
+          "name": "Maracujá",
+          "price": 2
+        }
+      ]
+    },
+    {
+      "key": "leite_suco",
+      "name": "Suco — com ou sem leite?",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Combo Fit",
+        "Combo Jeitinho Brasileiro",
+        "Sucos Naturais"
+      ],
+      "options": [
+        {
+          "name": "Com Leite",
+          "price": 0
+        },
+        {
+          "name": "Sem leite",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_fatia",
+      "name": "Fatia de Torta — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Combo Quero Dgustar",
+        "Combo Tô com Fome",
+        "Fatias de Torta"
+      ],
+      "options": [
+        {
+          "name": "Abacaxi",
+          "price": 0
+        },
+        {
+          "name": "Chocolate",
+          "price": 0
+        },
+        {
+          "name": "Ninho",
+          "price": 0
+        },
+        {
+          "name": "Prestígio",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_refri_lata",
+      "name": "Refri Lata — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Combo Quero Dgustar",
+        "Combo Tô com Fome",
+        "Refri Lata 350ml"
+      ],
+      "options": [
+        {
+          "name": "Coca-Cola 350ml",
+          "price": 0
+        },
+        {
+          "name": "Coca-Cola Zero 350ml",
+          "price": 0
+        },
+        {
+          "name": "Guaraná Jesus 350ml",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "upsell_bebidas",
+      "name": "Upsell Bebidas",
+      "min": 0,
+      "max": 1,
+      "on": [
+        "Kit 50 Mini Salgados",
+        "Kit 100 Mini Salgados",
+        "Coxinha",
+        "Pastel Árabe",
+        "Mini Salgados",
+        "Sanduíche Natural",
+        "Enroladinho de Salsicha",
+        "Empada de Frango",
+        "Bolo de Pote",
+        "Fatias de Torta"
+      ],
+      "description": "Que tal acrescentar um refrigerante ou suco?",
+      "options": [
+        {
+          "name": "Refri 350ml Coca Lata",
+          "price": 6
+        },
+        {
+          "name": "Refri 350ml Coca Zero Lata",
+          "price": 6
+        },
+        {
+          "name": "Suco 500ml Acerola",
+          "price": 8
+        },
+        {
+          "name": "Suco 500ml Cajá",
+          "price": 8
+        },
+        {
+          "name": "Suco 500ml Caju",
+          "price": 8
+        },
+        {
+          "name": "Suco 500ml Goiaba",
+          "price": 8
+        }
+      ]
+    },
+    {
+      "key": "upsell_docinho",
+      "name": "Upsell Docinho",
+      "min": 0,
+      "max": 1,
+      "on": [
+        "Kit 50 Mini Salgados",
+        "Kit 100 Mini Salgados",
+        "Combo Jeitinho Brasileiro",
+        "Coxinha",
+        "Pastel Árabe",
+        "Mini Salgados",
+        "Sanduíche Natural",
+        "Enroladinho de Salsicha",
+        "Empada de Frango",
+        "Creme de Galinha",
+        "Caldo de Ovos"
+      ],
+      "description": "Que tal um docinho para sua sobremesa?",
+      "options": [
+        {
+          "name": "Beijinho",
+          "price": 2
+        },
+        {
+          "name": "Coco Queimado",
+          "price": 2
+        }
+      ]
+    },
+    {
+      "key": "sabor_coxinha",
+      "name": "Escolha qual o sabor da coxinha",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Coxinha"
+      ],
+      "options": [
+        {
+          "name": "Carne de sol com geleia de pimenta",
+          "price": 3
+        },
+        {
+          "name": "Frango com Catupiry",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_coxinha_jeitinho",
+      "name": "Combo Jeitinho Brasileiro — sabor da coxinha",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Combo Jeitinho Brasileiro"
+      ],
+      "options": [
+        {
+          "name": "Coxinha de carne de sol",
+          "price": 2
+        },
+        {
+          "name": "Coxinha de Frango com Catupiry",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "quantidade_mini",
+      "name": "Mini Salgados — quantidade (valores finais: 1un R$ 0,70; 50un R$ 30; 100un R$ 60)",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Mini Salgados"
+      ],
+      "options": [
+        {
+          "name": "Mini Salgado UN — total R$ 0,70",
+          "price": 0
+        },
+        {
+          "name": "Meio Cento (50un) — total R$ 30,00",
+          "price": 29.3
+        },
+        {
+          "name": "Cento (100un) — total R$ 60,00",
+          "price": 59.3
+        }
+      ]
+    },
+    {
+      "key": "sabor_risoles",
+      "name": "Risoles — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Risoles"
+      ],
+      "options": [
+        {
+          "name": "Carne",
+          "price": 0
+        },
+        {
+          "name": "Presunto e queijo",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_bolo_pote",
+      "name": "Bolo de Pote — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Bolo de Pote"
+      ],
+      "options": [
+        {
+          "name": "Abacaxi",
+          "price": 0
+        },
+        {
+          "name": "Chocolate",
+          "price": 0
+        },
+        {
+          "name": "Maracujá",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_bolo_piscina",
+      "name": "Bolo Piscina — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Bolo de Piscina"
+      ],
+      "options": [
+        {
+          "name": "Chocolate com Coco",
+          "price": 0
+        },
+        {
+          "name": "Chocolate e Ninho",
+          "price": 0
+        },
+        {
+          "name": "Ninho com coco",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_casquinha",
+      "name": "Tentação dgustar — sabor da casquinha",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Tentação dgustar"
+      ],
+      "options": [
+        {
+          "name": "Uva",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_surpresa",
+      "name": "Surpresa — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Surpresa"
+      ],
+      "options": [
+        {
+          "name": "Morango",
+          "price": 0
+        },
+        {
+          "name": "Uva",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_morango_cravejado",
+      "name": "Morango Cravejado — sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Morango Cravejado"
+      ],
+      "options": [
+        {
+          "name": "Chocolate Branco",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_docinho",
+      "name": "Docinho — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Docinho"
+      ],
+      "options": [
+        {
+          "name": "Docinho Beijinho",
+          "price": 0
+        },
+        {
+          "name": "Docinho Chocolate",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "sabor_taca_felicidade",
+      "name": "Taça Da Felicidade — sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Taça Da Felicidade"
+      ],
+      "options": [
+        {
+          "name": "Chocolate",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "creme_galinha_porcao",
+      "name": "Creme de Galinha — tamanho da porção",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Creme de Galinha"
+      ],
+      "options": [
+        {
+          "name": "Porção Média 250ml — total R$ 8,00",
+          "price": 0
+        },
+        {
+          "name": "Porção Grande 500ml — total R$ 14,00",
+          "price": 6
+        }
+      ]
+    },
+    {
+      "key": "mingau_milho_porcao",
+      "name": "Mingau de Milho — tamanho da porção",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Mingau de Milho"
+      ],
+      "options": [
+        {
+          "name": "Porção Média 250ml — total R$ 8,00",
+          "price": 0
+        },
+        {
+          "name": "Porção Grande 500ml — total R$ 14,00",
+          "price": 6
+        }
+      ]
+    },
+    {
+      "key": "caldo_ovos_porcao",
+      "name": "Caldo de Ovos — tamanho da porção",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Caldo de Ovos"
+      ],
+      "options": [
+        {
+          "name": "Porção Média 250ml — total R$ 8,00",
+          "price": 0
+        },
+        {
+          "name": "Porção Grande 500ml — total R$ 13,00",
+          "price": 5
+        }
+      ]
+    },
+    {
+      "key": "vatapa_porcao",
+      "name": "Vatapá — tamanho da porção",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Vatapá"
+      ],
+      "options": [
+        {
+          "name": "Porção Pequena 250ml — total R$ 8,00",
+          "price": 0
+        },
+        {
+          "name": "Porção Grande 500ml — total R$ 14,00",
+          "price": 6
+        }
+      ]
+    },
+    {
+      "key": "pet_200ml_sabor",
+      "name": "Refri PET 200ml — escolha o sabor",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Combo Mini 20",
+        "Refri Pet 200ml"
+      ],
+      "options": [
+        {
+          "name": "Refri Pet 200ml Guaraná",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "key": "mini20_docinho",
+      "name": "Combo Mini 20 — sabor do docinho de brinde",
+      "min": 1,
+      "max": 1,
+      "on": [
+        "Combo Mini 20"
+      ],
+      "options": [
+        {
+          "name": "Docinho de Chocolate",
+          "price": 0
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Caldo de Ovos: o título do PDF diz 'A partir de R$ 7,00', mas as opções 250ml e 500ml são R$ 8,00 e R$ 13,00; preço base cadastrado R$ 8,00 (menor opção efetivamente selecionável).",
+    "Preços dos opcionais de quantidade/tamanho são adicionais à base do item; os rótulos informam o total final para conferência.",
+    "O PDF não informa estoque, matéria-prima ou custo; esses valores não serão inventados.",
+    "O PDF não indica mínimos e máximos para upsells; configurado como 0 a 1 escolha por lista, de forma conservadora."
+  ]
+}
