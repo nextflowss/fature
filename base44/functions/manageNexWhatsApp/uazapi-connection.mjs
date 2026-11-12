@@ -44,10 +44,13 @@ function fromQr(v){
 }
 export function pairingView(p){
  const arr=[p,p?.instance,p?.data,p?.data?.instance].filter(x=>x&&typeof x==="object");
- let qrCode="",pairingCode="",requestId="";
+ let qrCode="",qrText="",pairingCode="",requestId="";
  for(const src of arr){
    for(const k of ["qrCode","qrcode","qr","base64","image","qr_code"]){
+     const raw=typeof src[k]==="string"?src[k].trim():"";
      qrCode=qrCode||fromQr(src[k])||fromQr(src[k]?.base64)||fromQr(src[k]?.image)||fromQr(src[k]?.data);
+     // Some UAZAPI versions return a raw WhatsApp pairing string, not an image.
+     if(!qrText&&raw.length>=40&&raw.length<=2900&&/^[12]@[^\s]+$/.test(raw))qrText=raw;
    }
    for(const k of ["paircode","pairingCode","pairing_code","code"]){
      const code=plain(src[k],45);
@@ -55,7 +58,7 @@ export function pairingView(p){
    }
    requestId=requestId||plain(src.request_id||src.requestId,120);
  }
- return {qrCode,pairingCode,requestId};
+ return {qrCode,qrText,pairingCode,requestId};
 }
 function b64(bytes){
  let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s);
