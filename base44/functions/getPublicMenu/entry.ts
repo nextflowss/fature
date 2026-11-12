@@ -54,6 +54,18 @@ export default async function(req: Request): Promise<Response> {
         banner_url: profile.banner_url,
         primary_color: profile.primary_color,
         accent_color: profile.accent_color,
+        header_background_color: profile.header_background_color,
+        header_text_color: profile.header_text_color,
+        logo_background_mode: profile.logo_background_mode,
+        logo_background_color: profile.logo_background_color,
+        category_background_color: profile.category_background_color,
+        category_text_color: profile.category_text_color,
+        welcome_message: profile.welcome_message,
+        welcome_background_color: profile.welcome_background_color,
+        welcome_text_color: profile.welcome_text_color,
+        page_background_color: profile.page_background_color,
+        page_background_url: profile.page_background_url,
+        menu_layout: profile.menu_layout,
         phone: profile.phone,
         address_street: profile.address_street,
         address_number: profile.address_number,
@@ -78,11 +90,14 @@ export default async function(req: Request): Promise<Response> {
         category_id: p.category_id, image_url: p.image_url, featured: p.featured,
         sort_order: p.sort_order, available: p.available !== false && !isPaused(p) && (p.stock_enabled !== true || Number(p.stock_quantity || 0) > 0),
       })),
-      complement_groups: (groupsResult.items || []).filter(isComplementAvailable).map((g) => ({
+      complement_groups: (groupsResult.items || []).filter(isComplementAvailable)
+        .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name||"").localeCompare(String(b.name||""),"pt-BR")).map((g) => ({
         id: g.id, name: g.name, description: g.description || "",
         min_select: g.min_select ?? 0, max_select: g.max_select ?? 1,
         sort_order: g.sort_order || 0, product_ids: g.product_ids || [],
-        options: (Array.isArray(g.options) ? g.options : []).filter(isOptionAvailable).map((o) => ({ id: o.id, name: o.name, price: o.price, sort_order: o.sort_order || 0 })),
+        options: (Array.isArray(g.options) ? g.options : []).filter(isOptionAvailable)
+          .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name||"").localeCompare(String(b.name||""),"pt-BR"))
+          .map((o) => ({ id: o.id, name: o.name, price: o.price, sort_order: o.sort_order || 0 })),
       })),
     });
   } catch (error) {
