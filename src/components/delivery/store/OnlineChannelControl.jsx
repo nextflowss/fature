@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
-import { CalendarClock, Check, ChevronDown, CirclePause, Clock3, Copy, ExternalLink, Link2, RotateCcw, ShieldAlert, Store, Truck, UtensilsCrossed, X } from "lucide-react";
+import { CalendarClock, ChevronDown, CirclePause, Clock3, Copy, ExternalLink, RotateCcw, ShieldAlert, Truck, UtensilsCrossed, X } from "lucide-react";
 import { effectiveChannels } from "./availabilityModel.mjs";
 
 const asArray=value=>Array.isArray(value)?value:(value?.items||[]);
