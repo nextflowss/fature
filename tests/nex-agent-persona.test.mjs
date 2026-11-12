@@ -114,13 +114,14 @@ test("simulador recupera apenas o próprio histórico e respeita preços reais",
  assert.match(code,/InvokeLLM\(\{prompt\}\)/);
  assert.match(code,/Não crie pedidos|não registre pedidos/i);
 });
-test("WhatsApp não é falsamente anunciado como conectado e não envia mensagens",()=>{
- const ui=read("src/components/delivery/nex/NexPanel.jsx");
- assert.match(ui,/WhatsApp ainda não conectado/);
+test("WhatsApp tem estado consultado na UAZAPI sem envio automático de mensagens",()=>{
+ const ui=read("src/components/delivery/nex/NexWhatsAppPanel.jsx");
  assert.match(ui,/Não conectado/);
- const backend=read("base44/functions/manageNex/entry.ts");
- assert.match(backend,/whatsapp_status:"not_connected"/);
+ assert.match(ui,/Conectado/);
+ assert.match(ui,/manageNexWhatsApp/);
+ const backend=read("base44/functions/manageNexWhatsApp/entry.ts");
  assert.doesNotMatch(backend,/\/send\/text/);
+ assert.match(backend,/agentRepliesEnabled:false/);
 });
 test("novo módulo usa elemento React no Dashboard, nunca invocação de componente com hooks como função",()=>{
  const dash=read("src/pages/Dashboard.jsx");
