@@ -8,7 +8,8 @@ import PosKitchenDispatch from "@/components/delivery/kitchen/PosKitchenDispatch
 import PosCustomerForm from "@/components/delivery/pos/PosCustomerForm";
 import PosCatalog from "@/components/delivery/pos/PosCatalog";
 import PosCart from "@/components/delivery/pos/PosCart";
-import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone } from "@/components/delivery/pos/posModel.mjs";
+import PosCouponsPanel from "@/components/delivery/pos/PosCouponsPanel";
+import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents } from "@/components/delivery/pos/posModel.mjs";
 
 const asArray = response=>Array.isArray(response)?response:(response?.items||[]);
 const errorMessage = error=>error?.response?.data?.error||error?.message||"Não foi possível completar a operação.";
@@ -23,7 +24,7 @@ const fromSaved = sale => {
     selections:(item.selected_complements||[]).map(g=>({group_id:g.group_id,option_ids:(g.options||[]).map(o=>o.id)})),
     line_key:item.line_key||itemSignature(item),
   }));
-  return {mode:"table",customer,items,discount:String(sale.discount||""),extra_fee:String(sale.extra_fee||""),
+  return {mode:"table",customer,items,discount:String(Math.max(0,Number(sale.discount||0)-Number(sale.coupon_discount||0))),extra_fee:String(sale.extra_fee||""),coupon_code:sale.coupon_code||"",coupon_discount:Number(sale.coupon_discount||0),
     notes:sale.notes||"",savedTable:sale,tableDirty:false,payment_method:sale.payment_method||"Dinheiro",cash_received:"",payment_parts:[],
   };
 };
@@ -46,6 +47,8 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   const [pendingSale,setPendingSale]=useState(null);
   const [busy,setBusy]=useState(false);
   const [customerBusy,setCustomerBusy]=useState(false);
+  const [couponOpen,setCouponOpen]=useState(false);
+  const [couponBusy,setCouponBusy]=useState(false);
   const [tableQuickSearch,setTableQuickSearch]=useState("");
   const lock=useRef(false);
   const draft=drafts.find(d=>d.id===activeId)||drafts[0];
@@ -89,7 +92,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   const productList=products.data||[];
   const options=groups.data||[];
   const fee=draft.mode==="delivery"?Number(profile.data?.delivery_fee_default||0):0;
-  const totals=useMemo(()=>pricePreview(draft.items,{discount:draft.discount||0,extraFee:draft.extra_fee||0,deliveryFee:fee}),[draft.items,draft.discount,draft.extra_fee,fee]);
+  const totals=useMemo(()=>pricePreview(draft.items,{discount:(cents(draft.discount||0)+cents(draft.coupon_discount||0))/100,extraFee:draft.extra_fee||0,deliveryFee:fee}),[draft.items,draft.discount,draft.coupon_discount,draft.extra_fee,fee]);
   const outOfStock=draft.items.some(item=>{
     const itemData=productList.find(p=>p.id===item.product_id);
     return !itemData||itemData.available===false||itemData.stock_enabled&&Number(itemData.stock_quantity||0)<item.quantity;
@@ -113,7 +116,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     const item=itemForCart(entry);
     update(d=>({
       ...d,items:customizing?.index!=null?d.items.map((old,i)=>i===customizing.index?item:old):addItem(d.items,item),
-      tableDirty:d.savedTable?true:d.tableDirty,
+      coupon_code:"",coupon_discount:0,tableDirty:d.savedTable?true:d.tableDirty,
     }));
     setCustomizing(null);
   };
@@ -126,12 +129,12 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     const item=draft.items[index];
     if(!item)return;
     if(delta<0&&draft.savedTable&&!isSentLineEditable(item,draft.savedTable.kitchen_batches||[])){toast.error("Este item já foi enviado. Não é possível reduzir sua quantidade.");return;}
-    update(d=>({...d,items:d.items.map((row,i)=>i===index?{...row,quantity:Math.max(0,Math.min(30,row.quantity+delta))}:row).filter(row=>row.quantity>0),tableDirty:d.savedTable?true:d.tableDirty}));
+    update(d=>({...d,items:d.items.map((row,i)=>i===index?{...row,quantity:Math.max(0,Math.min(30,row.quantity+delta))}:row).filter(row=>row.quantity>0),coupon_code:"",coupon_discount:0,tableDirty:d.savedTable?true:d.tableDirty}));
   };
   const removeItem=index=>{
     const item=draft.items[index];
     if(draft.savedTable&&!isSentLineEditable(item,draft.savedTable.kitchen_batches||[])){toast.error("Este item já foi enviado à produção.");return;}
-    update(d=>({...d,items:d.items.filter((_,i)=>i!==index),tableDirty:d.savedTable?true:d.tableDirty}));
+    update(d=>({...d,items:d.items.filter((_,i)=>i!==index),coupon_code:"",coupon_discount:0,tableDirty:d.savedTable?true:d.tableDirty}));
   };
   const editItem=index=>{
     const item=draft.items[index],product=productList.find(p=>p.id===item.product_id);
@@ -142,7 +145,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   const clear=()=>{
     if(draft.savedTable){toast.error("Uma comanda salva precisa manter seus itens. Edite apenas o que ainda não foi enviado.");return;}
     if(draft.items.length&&!window.confirm("Limpar os itens desta venda?"))return;
-    update(d=>({...d,items:[],discount:"",extra_fee:"",notes:""}));
+    update(d=>({...d,items:[],discount:"",extra_fee:"",notes:"",coupon_code:"",coupon_discount:0}));
   };
   const requestId=()=>{
     const id=draft.saleRequestId||crypto.randomUUID();
@@ -152,7 +155,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   const customerPayload=()=>({...draft.customer,table_label:draft.customer.table_label.trim()});
   const payload=()=>({
     organization_id:selectedOrganization,client_request_id:requestId(),
-    mode:draft.mode,customer:customerPayload(),notes:draft.notes,discount:draft.discount||0,extra_fee:draft.extra_fee||0,
+    mode:draft.mode,customer:customerPayload(),notes:draft.notes,discount:draft.discount||0,extra_fee:draft.extra_fee||0,coupon_code:draft.coupon_code||"",
     items:draft.items.map(item=>({product_id:item.product_id,quantity:item.quantity,selections:item.selections||[],notes:item.notes||""})),
     payment_method:draft.payment_method,payment_parts:draft.payment_parts,cash_received:draft.cash_received,
   });
@@ -160,6 +163,15 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     const res=await base44.functions.invoke("managePosSale",data);
     if(!res.data?.ok)throw new Error(res.data?.error||"O servidor não confirmou a operação.");
     return res.data;
+  };
+  const validateCoupon=async(code)=>{
+    setCouponBusy(true);
+    try{
+      if(!canOperate||!draft.items.length)throw new Error("Adicione produtos antes de validar o cupom.");
+      const result=await call({action:"validate_coupon",organization_id:selectedOrganization,coupon_code:code,items:draft.items.map(item=>({product_id:item.product_id,quantity:item.quantity,selections:item.selections||[],notes:item.notes||""}))});
+      patch({coupon_code:result.code,coupon_discount:result.discount});
+      return result;
+    }finally{setCouponBusy(false);}
   };
   const requireValid=(checkItems=true)=>{
     if(!canOperate)throw new Error("Somente administradores podem registrar vendas.");
@@ -304,6 +316,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
           <input aria-label="Número da mesa" placeholder="N. mesa + Enter" value={tableQuickSearch} onChange={e=>setTableQuickSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")handleTableQuick();}} className="w-28 bg-transparent px-2 text-xs text-slate-100 outline-none placeholder:text-slate-500 sm:w-36"/>
           <button onClick={handleTableQuick} aria-label="Buscar mesa" className="rounded-lg bg-amber-400/15 px-2.5 py-2 text-xs font-bold text-amber-200"><UtensilsCrossed className="h-4 w-4"/></button>
         </div>
+        <button onClick={()=>setCouponOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151922] px-3 text-xs font-semibold text-slate-300 hover:text-white">Cupons</button>
         <button onClick={refresh} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151922] px-3 text-xs font-semibold text-slate-300 hover:text-white"><RefreshCw className="h-3.5 w-3.5"/>Atualizar</button>
       </div>
     </div>
@@ -322,9 +335,10 @@ export default function PosPanel({selectedOrganization,currentUser}) {
       <PosCart draft={{...draft,sentEditable:Object.fromEntries(draft.items.map(item=>[item.line_key||itemSignature(item),isSentLineEditable(item,draft.savedTable?.kitchen_batches||[])]))}}
         onChange={patch} onQuantity={adjustQty} onRemove={removeItem} onEdit={editItem} totals={totals}
         onSave={()=>save()} onSend={send} onFinalize={finalize} onClear={clear} saving={busy} canOperate={canOperate} tableDirty={draft.tableDirty}
-        stockAlert={outOfStock} onReview={()=>document.getElementById("pos-customer")?.scrollIntoView({behavior:"smooth",block:"start"})}/>
+        stockAlert={outOfStock} onValidateCoupon={validateCoupon} couponBusy={couponBusy} onReview={()=>document.getElementById("pos-customer")?.scrollIntoView({behavior:"smooth",block:"start"})}/>
     </div>
     <div className="lg:hidden"><a href="#pos-cart" className="fixed bottom-[max(16px,env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-3 text-xs font-bold text-[#071e28] shadow-2xl"><ShoppingCart className="h-4 w-4"/>{draft.items.reduce((s,i)=>s+i.quantity,0)} itens · {money.format(totals.total||0)} <ArrowRight className="h-4 w-4"/></a></div>
+    {couponOpen&&<PosCouponsPanel organizationId={selectedOrganization} onClose={()=>setCouponOpen(false)}/>}
     {currentProduct&&<ProductCustomizer key={currentProduct.id+":"+String(customizing.index)} product={currentProduct} groups={itemOptions} initial={customizing.initial||null} primaryColor="#0891b2" onClose={()=>setCustomizing(null)} onAdd={onAdd}/>}
     <p className="text-xs text-slate-600">Os valores do PDV são conferidos no servidor antes de registrar vendas. Pagamentos são confirmados manualmente pelo operador.</p>
   </div>;
