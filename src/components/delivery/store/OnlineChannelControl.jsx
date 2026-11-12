@@ -68,7 +68,7 @@ export default function OnlineChannelControl({organizationId,currentUser,compact
     if(!Number.isFinite(parsed)||parsed<=Date.now()+30000){toast.error("Escolha uma data e hora futuras.");return;}
     execute("schedule",{scheduled_closure_at:new Date(parsed).toISOString(),scheduled_closure_mode:scheduledMode,reason});
   };
-  const isClosed=!(state.delivery&&state.pickup&&state.table);
+  const isClosed=state.mode!=="open" || profile?.is_open===false;
   return <section className={"rounded-2xl border border-white/10 bg-[#151922] "+(compact?"p-3 sm:p-4":"p-4 sm:p-5")}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1">

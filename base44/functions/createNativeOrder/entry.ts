@@ -50,10 +50,10 @@ export default async function(req: Request): Promise<Response> {
     if (!store) return Response.json({ error: "Loja não encontrada." }, { status: 404 });
     let requestFingerprint = "";
     if (requestId) {
-      const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, tableLabel, items, paymentMethod, notes, address_street: clean(body.address_street, 250), address_number: clean(body.address_number, 50), address_district: clean(body.address_district, 150), address_city: clean(body.address_city, 150), address_postal_code: clean(body.address_postal_code, 20), address_reference: clean(body.address_reference, 250) });
+      const signature = JSON.stringify({ slug, customerName, customerPhone, fulfillmentType, ...(fulfillmentType==="table"?{tableLabel}:{}), items, paymentMethod, notes, address_street: clean(body.address_street, 250), address_number: clean(body.address_number, 50), address_district: clean(body.address_district, 150), address_city: clean(body.address_city, 150), address_postal_code: clean(body.address_postal_code, 20), address_reference: clean(body.address_reference, 250) });
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(signature));
       requestFingerprint = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-      const existingResult = await base44.asServiceRole.entities.NativeOrder.filter({ organization_id: store.organization_id, store_slug: store.slug, client_request_id: requestId }, { limit: 2 });
+      const existingResult = await base44.asServiceRole.entities.NativeOrder.filter({ organization_id: store.organization_id, client_request_id: requestId }, { limit: 2 });
       const existing = existingResult.items?.[0];
       if (existing) {
         if (existing.request_fingerprint !== requestFingerprint) return Response.json({ error: "Esta tentativa já foi usada para outro pedido. Reinicie a finalização." }, { status: 409 });
