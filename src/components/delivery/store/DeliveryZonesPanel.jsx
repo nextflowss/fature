@@ -37,7 +37,10 @@ export default function DeliveryZonesPanel({organizationId,currentUser,profile})
     try{
       const res=await base44.functions.invoke("manageDeliveryZones",{action,organization_id:organizationId,...extra});
       if(res.data?.ok!==true)throw new Error(res.data?.error||"Operação não confirmada.");
-      await cache.invalidateQueries({queryKey:["delivery-zones",organizationId]});
+      await Promise.all([
+        cache.invalidateQueries({queryKey:["delivery-zones",organizationId]}),
+        cache.invalidateQueries({queryKey:["store-profile",organizationId]})
+      ]);
       if(close)setModal(null);
       toast.success(success);
     }catch(e){toast.error(e?.response?.data?.error||e?.message||"Não foi possível salvar.");}
@@ -59,16 +62,32 @@ export default function DeliveryZonesPanel({organizationId,currentUser,profile})
     perform("toggle",{id:zone.id,expected_updated_date:zone.updated_date,active:!zone.active},
       zone.active?"Bairro pausado.":"Bairro reativado.",false);
   };
+  const mode=profile?.delivery_fee_mode==="zone"?"zone":"fixed";
+  const hasActiveZones=(query.data||[]).some(zone=>zone.active);
+  const changeMode=next=>{
+    if(next===mode||saving||!canEdit)return;
+    if(next==="zone"&&!hasActiveZones){toast.error("Cadastre e ative pelo menos um bairro primeiro.");return;}
+    if(!window.confirm(next==="zone"?"Utilizar taxas por bairro nos próximos pedidos?":"Usar a taxa fixa nos próximos pedidos, preservando os bairros cadastrados?"))return;
+    perform("set_mode",{mode:next,expected_updated_date:profile?.updated_date},next==="zone"?"Taxa por bairro ativada.":"Taxa fixa ativada.",false);
+  };
   return <section className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.035] p-4 sm:p-5">
     <header className="flex flex-wrap items-start justify-between gap-2">
       <div><h2 className="flex items-center gap-2 text-base font-bold text-white"><Truck className="h-5 w-5 text-cyan-300"/>Taxas de entrega</h2>
         <p className="mt-1 text-xs leading-5 text-slate-400">Defina o preço e o tempo para cada bairro ou condomínio. Regiões pausadas não aceitam novos pedidos.</p></div>
       {canEdit&&<button onClick={()=>setModal({id:null,values:blank(),active:true})} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-slate-950"><Plus className="h-4 w-4"/>Adicionar bairro</button>}
     </header>
-    <div className="rounded-xl border border-white/10 bg-[#0e141e] p-3 text-xs leading-5 text-slate-300">
-      <MapPin className="mr-1 inline h-3.5 w-3.5 text-cyan-300"/>
-      Taxa padrão atual: <strong className="text-white">{money.format(Number(profile?.delivery_fee_default||0))}</strong>.
-      {query.data?.length?" Com bairros cadastrados, o cliente escolhe uma região válida e paga a taxa correspondente.":" Sem bairros cadastrados, permanece a taxa padrão da loja."}
+    <div className="space-y-3 rounded-xl border border-white/10 bg-[#0e141e] p-3">
+      <p className="text-xs font-semibold text-slate-200">Como calcular a entrega?</p>
+      <div className="grid grid-cols-2 gap-2">
+        {[["fixed","Taxa fixa"],["zone","Por bairro"]].map(([key,label])=><button key={key} type="button" aria-pressed={mode===key}
+          disabled={!canEdit||saving||(key==="zone"&&!hasActiveZones)} onClick={()=>changeMode(key)}
+          className={"min-h-11 rounded-xl border px-2 text-xs font-semibold disabled:opacity-40 "+(mode===key?"border-cyan-300 bg-cyan-300/15 text-cyan-200":"border-white/10 text-slate-300")}>{label}</button>)}
+      </div>
+      <p className="text-[11px] leading-5 text-slate-400"><MapPin className="mr-1 inline h-3.5 w-3.5 text-cyan-300"/>
+        {mode==="fixed"?"Todos os pedidos de entrega usam a taxa padrão de "+money.format(Number(profile?.delivery_fee_default||0))+". Altere este valor na aba Gerais.":"O cliente escolhe um bairro atendido e a taxa é cobrada conforme o cadastro abaixo."}
+      </p>
+      {mode==="fixed"&&Boolean(query.data?.length)&&<p className="text-[11px] text-slate-500">Os bairros continuam guardados para quando você ativar Por bairro.</p>}
+      {!hasActiveZones&&<p className="text-[11px] text-amber-200">Cadastre e ative uma região antes de selecionar o modo Por bairro.</p>}
     </div>
     {!canEdit&&<p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">Somente o proprietário ou administrador pode alterar regiões e taxas.</p>}
     {canEdit&&<div className="flex flex-wrap items-center gap-2">
