@@ -4,11 +4,10 @@ import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
 import {
   Bot,Brain,Check,ChevronRight,Edit3,MessageCircle,
-  RotateCcw,Save,Send,ShieldCheck,Sparkles,Trash2,WifiOff,X
+  RotateCcw,Save,Send,ShieldCheck,Sparkles,Trash2,X
 } from "lucide-react";
 import {NEX_DEFAULTS,NEX_TONE_LABELS,nexGreeting,nexName} from "./nexModel.mjs";
 import {useTenantPermissions} from "../users/useTenantPermissions.js";
-import NexWhatsAppPanel from "./NexWhatsAppPanel";
 
 const input="mt-1 w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1017] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50 disabled:opacity-50";
 const errorMessage=e=>e?.response?.data?.error||e?.message||"Não foi possível concluir esta operação.";
@@ -24,8 +23,7 @@ function ProfileEditor({initial,storeName,onSave,saving,onCancel=()=>{},firstTim
      greeting:p.greeting||"",whatsapp_phone:p.whatsapp_phone||""};
  });
  const greeting=nexGreeting(form,storeName);
- const valid=nexName(form.display_name)!=="" &&
-   (!form.whatsapp_phone||form.whatsapp_phone.replace(/\D/g,"").length>=10);
+ const valid=nexName(form.display_name)!=="";
  return <section className="space-y-5 rounded-2xl border border-white/10 bg-[#151923] p-4 sm:p-5">
    <header className="flex items-start gap-3">
      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-300/10 text-cyan-300"><Bot className="h-6 w-6"/></div>
@@ -59,11 +57,7 @@ function ProfileEditor({initial,storeName,onSave,saving,onCancel=()=>{},firstTim
          <textarea rows={2} maxLength={240} disabled={saving} value={form.greeting} onChange={e=>setForm(old=>({...old,greeting:e.target.value}))}
            placeholder="Se deixar vazio, o Nex cria uma saudação com o nome da loja." className={input+" resize-none"}/>
        </label>
-       <label className="block text-xs font-semibold text-slate-300">WhatsApp do atendimento (opcional)
-         <input inputMode="tel" maxLength={19} disabled={saving} value={form.whatsapp_phone} onChange={e=>setForm(old=>({...old,whatsapp_phone:e.target.value}))}
-           placeholder="Ex.: 5598999999999" className={input}/>
-         <span className="mt-1 block text-[11px] font-normal leading-5 text-slate-500">Informar um número não conecta o WhatsApp. A conexão da instância será configurada separadamente.</span>
-       </label>
+
      </div>
      <div className="min-w-0">
        <div className="sticky top-5 rounded-2xl border border-white/10 bg-[#0a111b] p-4">
@@ -73,7 +67,7 @@ function ProfileEditor({initial,storeName,onSave,saving,onCancel=()=>{},firstTim
          </div>
          <p className="mt-3 text-xs leading-5 text-slate-500">O nome pode ser alterado depois, inclusive ensinando o Nex pelo chat do administrador.</p>
          <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-[11px] leading-5 text-amber-100">
-           <WifiOff className="h-4 w-4 shrink-0"/>Conecte seu WhatsApp pela aba WhatsApp depois de salvar.
+           <MessageCircle className="h-4 w-4 shrink-0"/>Para conectar o número, acesse Integrações → WhatsApp no menu do sistema.
          </div>
        </div>
      </div>
@@ -313,11 +307,10 @@ export default function NexPanel({organizationId,currentUser}){
      <button onClick={()=>setEditing(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-bold text-slate-200 hover:bg-white/5"><Edit3 className="h-4 w-4"/>Editar personalidade</button>
    </header>
    <nav aria-label="Seções do Nex" className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#151923] p-2">
-     {[["learning","Aprendizado"],["preview","Testar atendimento"],["whatsapp","WhatsApp"]].map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}
+     {[["learning","Aprendizado"],["preview","Testar atendimento"]].map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}
        className={"min-h-10 rounded-lg px-3 text-xs font-bold "+(tab===key?"bg-cyan-300 text-slate-950":"text-slate-300 hover:bg-white/5")}>{label}</button>)}
    </nav>
    {tab==="learning"&&<LearningPanel organizationId={organizationId} profile={profile} data={data} refresh={refresh}/>}
    {tab==="preview"&&<PreviewPanel key={organizationId} organizationId={organizationId} profile={profile} storeName={storeName}/>}
-   {tab==="whatsapp"&&<NexWhatsAppPanel key={organizationId} organizationId={organizationId}/>}
  </div>;
 }
