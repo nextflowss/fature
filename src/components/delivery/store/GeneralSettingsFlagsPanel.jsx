@@ -5,7 +5,7 @@ import {base44} from "@/api/base44Client";
 import {Check,Settings2,ShieldCheck} from "lucide-react";
 import {useTenantPermissions} from "../users/useTenantPermissions.js";
 
-const controls=[
+const controls=/** @type {Array<[string,string,string,boolean]>} */ ([
   ["show_whatsapp_button","Exibir contato por WhatsApp","Mostra o botão de conversa no cardápio público.",true],
   ["show_order_notes","Permitir observações nos pedidos","Cliente pode informar observações na finalização e na personalização.",true],
   ["show_delivery_fee_on_menu","Mostrar taxa de entrega no cardápio","Exibe taxa padrão ou aviso de valores por bairro; o valor continua sendo cobrado mesmo oculto.",true],
@@ -13,7 +13,7 @@ const controls=[
   ["auto_accept_online_orders","Aceitar pedidos online automaticamente","Pedido novo entra diretamente Em preparo, sem aprovação manual.",false],
   ["show_whatsapp_after_order","Mostrar WhatsApp após finalizar","Exibe o botão para falar com a loja no comprovante do pedido.",true],
   ["require_table_phone","Exigir telefone no pedido da mesa","Sem telefone informado, o cliente não poderá confirmar a comanda.",false],
-];
+]);
 export default function GeneralSettingsFlagsPanel({organizationId,currentUser,profile}){
   const cache=useQueryClient();
   const {permissions}=useTenantPermissions(organizationId,currentUser);
