@@ -11,6 +11,7 @@ import PosCart from "@/components/delivery/pos/PosCart";
 import PosCouponsPanel from "@/components/delivery/pos/PosCouponsPanel";
 import PosPendingSales from "@/components/delivery/pos/PosPendingSales";
 import NativeTableOrders from "@/components/delivery/pos/NativeTableOrders";
+import {useTenantPermissions} from "@/components/delivery/users/useTenantPermissions.js";
 import { isGroupVisible, isProductAvailable, isComplementActive, isOptionActive } from "@/components/delivery/catalog/catalogModel.mjs";
 import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents, scopeCustomerForMode } from "@/components/delivery/pos/posModel.mjs";
 
@@ -55,7 +56,8 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   const [tableQuickSearch,setTableQuickSearch]=useState("");
   const lock=useRef(false);
   const draft=drafts.find(d=>d.id===activeId)||drafts[0];
-  const canOperate=currentUser?.role==="admin";
+  const {permissions}=useTenantPermissions(selectedOrganization,currentUser);
+  const canOperate=permissions.can_operate_pos===true;
   const update=(transform)=>setDrafts(prev=>prev.map(d=>d.id===activeId?transform(d):d));
   const patch=(values)=>update(d=>({
     ...d,...values,
@@ -335,9 +337,9 @@ export default function PosPanel({selectedOrganization,currentUser}) {
         <button onClick={refresh} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151922] px-3 text-xs font-semibold text-slate-300 hover:text-white"><RefreshCw className="h-3.5 w-3.5"/>Atualizar</button>
       </div>
     </div>
-    {pendingSale&&<PosKitchenDispatch key={pendingSale.id} sale={pendingSale} organization={selectedOrganization} currentUser={currentUser} onSent={()=>{setPendingSale(null);cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});}}/>}
-    <PosPendingSales organizationId={selectedOrganization} canOperate={canOperate}/>
-    <NativeTableOrders organizationId={selectedOrganization} canOperate={canOperate}/>
+    {pendingSale&&<PosKitchenDispatch key={pendingSale.id} sale={pendingSale} organization={selectedOrganization} currentUser={currentUser} canSend={permissions.can_operate_kitchen===true} onSent={()=>{setPendingSale(null);cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});}}/>}
+    <PosPendingSales organizationId={selectedOrganization} canOperate={permissions.can_change_payment===true} canCancel={permissions.can_cancel_orders===true}/>
+    <NativeTableOrders organizationId={selectedOrganization} canOperate={permissions.can_change_payment===true}/>
     <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#151922] p-2">
       {drafts.map((item,index)=><div key={item.id} className={"flex shrink-0 items-center gap-1 rounded-xl border px-1 "+(activeId===item.id?"border-cyan-400/35 bg-cyan-400/15":"border-white/10 bg-[#0b0f16]")}>
         <button onClick={()=>selectTab(item.id)} className={"min-h-9 px-3 text-xs font-semibold "+(activeId===item.id?"text-cyan-200":"text-slate-400")}>Pedido {index+1}{item.items.length?" · "+item.items.reduce((n,i)=>n+i.quantity,0):""}</button>
@@ -351,7 +353,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
       <div className="min-w-0"><PosCatalog products={productList} categories={categoryList} loading={products.isLoading||categories.isLoading} blocked={products.isError||groups.isError||groups.isLoading||!canOperate} search={search} onSearch={setSearch} category={category} onCategory={setCategory} onPick={onPick}/></div>
       <PosCart draft={{...draft,sentEditable:Object.fromEntries(draft.items.map(item=>[item.line_key||itemSignature(item),isSentLineEditable(item,draft.savedTable?.kitchen_batches||[])]))}}
         onChange={patch} onQuantity={adjustQty} onRemove={removeItem} onEdit={editItem} totals={totals}
-        onSave={()=>save()} onSend={send} onFinalize={finalize} onClear={clear} saving={busy} canOperate={canOperate} tableDirty={draft.tableDirty}
+        onSave={()=>save()} onSend={send} onFinalize={finalize} onClear={clear} saving={busy} canOperate={canOperate} permissions={permissions} tableDirty={draft.tableDirty}
         stockAlert={outOfStock} onValidateCoupon={validateCoupon} couponBusy={couponBusy} onReview={()=>document.getElementById("pos-customer")?.scrollIntoView({behavior:"smooth",block:"start"})}/>
     </div>
     <div className="lg:hidden"><a href="#pos-cart" className="fixed bottom-[max(16px,env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-3 text-xs font-bold text-[#071e28] shadow-2xl"><ShoppingCart className="h-4 w-4"/>{draft.items.reduce((s,i)=>s+i.quantity,0)} itens · {money.format(totals.total||0)} <ArrowRight className="h-4 w-4"/></a></div>
