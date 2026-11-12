@@ -3,6 +3,7 @@ import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { readCustomer, normalizePayments, readDiscount, decorateLines, assertSentItemsPreserved } from "./posRules.mjs";
 import { couponCode, computeCoupon } from "./couponRules.mjs";
 import { checkCategories, isComplementAvailable } from "./catalogRules.mjs";
+import {requireTenantPermissions} from "./requireTenantPermissions.mjs";
 
 const rows = value => Array.isArray(value) ? value : (Array.isArray(value?.items) ? value.items : []);
 const safe = (v,max=200) => String(v??"").trim().slice(0,max);
@@ -15,7 +16,7 @@ export default async function(req: Request): Promise<Response> {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(()=>null);
     if (!user) return json({error:"É necessário entrar na conta."},401);
-    if (user.role!=="admin") return json({error:"Somente administradores podem registrar vendas."},403);
+
     const text = await req.text();
     if (!text || text.length>120000) return json({error:"Solicitação inválida ou muito grande."},413);
     let body;
@@ -25,6 +26,12 @@ export default async function(req: Request): Promise<Response> {
     const requestId=safe(body.client_request_id,110);
     if (!["open_table","save_table","save_order","finalize","close_table","validate_coupon","settle_order","cancel_order"].includes(action) || !org) return json({error:"Ação inválida."},400);
     if (["save_order","finalize","open_table"].includes(action) && !validRequestId(requestId)) return json({error:"Identificador da operação inválido."},400);
+    const required=["can_operate_pos"];
+    if(["finalize","close_table","settle_order"].includes(action))required.push("can_change_payment");
+    if(action==="close_table")required.push("can_close_table");
+    if(action==="cancel_order")required.push("can_cancel_orders");
+    if(["save_table","validate_coupon"].includes(action))required.push("can_adjust_items");
+    if(!(await requireTenantPermissions(base44,user,org,required)))return json({error:"Sua função não autoriza esta operação no PDV."},403);
     const client=base44.asServiceRole;
     const profileResult=await client.entities.StoreProfile.filter({organization_id:org},{limit:1});
     const profile=rows(profileResult)[0]||null;
