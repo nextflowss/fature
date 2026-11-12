@@ -10,8 +10,8 @@ export default function PosCatalog({ products=[], groups=[], categories=[], sear
     const query=search.trim().toLocaleLowerCase("pt-BR");
     return !query||String(item.name||"").toLocaleLowerCase("pt-BR").includes(query)||String(item.id||"").toLocaleLowerCase("pt-BR").includes(query);
   });
-  const groups=category==="all"?categories:[...categories.filter(c=>c.id===category)];
-  const grouped=groups.map(group=>({id:group.id,name:group.name,items:filtered.filter(item=>item.category_id===group.id)})).filter(g=>g.items.length);
+  const categoryGroups=category==="all"?categories:[...categories.filter(c=>c.id===category)];
+  const grouped=categoryGroups.map(group=>({id:group.id,name:group.name,items:filtered.filter(item=>item.category_id===group.id)})).filter(g=>g.items.length);
   const other=filtered.filter(item=>!categoryMap.has(item.category_id));
   if (other.length) grouped.push({id:"uncategorized",name:"Outros produtos",items:other});
   return <section className="min-w-0 rounded-2xl border border-white/10 bg-[#151922] p-3 sm:p-4">
