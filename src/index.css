@@ -121,12 +121,9 @@
     max-width: 100%;
   }
 
+  /* iPhone: 16px prevents focus zoom while keeping pinch-to-zoom accessible. */
   @media (max-width: 767px) {
-    body {
-      touch-action: pan-y;
-    }
-
-    input,
+    input:not([type="checkbox"]):not([type="radio"]),
     select,
     textarea {
       font-size: 16px !important;
@@ -175,5 +172,62 @@
     .next-delivery-drawer button {
       transform: none !important;
     }
+  }
+
+  /* Mobile-first page system: compact, readable, no page-level horizontal scroll. */
+  .nd-page {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .nd-tabs {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    gap: 0.375rem;
+    padding: 0.375rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border: 1px solid rgb(255 255 255 / 0.10);
+    border-radius: 0.875rem;
+    background: #151922;
+  }
+  .nd-tabs::-webkit-scrollbar { display: none; }
+
+  .nd-tab {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.8rem;
+    border-radius: 0.625rem;
+    color: #cbd5e1;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+  .nd-tab:hover { background: rgb(255 255 255 / 0.06); }
+  .nd-tab--active,
+  .nd-tab--active:hover { background: #67e8f9; color: #020617; }
+  .nd-tab:focus-visible { outline: 2px solid #67e8f9; outline-offset: -2px; }
+
+  .nd-mobile-safe-bottom {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .nd-safe-top {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+
+  @media (min-width: 640px) {
+    .nd-tabs { gap: 0.5rem; padding: 0.5rem; }
+    .nd-tab { padding: 0.65rem 1rem; }
   }
 }
