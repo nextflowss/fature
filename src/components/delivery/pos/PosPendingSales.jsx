@@ -8,7 +8,7 @@ import { PAYMENT_METHODS, inputClass, money, cents, validatePayment } from "./po
 const asArray = value => Array.isArray(value) ? value : (value?.items || []);
 const errorMessage = e => e?.response?.data?.error || e?.message || "Não foi possível concluir a operação.";
 
-export default function PosPendingSales({ organizationId, canOperate }) {
+export default function PosPendingSales({ organizationId, canOperate, canCancel=false }) {
   const cache = useQueryClient();
   const [expanded,setExpanded] = useState(false);
   const [receiving,setReceiving] = useState(null);
@@ -55,7 +55,7 @@ export default function PosPendingSales({ organizationId, canOperate }) {
     finally{setSaving(false);}
   };
   const cancel=async sale=>{
-    if(!canOperate||saving)return;
+    if(!canCancel||saving)return;
     if((sale.kitchen_batches||[]).length || sale.kitchen_dispatch_pending!==true){toast.error("Este pedido já foi enviado à produção. Não pode ser cancelado por aqui.");return;}
     const reason=window.prompt("Informe o motivo do cancelamento do pedido #"+String(sale.id).slice(-6).toUpperCase()+":");
     if(!reason||reason.trim().length<3)return;
@@ -85,7 +85,7 @@ export default function PosPendingSales({ organizationId, canOperate }) {
         </div>
         <strong className="text-sm text-emerald-300">{money.format(Number(sale.total||0))}</strong>
         <button disabled={!canOperate||saving} onClick={()=>{setReceiving(sale);changePayment("Dinheiro");}} className="min-h-9 rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 text-xs font-semibold text-emerald-200 disabled:opacity-40">Receber</button>
-        {sale.kitchen_dispatch_pending&&!(sale.kitchen_batches||[]).length&&<button disabled={!canOperate||saving} onClick={()=>cancel(sale)} title="Cancelar antes do preparo" className="flex min-h-9 items-center gap-1 rounded-lg border border-rose-400/20 bg-rose-400/10 px-2.5 text-xs text-rose-200 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5"/>Cancelar</button>}
+        {sale.kitchen_dispatch_pending&&!(sale.kitchen_batches||[]).length&&<button disabled={!canCancel||saving} onClick={()=>cancel(sale)} title="Cancelar antes do preparo" className="flex min-h-9 items-center gap-1 rounded-lg border border-rose-400/20 bg-rose-400/10 px-2.5 text-xs text-rose-200 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5"/>Cancelar</button>}
       </div>)}
       <p className="text-[11px] text-slate-500">Para acompanhar o preparo ou enviar itens, abra Pedidos. Esta lista é apenas para receber ou cancelar vendas ainda não enviadas.</p>
     </div>}
