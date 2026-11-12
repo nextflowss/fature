@@ -11,6 +11,7 @@ export const STATUS_META = Object.freeze({
 });
 export const moneyBR = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value || 0));
 export const asArray = (result) => Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
+/** @param {any} v @param {any} [fallback] */
 const value = (v, fallback = "") => (v === null || v === undefined || v === "") ? fallback : v;
 const number = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
 const orderDate = (v) => {
@@ -119,7 +120,8 @@ export function normalizeInsta(order) {
   };
 }
 export const statusForColumn = (order) => order.status === "completed" && order.type === "table" ? "table_completed" : order.status;
-export function filterBoardOrders(orders, { period, view, source, type, search, day, table } = {}) {
+export function filterBoardOrders(orders, filters = {}) {
+  const { period, view, source, type, search, day, table } = /** @type {any} */ (filters);
   const yesterday = (() => { const d = new Date(day || new Date()); d.setDate(d.getDate()-1); return localDay(d); })();
   return orders.filter(order => {
     const rowDay = localDay(order.time);

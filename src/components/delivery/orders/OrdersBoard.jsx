@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { ArrowLeft, CalendarClock, ClipboardList, Clock3, Printer, RefreshCw, Search, SlidersHorizontal, UtensilsCrossed, X } from "lucide-react";
+import { ArrowLeft, CalendarClock, RefreshCw, Search, SlidersHorizontal, UtensilsCrossed, X } from "lucide-react";
 import OrderCard from "./OrderCard";
-import { STATUS_META, asArray, deriveOrderAverages, filterBoardOrders, localDay, moneyBR, normalizeInsta, normalizeNative, normalizePos, orderDateTime } from "./orderBoardModel.mjs";
+import { STATUS_META, asArray, deriveOrderAverages, filterBoardOrders, moneyBR, normalizeInsta, normalizeNative, normalizePos, orderDateTime } from "./orderBoardModel.mjs";
 
 const LIMIT = 80;
 const PAGE = ["native","pos","insta"];
 const viewColumns = {
   active:["received","preparing","ready"],
   history:["cancelled","completed","table_completed"],
+  cancelled:["cancelled"],
   out:["out_for_delivery"],
   unknown:["unknown"],
 };
@@ -212,7 +213,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
         <div className="flex flex-wrap items-center gap-1.5">
           <button onClick={()=>setView("out")} className={btn+" border-transparent "+(view==="out"?"bg-sky-700 text-white":"bg-[#66aec8] text-white")}>Saiu ({counts.out_for_delivery})</button>
           <button onClick={()=>setView("history")} className={btn+" border-transparent "+(view==="history"?"bg-purple-700 text-white":"bg-[#cb72bb] text-white")}>Entregues ({counts.completed+counts.table_completed})</button>
-          <button onClick={()=>setView("history")} className={btn+" border-transparent bg-[#eb9790] text-white"}>Cancelados ({counts.cancelled})</button>
+          <button onClick={()=>setView("cancelled")} className={btn+" border-transparent "+(view==="cancelled"?"bg-red-700 text-white":"bg-[#eb9790] text-white")}>Cancelados ({counts.cancelled})</button>
           {counts.unknown>0 && <button onClick={()=>setView("unknown")} className={btn+" border-amber-300 bg-amber-100 text-amber-800"}>Sem status ({counts.unknown})</button>}
           {view!=="active"&&<button onClick={()=>setView("active")} className={btn+" border-transparent bg-[#e76b65] text-white"}><ArrowLeft className="h-3.5 w-3.5"/>Voltar</button>}
         </div>
