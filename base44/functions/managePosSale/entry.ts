@@ -1,6 +1,7 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.59";
 import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { readCustomer, normalizePayments, readDiscount, decorateLines, assertSentItemsPreserved } from "./posRules.mjs";
+import { couponCode, computeCoupon } from "./couponRules.mjs";
 
 const rows = value => Array.isArray(value) ? value : (Array.isArray(value?.items) ? value.items : []);
 const safe = (v,max=200) => String(v??"").trim().slice(0,max);
@@ -21,17 +22,28 @@ export default async function(req: Request): Promise<Response> {
     if (!body || typeof body!=="object" || Array.isArray(body)) return json({error:"Formato inválido."},400);
     const action = safe(body.action,30), org=safe(body.organization_id,120);
     const requestId=safe(body.client_request_id,110);
-    if (!["open_table","save_table","save_order","finalize","close_table"].includes(action) || !org) return json({error:"Ação inválida."},400);
+    if (!["open_table","save_table","save_order","finalize","close_table","validate_coupon"].includes(action) || !org) return json({error:"Ação inválida."},400);
     if (["save_order","finalize","open_table"].includes(action) && !validRequestId(requestId)) return json({error:"Identificador da operação inválido."},400);
     const client=base44.asServiceRole;
     const profileResult=await client.entities.StoreProfile.filter({organization_id:org},{limit:1});
     const profile=rows(profileResult)[0]||null;
     const now=new Date().toISOString();
 
+    if (action==="validate_coupon") {
+      const priced=await readAndPrice(client,org,body.items);
+      const found=await lookupCoupon(client,org,body.coupon_code,priced.subtotal);
+      return json({ok:true,code:found.code,discount:found.discount,subtotal:priced.subtotal});
+    }
+
     if (action==="open_table") {
       const customer=readCustomer(body.customer||{},"table");
       const label=customer.table_label;
       const existing=rows(await client.entities.PosSale.filter({organization_id:org,sale_type:"table",table_status:"open"},{limit:150}));
+      const retried=existing.find(row=>row.client_request_id===requestId);
+      if (retried) {
+        if (retried.table_label!==label) return json({error:"Esta tentativa já abriu outra mesa."},409);
+        return json({ok:true,sale:retried,already_saved:true});
+      }
       const match=existing.find(row=>String(row.table_label||"").toLocaleLowerCase("pt-BR")===label.toLocaleLowerCase("pt-BR"));
       if (match) return json({error:"Esta mesa já está aberta. Selecione-a no mapa.",sale_id:match.id},409);
       const sale=await client.entities.PosSale.create({
@@ -63,12 +75,13 @@ export default async function(req: Request): Promise<Response> {
         return json({ok:true,sale_id:saleId,total:sale.total,closed:true});
       }
       if (!Array.isArray(body.items)||body.items.length===0) return json({error:"Inclua ao menos um item na comanda."},400);
-      const products=await readAndPrice(client,org,body.items);
-      const totals=readDiscount(products.subtotal,body.discount||0,0,body.extra_fee||0);
+      const products=await readAndPrice(client,org,body.items,sale.items);
+      const coupon=body.coupon_code?await lookupCoupon(client,org,body.coupon_code,products.subtotal):null;
+      const totals=readDiscount(products.subtotal,Number(body.discount||0)+Number(coupon?.discount||0),0,body.extra_fee||0);
       const pending=assertSentItemsPreserved(sale.kitchen_batches,products.items);
       const customer=readCustomer(body.customer||{},"table");
       if (customer.table_label!==sale.table_label) return json({error:"Trocar número da mesa durante atendimento não é permitido aqui."},409);
-      const change={items:products.items,...totals,customer_name:customer.name,customer_phone:customer.phone,
+      const change={items:products.items,...totals,coupon_code:coupon?.code||"",coupon_discount:coupon?.discount||0,customer_name:customer.name,customer_phone:customer.phone,
         customer_email:customer.email,customer_cpf:customer.cpf,customer_birthday:customer.birthday,
         notes:safe(body.notes,2000),kitchen_dispatch_pending:pending,
       };
@@ -86,7 +99,7 @@ export default async function(req: Request): Promise<Response> {
     const requestSignature=JSON.stringify({
       action,org,mode:body.mode,customer:body.customer,items:body.items,discount:body.discount,
       extra_fee:body.extra_fee,payment_method:body.payment_method,payment_parts:body.payment_parts,
-      cash_received:body.cash_received,notes:body.notes,
+      cash_received:body.cash_received,notes:body.notes,coupon_code:body.coupon_code,
     });
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(requestSignature));
     const fingerprint=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -99,8 +112,9 @@ export default async function(req: Request): Promise<Response> {
     if (!["counter","pickup","delivery"].includes(mode)) return json({error:"Para mesas, selecione ou abra uma comanda."},400);
     const customer=readCustomer(body.customer||{},mode);
     const priced=await readAndPrice(client,org,body.items);
+    const coupon=body.coupon_code?await lookupCoupon(client,org,body.coupon_code,priced.subtotal):null;
     const deliveryFee=mode==="delivery"?Number(profile?.delivery_fee_default||0):0;
-    const totals=readDiscount(priced.subtotal,body.discount||0,deliveryFee,body.extra_fee||0);
+    const totals=readDiscount(priced.subtotal,Number(body.discount||0)+Number(coupon?.discount||0),deliveryFee,body.extra_fee||0);
     const paid=action==="finalize";
     const payment=paid?normalizePayments(safe(body.payment_method,40),body.payment_parts,totals.total,body.cash_received,body.payment_confirmed):{
       payment_method:safe(body.payment_method,40)||"Pendente",payment_status:"pending",payment_parts:[],cash_received:0
@@ -112,7 +126,7 @@ export default async function(req: Request): Promise<Response> {
       address_district:customer.district,address_street:customer.street,address_number:customer.number,
       address_reference:customer.reference,address_city:customer.city,address_postal_code:customer.postal_code,
       scheduled_at:customer.scheduled_at||undefined,
-      ...totals,items:priced.items,notes:safe(body.notes,2000),
+      ...totals,coupon_code:coupon?.code||"",coupon_discount:coupon?.discount||0,items:priced.items,notes:safe(body.notes,2000),
       payment_method:payment.payment_method,payment_parts:payment.payment_parts,cash_received:payment.cash_received,
       payment_status:paid?"paid":"pending",paid_at:paid?now:undefined,
       status:paid?"completed":"open",operator_email:safe(user.email,200),opened_at:now,
@@ -128,7 +142,14 @@ export default async function(req: Request): Promise<Response> {
   }
 }
 
-async function readAndPrice(client:any,org:string,requested:any[]) {
+async function lookupCoupon(client:any,org:string,rawCode:any,subtotal:number) {
+  const code=couponCode(rawCode);
+  const matches=rows(await client.entities.PosCoupon.filter({organization_id:org,code},{limit:3}));
+  if (matches.length!==1) throw new OrderValidationError("Cupom não encontrado.");
+  return {code,discount:computeCoupon(matches[0],subtotal)};
+}
+
+async function readAndPrice(client:any,org:string,requested:any[],previous:any[]=[]) {
   if (!Array.isArray(requested)||requested.length===0||requested.length>40) throw new OrderValidationError("Quantidade de itens inválida.");
   const ids=[...new Set(requested.map(row=>String(row?.product_id||"")))].filter(Boolean);
   if (!ids.length||ids.length>40) throw new OrderValidationError("Selecione os produtos.");
@@ -137,5 +158,16 @@ async function readAndPrice(client:any,org:string,requested:any[]) {
     client.entities.ComplementGroup.filter({organization_id:org,active:true},{limit:200})
   ]);
   const result=priceCart(requested,rows(productsResult),rows(groupsResult));
-  return {subtotal:result.subtotal,items:decorateLines(result.items,requested)};
+  const items=decorateLines(result.items,requested);
+  // Preserve the kitchen identity of previously saved table lines, even when
+  // product/customizer option ordering changed in newer UI versions.
+  const normalized=items.map(item=>{
+    const old=previous.find(old=>{
+      if (String(old.product_id)!==item.product_id || String(old.notes||"")!==String(item.notes||"")) return false;
+      const keys=parts=>parts.flatMap(g=>(g.options||[]).map(o=>String(g.group_id)+":"+String(o.id))).sort().join("|");
+      return keys(old.selected_complements||[])===keys(item.selected_complements||[]);
+    });
+    return old?.line_key?{...item,line_key:String(old.line_key)}:item;
+  });
+  return {subtotal:result.subtotal,items:normalized};
 }
