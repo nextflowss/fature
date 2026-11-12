@@ -2,7 +2,7 @@ import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {
  UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,encryptToken,decryptToken,
- providerState,providerNumber,pairingView,phoneInternational,publicConnection,fromRows
+ providerState,providerNumber,pairingView,phoneInternational,publicConnection
 } from "./uazapi-connection.mjs";
 const fail=(message,status=400,code="ERROR")=>Response.json({ok:false,error:message,code},{status});
 const clean=(v,max=120)=>String(v??"").trim().slice(0,max);
