@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import OnlineChannelControl from "./store/OnlineChannelControl";
+import StorefrontDesignPanel from "./store/StorefrontDesignPanel";
 import { validPublicSlug } from "./store/availabilityModel.mjs";
 
 export function createStorePanel(ctx) {
@@ -171,6 +172,7 @@ export function createStorePanel(ctx) {
             </button>
           </form>
         </div>
+        <StorefrontDesignPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>
         <OnlineChannelControl organizationId={selectedOrganization} currentUser={currentUser}/>
       </div>
     );
