@@ -82,7 +82,8 @@ export default async function(req: Request): Promise<Response> {
     const subtotal = priced.subtotal;
     const orderItems = priced.items;
 
-    if (minOrder > 0 && subtotal < minOrder) {
+    // Only delivery uses a minimum order threshold; QR table orders may be small.
+    if (fulfillmentType === "delivery" && minOrder > 0 && subtotal < minOrder) {
       return Response.json({ error: `Pedido mínimo de R$ ${minOrder.toFixed(2).replace(".", ",")} não atingido.` }, { status: 400 });
     }
 

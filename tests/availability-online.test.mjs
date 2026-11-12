@@ -91,3 +91,31 @@ test("merchant closure backend checks role and compare-and-set",()=>{
   assert.match(src,/updated_date:expected/);
   assert.match(src,/cancel_schedule/);
 });
+
+test("new short link does not overwrite the legacy store slug",()=>{
+  const code=fs.readFileSync("src/components/delivery/StorePanel.jsx","utf8");
+  assert.match(code,/StoreProfile.update\(id,\{\.\.\.rest,public_slug:shortName\}\)/);
+  assert.match(code,/StoreProfile.create\(\{\.\.\.rest,slug:shortName,public_slug:shortName/);
+});
+test("public endpoints find both short public slug and old store slug",()=>{
+  for(const name of ["getPublicMenu","createNativeOrder"]){
+    const src=fs.readFileSync("base44/functions/"+name+"/entry.ts","utf8");
+    assert.match(src,/public_slug:slug/);
+    assert.match(src,/StoreProfile.filter\(\{slug\}/);
+  }
+});
+test("online closure checks verified tenant owner membership",()=>{
+  const fn=fs.readFileSync("base44/functions/manageStoreAvailability/entry.ts","utf8");
+  assert.match(fn,/TenantMembership\.filter\(/);
+  assert.match(fn,/access_role:"owner",active:true/);
+  assert.match(fn,/organization_id:org,user_email:email/);
+  assert.match(fn,/updated_date:expected/);
+});
+test("table orders are reachable from PDV without duplicate sale",()=>{
+  const screen=fs.readFileSync("src/components/delivery/PosPanel.jsx","utf8");
+  const table=fs.readFileSync("src/components/delivery/pos/NativeTableOrders.jsx","utf8");
+  assert.match(screen,/<NativeTableOrders/);
+  assert.match(table,/NativeOrder\.filter\(/);
+  assert.match(table,/manageBoardOrder/);
+  assert.doesNotMatch(table,/PosSale\.create/);
+});
