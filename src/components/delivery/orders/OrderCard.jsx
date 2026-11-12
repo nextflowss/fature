@@ -21,12 +21,12 @@ const batchActionLabel = { received: "Iniciar preparo", preparing: "Marcar pront
 const methodLabel = method => String(method || "A conferir");
 const itemOptions = (item) => (item.selected_complements || []).flatMap(group => (group.options || []).map(o => o.name)).join(", ");
 
-export default function OrderCard({ order, organizationId, busy, canOperate, onAdvance, onAdvanceBatch, onPaid, onCancel, onOpenPos, onCopy, onPrint, onWhatsapp, instagramUrl }) {
+export default function OrderCard({ order, organizationId, busy, canOperate, canPay=false, canCancelPermission=false, onAdvance, onAdvanceBatch, onPaid, onCancel, onOpenPos, onCopy, onPrint, onWhatsapp, instagramUrl }) {
   const [expanded, setExpanded] = useState(false);
   const status = order.status === "completed" && order.type === "table" ? "table_completed" : order.status;
   const tone = CARD_TONES[status] || CARD_TONES.unknown;
   const isExternal = order.source === "insta";
-  const readOnly = !canOperate || isExternal;
+  const readOnly = (!canOperate&&!canPay&&!canCancelPermission) || isExternal;
   const isBusy = busy === order.key;
   const externalDetails = useQuery({
     queryKey:["order-board-items", organizationId, order.externalId, order.id, order.storeId],
@@ -77,9 +77,9 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
         {order.status === "unknown" && <span className="rounded bg-amber-200 px-2 py-1 text-[10px] font-semibold text-amber-900">Status: {String(order.rawStatus || "não mapeado")}</span>}
       </div>
       {!readOnly && <div className="flex flex-wrap gap-1.5 pt-1">
-        {canAdvance && <button disabled={isBusy} onClick={() => multipleActiveBatches ? setExpanded(true) : onAdvance(order)} className={BUTTON + " flex-1 border-sky-600 bg-sky-600 text-white hover:bg-sky-700"}>{isBusy ? <RefreshCw className="h-3.5 w-3.5 animate-spin"/> : <Check className="h-3.5 w-3.5"/>}{advanceLabel}</button>}
-        {order.source === "native" && order.paymentState !== "paid" && order.status !== "cancelled" && <button disabled={isBusy} onClick={() => onPaid(order)} className={BUTTON + " border-[#454f62] bg-white/10 text-slate-100 hover:bg-white/20"}>Pago</button>}
-        {canCancel && <button disabled={isBusy} onClick={() => onCancel(order)} title="Cancelar com motivo" className={BUTTON + " border-rose-400/40 bg-rose-400/10 text-rose-200"}><XCircle className="h-3.5 w-3.5"/>Cancelar</button>}
+        {canOperate&&canAdvance && <button disabled={isBusy} onClick={() => multipleActiveBatches ? setExpanded(true) : onAdvance(order)} className={BUTTON + " flex-1 border-sky-600 bg-sky-600 text-white hover:bg-sky-700"}>{isBusy ? <RefreshCw className="h-3.5 w-3.5 animate-spin"/> : <Check className="h-3.5 w-3.5"/>}{advanceLabel}</button>}
+        {canPay&&order.source === "native" && order.paymentState !== "paid" && order.status !== "cancelled" && <button disabled={isBusy} onClick={() => onPaid(order)} className={BUTTON + " border-[#454f62] bg-white/10 text-slate-100 hover:bg-white/20"}>Pago</button>}
+        {canCancelPermission&&canCancel && <button disabled={isBusy} onClick={() => onCancel(order)} title="Cancelar com motivo" className={BUTTON + " border-rose-400/40 bg-rose-400/10 text-rose-200"}><XCircle className="h-3.5 w-3.5"/>Cancelar</button>}
       </div>}
       <div className="flex flex-wrap gap-1.5 pt-0.5">
         {order.phone?.replace(/\D/g,"").length >= 10 && <button onClick={() => onWhatsapp(order)} className={BUTTON + " border-emerald-600 bg-emerald-600 text-white"}><MessageCircle className="h-3.5 w-3.5"/>Confirmar</button>}
