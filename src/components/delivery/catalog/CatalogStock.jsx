@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ export default function CatalogStock({organizationId,mode="products",products=[]
   const [direction,setDirection]=useState("entry");
   const [quantity,setQuantity]=useState("");
   const [reason,setReason]=useState("");
+  const adjustmentId=useRef(null);
   const [movementView,setMovementView]=useState(false);
   const kind=mode==="ingredients"?"ingredient":"product";
   const raw=kind==="ingredient"?ingredients:products.filter(p=>p.stock_enabled===true&&p.active!==false);
@@ -48,6 +49,7 @@ export default function CatalogStock({organizationId,mode="products",products=[]
     finally{setBusy(false);}
   };
   const startAdjust=(item,op)=>{
+    adjustmentId.current=crypto.randomUUID();
     setAdjusting(item);setDirection(op);setQuantity("");setReason("");
   };
   const apply=async e=>{
@@ -63,11 +65,11 @@ export default function CatalogStock({organizationId,mode="products",products=[]
       const res=await base44.functions.invoke("manageCatalogStock",{
         organization_id:organizationId,item_kind:kind,item_id:adjusting.id,
         direction,quantity:parsed,reason:reason.trim(),expected_updated_date:adjusting.updated_date,
-        request_id:crypto.randomUUID(),
+        request_id:adjustmentId.current,
       });
       if(!res.data?.ok)throw new Error(res.data?.error||"Ajuste não confirmado.");
       toast.success("Estoque atualizado: "+qty(res.data.balance)+" "+(adjusting.unit||"un"));
-      setAdjusting(null);
+      setAdjusting(null);adjustmentId.current=null;
       await onChanged();await movements.refetch();
     }catch(err){toast.error(err?.response?.data?.error||err?.message||"Falha ao atualizar saldo. Confira antes de repetir.");}
     finally{setBusy(false);}
