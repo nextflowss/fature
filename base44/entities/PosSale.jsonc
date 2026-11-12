@@ -219,6 +219,10 @@
     },
     "coupon_code": {
       "type": "string"
+    },
+    "coupon_discount": {
+      "type": "number",
+      "default": 0
     }
   },
   "required": [
