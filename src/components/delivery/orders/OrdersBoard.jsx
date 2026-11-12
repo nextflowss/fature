@@ -103,6 +103,8 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
   const activeRows = useMemo(()=>scope.filter(row=>["received","preparing","ready"].includes(row.status)),[scope]);
   const groups = viewColumns[view]||viewColumns.active;
   const averages = useMemo(()=>deriveOrderAverages(allRows),[allRows]);
+  const estimatedDeliveryMax = Number(String(settings.data?.estimated_delivery_time || "").match(/\d+/g)?.slice(-1)[0] || 0);
+  const possibleLate = estimatedDeliveryMax > 0 ? scope.filter(row => row.source === "native" && row.type === "delivery" && ["received","preparing","ready","out_for_delivery"].includes(row.status) && Number.isFinite(new Date(row.time).getTime()) && (now.getTime() - new Date(row.time).getTime()) > estimatedDeliveryMax * 60000).length : null;
   const canOperate = currentUser?.role==="admin";
   const hasMore = queries.some(query=>query.hasNextPage);
   const isLoading = queries.some(query=>query.isLoading);
@@ -206,11 +208,12 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
         <button onClick={()=>{setTableFilter("");onOpenPos();}} className={btn+" border-orange-500 bg-orange-500 text-white hover:bg-orange-600"}><UtensilsCrossed className="h-4 w-4"/>Mesas</button>
         {tableFilter && <button onClick={()=>{setTableFilter("");setTableInput("");}} className={btn+" "+neutral}><X className="h-3.5 w-3.5"/>Limpar mesa</button>}
       </div>
-      <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#ececec] p-3 text-xs sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#ececec] p-3 text-xs sm:grid-cols-5">
         <p className="text-slate-600"><span className="block font-semibold text-rose-600">Média de entrega</span><strong>{averages.delivery===null?"—":averages.delivery+" min"}</strong></p>
         <p className="text-slate-600"><span className="block font-semibold text-rose-600">Média de preparo</span><strong>{averages.prep===null?"—":averages.prep+" min"}</strong></p>
         <p className="text-slate-600"><span className="block font-semibold">Delivery</span><strong>{settings.data?.estimated_delivery_time||"—"}</strong></p>
-        <p className="text-slate-600"><span className="block font-semibold">Retirada</span><strong>Consultar loja</strong></p>
+        <p className="text-slate-600"><span className="block font-semibold">Retirada</span><strong>Não configurado</strong></p>
+        <p className="text-rose-700"><span className="block font-semibold">Possíveis atrasos</span><strong>{possibleLate === null ? "—" : possibleLate}</strong></p>
       </div>
     </div>
     <div className="mb-3 flex flex-col gap-2 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">

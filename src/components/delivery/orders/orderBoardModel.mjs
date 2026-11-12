@@ -10,6 +10,8 @@ export const STATUS_META = Object.freeze({
   unknown: { label: "NÃO MAPEADOS", title: "Status não confirmado", tint: "bg-[#e2e8f0]", card: "bg-[#f1f5f9]", empty: "Nenhum pedido sem status" },
 });
 export const moneyBR = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value || 0));
+const externalPaymentCodes = { "01":"Dinheiro", "03":"Cartão de crédito", "04":"Cartão de débito", "10":"Vale alimentação", "11":"Vale refeição", "17":"Pix", "18":"Transferência" };
+const externalPaymentLabel = code => { const raw = String(code || "").trim(); return externalPaymentCodes[raw.padStart(2,"0")] || raw; };
 export const asArray = (result) => Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
 /** @param {any} v @param {any} [fallback] */
 const value = (v, fallback = "") => (v === null || v === undefined || v === "") ? fallback : v;
@@ -113,7 +115,7 @@ export function normalizeInsta(order) {
     time:value(order.sold_at,order.created_date), scheduled:value(order.scheduled_for),
     total:number(order.sale_value), subtotal:number(order.sale_value) - number(order.delivery_fee) + number(order.discount_value) - number(order.surcharge_value),
     deliveryFee:number(order.delivery_fee), discount:number(order.discount_value), extraFee:number(order.surcharge_value),
-    payment:Array.isArray(order.payment_methods) ? order.payment_methods.join(", ") : "",
+    payment:Array.isArray(order.payment_methods) ? order.payment_methods.map(externalPaymentLabel).join(", ") : "",
     paymentState:"unknown", address, district:String(value(raw.bairro_destinatario)),
     notes:String(value(order.notes)), operator:String(value(raw.usuario)),
     items:[], editable:false, raw:order,
