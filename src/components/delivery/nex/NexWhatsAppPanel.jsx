@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
+import {QRCodeSVG} from "qrcode.react";
 import {CheckCircle2,Copy,Link2,MessageCircle,QrCode,RefreshCcw,ShieldCheck,Smartphone,Unplug} from "lucide-react";
 
 const errorText=e=>e?.response?.data?.error||e?.message||"Não foi possível concluir a operação.";
@@ -17,16 +18,21 @@ function QRPreview({pairing}){
  const qr=String(pairing?.qrCode||"");
  const validQR=/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(qr)&&qr.length<=300100;
  const code=String(pairing?.pairingCode||"");
+ const qrText=String(pairing?.qrText||"");
  const [copied,setCopied]=useState(false);
  const copy=async()=>{
    try{await navigator.clipboard.writeText(code);setCopied(true);toast.success("Código copiado.");}
    catch{toast.error("Selecione o código para copiar.");}
  };
- if(!validQR&&!code)return <p className="rounded-xl border border-white/10 bg-black/20 p-4 text-xs text-slate-400">Conexão iniciada. Se o QR Code não aparecer, clique em <strong className="text-white">Atualizar status</strong> ou gere um novo código.</p>;
+ if(!validQR&&!qrText&&!code)return <p className="rounded-xl border border-white/10 bg-black/20 p-4 text-xs text-slate-400">Conexão iniciada. Se o QR Code não aparecer, clique em <strong className="text-white">Atualizar status</strong> ou gere um novo código.</p>;
  return <div className="space-y-3 rounded-xl border border-cyan-300/15 bg-cyan-300/[0.04] p-4">
    {validQR&&<div className="flex flex-col items-center gap-3">
      <img src={qr} alt="QR Code de pareamento WhatsApp" className="h-60 w-60 rounded-xl bg-white p-2 sm:h-64 sm:w-64"/>
      <p className="max-w-sm text-center text-xs leading-5 text-slate-400">No WhatsApp, abra <strong>Aparelhos conectados</strong>, toque em <strong>Conectar aparelho</strong> e leia o código.</p>
+   </div>}
+   {!validQR&&qrText&&<div className="flex flex-col items-center gap-3">
+     <div className="rounded-xl bg-white p-3"><QRCodeSVG value={qrText} size={232} marginSize={1}/></div>
+     <p className="max-w-sm text-center text-xs leading-5 text-slate-400">No WhatsApp, abra <strong>Aparelhos conectados</strong>, toque em <strong>Conectar aparelho</strong> e escaneie o QR Code.</p>
    </div>}
    {code&&<div className="flex flex-col items-center gap-2">
      <p className="text-xs font-semibold text-slate-300">Código de pareamento</p>
@@ -74,7 +80,7 @@ export default function NexWhatsAppPanel({organizationId}){
      if(result.connection?.connected){
        setPairing(null);
        if(!connected)toast.success("WhatsApp conectado!");
-     }else if(result.pairing?.qrCode||result.pairing?.pairingCode){setPairing(result.pairing);}
+     }else if(result.pairing?.qrCode||result.pairing?.qrText||result.pairing?.pairingCode){setPairing(result.pairing);}
    }catch(e){if(!silent)toast.error(errorText(e));}
    finally{fetching.current=false;if(!silent)setBusy("");}
  },[call,data?.connection,connected]);
