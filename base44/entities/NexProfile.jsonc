@@ -52,6 +52,13 @@
     "revision": {
       "type": "integer",
       "default": 1
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "default": []
     }
   },
   "required": [
