@@ -18,7 +18,8 @@
       "type": "string",
       "enum": [
         "delivery",
-        "pickup"
+        "pickup",
+        "table"
       ],
       "default": "delivery"
     },
@@ -127,6 +128,9 @@
       "type": "string"
     },
     "operator_name": {
+      "type": "string"
+    },
+    "table_label": {
       "type": "string"
     }
   },
