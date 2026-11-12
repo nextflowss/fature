@@ -176,7 +176,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
     try {
       let items=loadedItems.length ? loadedItems : order.items;
       if (order.source==="insta" && !items.length && order.externalId) {
-        const res=await base44.entities.OrderItem.filter({organization_id:organizationId,order_id:order.externalId},{sort:"item_index",limit:100});
+        const res=await base44.entities.OrderItem.filter({organization_id:organizationId,order_id:order.externalId,...(order.storeId != null ? {store_id:order.storeId}:{})},{sort:"item_index",limit:100});
         items=asArray(res).map((item,i)=>({id:item.id||i,name:item.description||"Produto",quantity:Number(item.quantity||0),total:Number(item.total_value||0),selected_complements:[],notes:""}));
       }
       const rows=items.map(item=>{

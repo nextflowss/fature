@@ -17,10 +17,10 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
   const readOnly = !canOperate || isExternal;
   const isBusy = busy === order.key;
   const externalDetails = useQuery({
-    queryKey:["order-board-items", organizationId, order.externalId, order.id],
+    queryKey:["order-board-items", organizationId, order.externalId, order.id, order.storeId],
     enabled: expanded && isExternal && Boolean(order.externalId) && Boolean(organizationId),
     queryFn: async () => {
-      const res = await base44.entities.OrderItem.filter({ organization_id: organizationId, order_id: order.externalId }, { sort: "item_index", limit: 100 });
+      const res = await base44.entities.OrderItem.filter({ organization_id: organizationId, order_id: order.externalId, ...(order.storeId != null ? { store_id: order.storeId } : {}) }, { sort: "item_index", limit: 100 });
       return asArray(res);
     },
     staleTime:60000,

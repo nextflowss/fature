@@ -107,7 +107,7 @@ export function normalizeInsta(order) {
   const raw = order.raw_last_payload || {};
   const address = [raw.logradouro_destinatario || raw.endereco_destinatario, raw.numero_destinatario, raw.bairro_destinatario].filter(Boolean).join(", ");
   return {
-    key: "insta:" + order.id, id: String(order.id), externalId:String(order.order_id),
+    key: "insta:" + order.id, id: String(order.id), externalId:String(order.order_id), storeId:order.store_id,
     source:"insta", sourceLabel: order.marketplace_id ? "Marketplace via InstaDelivery" : "InstaDelivery",
     status, rawStatus: order.status_label || order.status, number:String(order.order_id || order.id),
     type:externalType(order), table:String(value(raw.mesa,raw.numero_mesa)),
