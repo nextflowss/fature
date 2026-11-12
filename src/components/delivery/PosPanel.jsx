@@ -10,6 +10,7 @@ import PosCatalog from "@/components/delivery/pos/PosCatalog";
 import PosCart from "@/components/delivery/pos/PosCart";
 import PosCouponsPanel from "@/components/delivery/pos/PosCouponsPanel";
 import PosPendingSales from "@/components/delivery/pos/PosPendingSales";
+import NativeTableOrders from "@/components/delivery/pos/NativeTableOrders";
 import { isGroupVisible, isProductAvailable, isComplementActive, isOptionActive } from "@/components/delivery/catalog/catalogModel.mjs";
 import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents, scopeCustomerForMode } from "@/components/delivery/pos/posModel.mjs";
 
@@ -336,6 +337,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     </div>
     {pendingSale&&<PosKitchenDispatch key={pendingSale.id} sale={pendingSale} organization={selectedOrganization} currentUser={currentUser} onSent={()=>{setPendingSale(null);cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});}}/>}
     <PosPendingSales organizationId={selectedOrganization} canOperate={canOperate}/>
+    <NativeTableOrders organizationId={selectedOrganization} canOperate={canOperate}/>
     <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-[#151922] p-2">
       {drafts.map((item,index)=><div key={item.id} className={"flex shrink-0 items-center gap-1 rounded-xl border px-1 "+(activeId===item.id?"border-cyan-400/35 bg-cyan-400/15":"border-white/10 bg-[#0b0f16]")}>
         <button onClick={()=>selectTab(item.id)} className={"min-h-9 px-3 text-xs font-semibold "+(activeId===item.id?"text-cyan-200":"text-slate-400")}>Pedido {index+1}{item.items.length?" · "+item.items.reduce((n,i)=>n+i.quantity,0):""}</button>

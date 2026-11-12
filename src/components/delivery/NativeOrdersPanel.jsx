@@ -152,10 +152,10 @@ export default function NativeOrdersPanel({ selectedOrganization, currentUser })
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${order.fulfillment_type === "delivery" ? "border-violet-400/20 bg-violet-400/10 text-violet-200" : "border-cyan-400/20 bg-cyan-400/10 text-cyan-200"}`}>
-                    {order.fulfillment_type === "delivery" ? <Truck className="h-3 w-3" /> : <Store className="h-3 w-3" />}
-                    {order.fulfillment_type === "delivery" ? "Delivery" : "Retirada"}
+                    {order.fulfillment_type === "table" ? <Store className="h-3 w-3" /> : order.fulfillment_type === "delivery" ? <Truck className="h-3 w-3" /> : <Store className="h-3 w-3" />}
+                    {order.fulfillment_type === "table" ? "Mesa "+(order.table_label||"não identificada") : order.fulfillment_type === "delivery" ? "Delivery" : "Retirada"}
                   </span>
-                  <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{order.customer_phone}</span>
+                  {order.customer_phone&&<span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{order.customer_phone}</span>}
                   {order.fulfillment_type === "delivery" && order.address_street && (
                     <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{order.address_street}, {order.address_number}</span>
                   )}
