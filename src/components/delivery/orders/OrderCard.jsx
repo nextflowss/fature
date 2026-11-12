@@ -16,10 +16,12 @@ const CARD_TONES = {
   cancelled: "border-l-4 border-l-rose-400 bg-[#2a181d]",
   unknown: "border-l-4 border-l-slate-400 bg-[#1a1f2a]",
 };
+const batchStatusLabel = { received: "Recebido", preparing: "Em preparo", ready: "Pronto", completed: "Servido" };
+const batchActionLabel = { received: "Iniciar preparo", preparing: "Marcar pronto", ready: "Marcar servido" };
 const methodLabel = method => String(method || "A conferir");
 const itemOptions = (item) => (item.selected_complements || []).flatMap(group => (group.options || []).map(o => o.name)).join(", ");
 
-export default function OrderCard({ order, organizationId, busy, canOperate, onAdvance, onPaid, onCancel, onOpenPos, onOpenKitchen, onCopy, onPrint, onWhatsapp, instagramUrl }) {
+export default function OrderCard({ order, organizationId, busy, canOperate, onAdvance, onAdvanceBatch, onPaid, onCancel, onOpenPos, onCopy, onPrint, onWhatsapp, instagramUrl }) {
   const [expanded, setExpanded] = useState(false);
   const status = order.status === "completed" && order.type === "table" ? "table_completed" : order.status;
   const tone = CARD_TONES[status] || CARD_TONES.unknown;
@@ -44,7 +46,7 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
     ? ["received","preparing","ready","out_for_delivery"].includes(order.status)
     : order.source === "pos" && (order.kitchenPending || (order.batches || []).some(b=>["received","preparing","ready"].includes(b.status)));
   const multipleActiveBatches = order.source === "pos" && !order.kitchenPending && (order.batches || []).filter(batch => ["received","preparing","ready"].includes(batch.status)).length > 1;
-  const advanceLabel = multipleActiveBatches ? "Ver envios na fila" : order.source === "pos" && order.kitchenPending ? "Enviar à produção"
+  const advanceLabel = multipleActiveBatches ? "Gerenciar envios" : order.source === "pos" && order.kitchenPending ? "Enviar à produção"
     : order.status === "received" ? "Aceitar" : order.status === "preparing" ? "Pronto"
     : order.status === "ready" && order.type === "delivery" ? "Saiu" : order.status === "ready" ? "Concluir"
     : order.status === "out_for_delivery" ? "Entregue" : "Avançar";
@@ -75,7 +77,7 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
         {order.status === "unknown" && <span className="rounded bg-amber-200 px-2 py-1 text-[10px] font-semibold text-amber-900">Status: {String(order.rawStatus || "não mapeado")}</span>}
       </div>
       {!readOnly && <div className="flex flex-wrap gap-1.5 pt-1">
-        {canAdvance && <button disabled={isBusy} onClick={() => multipleActiveBatches ? onOpenKitchen() : onAdvance(order)} className={BUTTON + " flex-1 border-sky-600 bg-sky-600 text-white hover:bg-sky-700"}>{isBusy ? <RefreshCw className="h-3.5 w-3.5 animate-spin"/> : <Check className="h-3.5 w-3.5"/>}{advanceLabel}</button>}
+        {canAdvance && <button disabled={isBusy} onClick={() => multipleActiveBatches ? setExpanded(true) : onAdvance(order)} className={BUTTON + " flex-1 border-sky-600 bg-sky-600 text-white hover:bg-sky-700"}>{isBusy ? <RefreshCw className="h-3.5 w-3.5 animate-spin"/> : <Check className="h-3.5 w-3.5"/>}{advanceLabel}</button>}
         {order.source === "native" && order.paymentState !== "paid" && order.status !== "cancelled" && <button disabled={isBusy} onClick={() => onPaid(order)} className={BUTTON + " border-[#454f62] bg-white/10 text-slate-100 hover:bg-white/20"}>Pago</button>}
         {canCancel && <button disabled={isBusy} onClick={() => onCancel(order)} title="Cancelar com motivo" className={BUTTON + " border-rose-400/40 bg-rose-400/10 text-rose-200"}><XCircle className="h-3.5 w-3.5"/>Cancelar</button>}
       </div>}
@@ -126,6 +128,29 @@ export default function OrderCard({ order, organizationId, busy, canOperate, onA
           </div>)}
         </div>
       </div>
+      {order.source === "pos" && ((order.batches || []).length > 0 || order.kitchenPending) && <section className="space-y-2 rounded-xl border border-cyan-400/20 bg-cyan-400/[0.04] p-3" aria-label="Envios desta comanda">
+        <h4 className="text-xs font-semibold text-cyan-200">Envios para preparo</h4>
+        <p className="text-[11px] text-slate-400">Cada envio pode estar em uma etapa diferente. Movimente somente os itens do envio selecionado.</p>
+        {order.kitchenPending && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/20 bg-amber-400/10 p-2">
+          <span className="text-[11px] text-amber-200">Esta comanda possui itens novos ainda não enviados.</span>
+          {canOperate && <button disabled={isBusy} onClick={() => onAdvance(order)} className={BUTTON + " border-amber-400/40 bg-amber-400/20 text-amber-100"}>Enviar novos itens</button>}
+        </div>}
+        {(order.batches || []).map((batch, index) => <div key={batch.id || index} className="space-y-2 rounded-lg border border-[#353d4f] bg-[#1b202b] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">Envio {index + 1}</span>
+            <span className="rounded-md bg-white/10 px-2 py-1 text-[11px] text-slate-200">{batchStatusLabel[batch.status] || "Etapa desconhecida"}</span>
+          </div>
+          <ul className="space-y-1 text-slate-300">
+            {(batch.items || []).map((item, itemIndex) => <li key={itemIndex} className="text-[11px]">
+              {item.quantity}× {item.name}
+              {(item.selected_complements || []).map((group, groupIndex) => <p key={groupIndex} className="pl-3 text-slate-400">{group.group_name}: {(group.options || []).map(option => option.name).join(", ")}</p>)}
+              {item.notes && <p className="pl-3 italic text-slate-400">Obs.: {item.notes}</p>}
+            </li>)}
+          </ul>
+          {batch.notes && <p className="text-[11px] text-slate-400">Observações: {batch.notes}</p>}
+          {canOperate && batchActionLabel[batch.status] && <button disabled={isBusy || !batch.id} onClick={() => onAdvanceBatch(order, batch)} className={BUTTON + " w-full border-cyan-400/30 bg-cyan-400/10 text-cyan-100 hover:bg-cyan-400/20"}>{isBusy ? "Salvando..." : batchActionLabel[batch.status]}</button>}
+        </div>)}
+      </section>}
       <div className="flex flex-wrap gap-1.5 border-t border-[#353d4f] pt-3">
         {order.source==="pos" && <button onClick={onOpenPos} className={BUTTON + " border-[#454f62] bg-white/5 text-slate-200"}><ShoppingBag className="h-3.5 w-3.5"/>Abrir PDV para adicionar item</button>}
         {order.phone?.replace(/\D/g,"").length>=10 && order.status==="completed" && <button onClick={() => onWhatsapp(order,true)} className={BUTTON + " border-amber-400/40 bg-amber-400/10 text-amber-200"}>Solicitar avaliação</button>}
