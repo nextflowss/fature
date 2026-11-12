@@ -140,7 +140,8 @@ test("backend tem proteção por empresa, estados, ações e não usa webhook gl
 });
 test("a UI oferece QR/código/status/desconexão, não mostra token",()=>{
  const ui=read("src/components/delivery/nex/NexWhatsAppPanel.jsx");
- const root=read("src/components/delivery/nex/NexPanel.jsx");
+ const root=read("src/components/delivery/IntegrationsWorkspace.jsx");
+ const nex=read("src/components/delivery/nex/NexPanel.jsx");
  assert.match(ui,/Gerar QR Code/);
  assert.match(ui,/QRCodeSVG/);
  assert.match(ui,/pairing\?\.qrText/);
@@ -150,6 +151,7 @@ test("a UI oferece QR/código/status/desconexão, não mostra token",()=>{
  assert.match(ui,/window\.confirm/);
  assert.match(ui,/setInterval/);
  assert.match(root,/<NexWhatsAppPanel key=\{organizationId\}/);
+ assert.doesNotMatch(nex,/<NexWhatsAppPanel/);
  assert.doesNotMatch(ui,/NEXTDELIVERY_UAZAPI_ADMIN_TOKEN/);
  assert.doesNotMatch(ui,/token_ciphertext/);
 });
