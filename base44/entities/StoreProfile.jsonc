@@ -204,6 +204,14 @@
     "require_table_phone": {
       "type": "boolean",
       "default": false
+    },
+    "delivery_fee_mode": {
+      "type": "string",
+      "enum": [
+        "fixed",
+        "zone"
+      ],
+      "default": "fixed"
     }
   },
   "required": [
