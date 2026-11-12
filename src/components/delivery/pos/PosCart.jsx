@@ -5,7 +5,7 @@ import { PAYMENT_METHODS, inputClass, money, cents } from "./posModel.mjs";
 const smallBtn="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-40";
 export default function PosCart({
   draft, onChange, onQuantity, onRemove, onEdit, totals, onSave, onSend, onFinalize,
-  onClear, saving, canOperate, permissions={}, tableDirty, stockAlert, onReview, onValidateCoupon, couponBusy,
+  onClear, saving, canOperate, permissions=/** @type {Record<string,boolean>} */ ({}), tableDirty, stockAlert, onReview, onValidateCoupon, couponBusy,
 }) {
   const canAdjust=permissions.can_adjust_items===true;
   const canPay=permissions.can_change_payment===true;
