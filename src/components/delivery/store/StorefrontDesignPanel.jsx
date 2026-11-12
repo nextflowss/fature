@@ -25,12 +25,12 @@ const colorSets=[
 ];
 
 function ColorInput({title,value,onChange,disabled}){
-  return <label className="block min-w-0 text-xs font-medium text-slate-300">{title}
+  return <div className="min-w-0"><p className="text-xs font-medium text-slate-300">{title}</p>
     <div className="mt-1 flex items-center gap-2">
       <input aria-label={"Selecionar cor: "+title} type="color" disabled={disabled} value={HEX_COLOR.test(value)?value:"#ffffff"} onChange={e=>onChange(e.target.value)} className="h-10 w-11 shrink-0 cursor-pointer rounded-lg border border-white/20 bg-transparent p-0.5 disabled:cursor-not-allowed"/>
       <input aria-label={"Código hexadecimal: "+title} spellCheck={false} maxLength={7} value={value||""} onChange={e=>onChange(e.target.value)} disabled={disabled} className={input+" mt-0 font-mono"}/>
     </div>
-  </label>;
+  </div>;
 }
 
 function FileUpload({label,field,value,onChange,uploading,setUploading,disabled,helper,shape="cover"}){
