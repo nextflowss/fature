@@ -55,7 +55,11 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   const draft=drafts.find(d=>d.id===activeId)||drafts[0];
   const canOperate=currentUser?.role==="admin";
   const update=(transform)=>setDrafts(prev=>prev.map(d=>d.id===activeId?transform(d):d));
-  const patch=(values)=>update(d=>({...d,...values,tableDirty:d.savedTable?true:d.tableDirty}));
+  const patch=(values)=>update(d=>({
+    ...d,...values,
+    // Changing the payment method never changes the unpaid items in an existing table.
+    tableDirty:d.savedTable && ["discount","extra_fee","notes","coupon_code","coupon_discount"].some(field=>Object.hasOwn(values,field)) ? true : d.tableDirty,
+  }));
   const setCustomer=(field,value)=>update(d=>({...d,customer:{...d.customer,[field]:value},tableDirty:d.savedTable?true:d.tableDirty}));
   const products=useQuery({
     queryKey:["pos-products",selectedOrganization],enabled:!!selectedOrganization,
@@ -323,7 +327,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
           <input aria-label="Número da mesa" placeholder="N. mesa + Enter" value={tableQuickSearch} onChange={e=>setTableQuickSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")handleTableQuick();}} className="w-28 bg-transparent px-2 text-xs text-slate-100 outline-none placeholder:text-slate-500 sm:w-36"/>
           <button onClick={handleTableQuick} aria-label="Buscar mesa" className="rounded-lg bg-amber-400/15 px-2.5 py-2 text-xs font-bold text-amber-200"><UtensilsCrossed className="h-4 w-4"/></button>
         </div>
-        <button onClick={()=>setCouponOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151922] px-3 text-xs font-semibold text-slate-300 hover:text-white">Cupons</button>
+        <button onClick={()=>setCouponOpen(true)} disabled={!canOperate} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151922] px-3 text-xs font-semibold text-slate-300 hover:text-white">Cupons</button>
         <button onClick={refresh} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151922] px-3 text-xs font-semibold text-slate-300 hover:text-white"><RefreshCw className="h-3.5 w-3.5"/>Atualizar</button>
       </div>
     </div>

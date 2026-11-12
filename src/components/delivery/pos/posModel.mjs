@@ -70,8 +70,10 @@ export function validatePayment(method, total, { cashReceived = "", paymentParts
     if (paid !== totalCents) return "A soma dos pagamentos precisa ser igual ao total.";
   } else if (!PAYMENT_METHODS.some(m=>m.id===method)) {
     return "Escolha uma forma de pagamento.";
-  } else if (method === "Dinheiro" && cashReceived !== "" && cents(cashReceived) < totalCents) {
-    return "O dinheiro recebido não cobre o valor da venda.";
+  } else if (method === "Dinheiro" && cashReceived !== "") {
+    const received = cents(cashReceived);
+    if (!Number.isFinite(received)) return "O valor recebido em dinheiro é inválido.";
+    if (received < totalCents) return "O dinheiro recebido não cobre o valor da venda.";
   }
   return null;
 }

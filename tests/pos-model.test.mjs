@@ -41,3 +41,12 @@ test('PDV: same add-on choice merges, different choice stays separate',()=>{
   assert.equal(addItem(addItem([],a),a)[0].quantity,2);
   assert.equal(addItem(addItem([],a),b).length,2);
 });
+
+test('PDV: nonnumeric cash received cannot bypass payment checks',()=>{
+  assert.match(validatePayment('Dinheiro',20,{cashReceived:'valor errado'}),/inválido/);
+});
+test('PDV: per-line quantity cannot exceed backend limit',()=>{
+  const a={product_id:'x',quantity:30,notes:'',selections:[],unit_price:10};
+  const b={...a,quantity:1};
+  assert.equal(addItem(addItem([],a),b)[0].quantity,30);
+});
