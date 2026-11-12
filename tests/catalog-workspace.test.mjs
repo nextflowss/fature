@@ -42,8 +42,8 @@ test("backend detects paused and missing categories",()=>{
 });
 test("pause actions can be undone and timeboxed",()=>{
   const t=1700000000000;
-  assert.deepEqual(pausePatch("product","resume",t),{available:true,paused_until:""});
-  assert.deepEqual(pausePatch("category","indefinite",t),{active:false,paused_until:""});
+  assert.deepEqual(pausePatch("product","resume",t),{available:true,paused_until:"1970-01-01T00:00:00.000Z"});
+  assert.deepEqual(pausePatch("category","indefinite",t),{active:false,paused_until:"1970-01-01T00:00:00.000Z"});
   assert.equal(pausePatch("product","1h",t).paused_until,new Date(t+3600000).toISOString());
 });
 test("recipe capacity and costs reflect real ingredient inventory",()=>{

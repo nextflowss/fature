@@ -7,7 +7,7 @@ import { asArray, isTimedPause } from "@/components/delivery/catalog/catalogMode
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const emptyDraft = (focusProductId=null) => ({ name: "", description: "", active: true, sort_order: 0, min_select: 0, max_select: 1, product_ids: focusProductId?[focusProductId]:[], options: [] });
-const freshOption = () => ({ id: crypto.randomUUID(), name: "", price: 0, active: true, paused_until: "", sort_order: 0 });
+const freshOption = () => ({ id: crypto.randomUUID(), name: "", price: 0, active: true, paused_until: "1970-01-01T00:00:00.000Z", sort_order: 0 });
 
 export default function ComplementGroupsPanel({ organizationId, products, canEdit, focusProductId = null, onSaved }) {
   const client = useQueryClient();
@@ -39,7 +39,7 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
         active: value.active !== false, sort_order: Number(value.sort_order) || 0,
         min_select: min, max_select: max,
         product_ids: value.product_ids.filter(id => products.some(p => p.id === id)),
-        options: value.options.map((o, index) => ({ id: o.id, name: o.name.trim(), price: Number(o.price), active: o.active !== false, paused_until: o.paused_until || "", sort_order: index })),
+        options: value.options.map((o, index) => ({ id: o.id, name: o.name.trim(), price: Number(o.price), active: o.active !== false, paused_until: o.paused_until || "1970-01-01T00:00:00.000Z", sort_order: index })),
       };
       if (value.id) return base44.entities.ComplementGroup.update(value.id, payload);
       return base44.entities.ComplementGroup.create({ ...payload, organization_id: organizationId });
@@ -55,7 +55,7 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
   const toggleActive = useMutation({
     mutationFn: async (/** @type {any} */ group) => {
       if (!canEdit) throw new Error("Sem permissão.");
-      return base44.entities.ComplementGroup.update(group.id, { active: group.active === false, paused_until: "" });
+      return base44.entities.ComplementGroup.update(group.id, { active: group.active === false, paused_until: "1970-01-01T00:00:00.000Z" });
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ["complement-groups", organizationId] }),
     onError: e => toast.error(e.message || "Falha ao atualizar."),
@@ -90,7 +90,7 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
             {draft.options.map(option => <div key={option.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 p-3">
               <input value={option.name} onChange={e => changeOption(option.id, { name: e.target.value })} placeholder="Nome do complemento" aria-label="Nome do complemento" className="min-w-[150px] flex-1 rounded-lg border border-white/10 bg-black p-2 text-sm text-white" />
               <label className="w-28 text-xs text-slate-400">Preço (R$)<input type="number" min="0" step="0.01" value={option.price} onChange={e => changeOption(option.id, { price: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-2 text-sm text-white"/></label>
-              <label className="flex items-center gap-1 text-xs text-slate-400"><input type="checkbox" checked={option.active !== false && !isTimedPause(option)} onChange={e => changeOption(option.id, { active: e.target.checked, paused_until: "" })}/>Ativo</label>
+              <label className="flex items-center gap-1 text-xs text-slate-400"><input type="checkbox" checked={option.active !== false && !isTimedPause(option)} onChange={e => changeOption(option.id, { active: e.target.checked, paused_until: "1970-01-01T00:00:00.000Z" })}/>Ativo</label>
               <select aria-label={"Pausa "+option.name} value={isTimedPause(option)?"timed":option.active===false?"paused":"active"}
                 onChange={e=>{
                   const action=e.target.value;

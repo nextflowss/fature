@@ -5,8 +5,8 @@ const rows=v=>Array.isArray(v)?v:(v?.items||[]);
 export function getPausePatch(kind,action,now=Date.now()) {
   if(!["category","product","complement","option"].includes(kind)||!["resume","1h","3h","indefinite"].includes(action)) throw new Error("Ação de pausa inválida.");
   const flag=kind==="product"?"available":"active";
-  if(action==="resume")return {[flag]:true,paused_until:""};
-  if(action==="indefinite")return {[flag]:false,paused_until:""};
+  if(action==="resume")return {[flag]:true,paused_until:"1970-01-01T00:00:00.000Z"};
+  if(action==="indefinite")return {[flag]:false,paused_until:"1970-01-01T00:00:00.000Z"};
   return {[flag]:true,paused_until:new Date(now+(action==="1h"?1:3)*3600000).toISOString()};
 }
 export default async function(req:Request):Promise<Response> {

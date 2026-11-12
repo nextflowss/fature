@@ -49,9 +49,9 @@ export function recipeCapacity(recipe=[],ingredients=[]) {
     complete:rows.length>0&&rows.every(row=>!row.missing&&row.per_unit>0)};
 }
 export function pausePatch(entity,action,now=Date.now()){
-  if(action==="resume") return entity==="product"?{available:true,paused_until:""}:{active:true,paused_until:""};
+  if(action==="resume") return entity==="product"?{available:true,paused_until:"1970-01-01T00:00:00.000Z"}:{active:true,paused_until:"1970-01-01T00:00:00.000Z"};
   if(action==="1h") return entity==="product"?{available:true,paused_until:new Date(now+3600000).toISOString()}:{active:true,paused_until:new Date(now+3600000).toISOString()};
   if(action==="3h") return entity==="product"?{available:true,paused_until:new Date(now+10800000).toISOString()}:{active:true,paused_until:new Date(now+10800000).toISOString()};
-  if(action==="indefinite") return entity==="product"?{available:false,paused_until:""}:{active:false,paused_until:""};
+  if(action==="indefinite") return entity==="product"?{available:false,paused_until:"1970-01-01T00:00:00.000Z"}:{active:false,paused_until:"1970-01-01T00:00:00.000Z"};
   throw new Error("Ação de pausa inválida.");
 }
