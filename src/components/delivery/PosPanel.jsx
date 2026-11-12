@@ -342,7 +342,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     </div>
     <div className="lg:hidden"><a href="#pos-cart" className="fixed bottom-[max(16px,env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-3 text-xs font-bold text-[#071e28] shadow-2xl"><ShoppingCart className="h-4 w-4"/>{draft.items.reduce((s,i)=>s+i.quantity,0)} itens · {money.format(totals.total||0)} <ArrowRight className="h-4 w-4"/></a></div>
     {couponOpen&&<PosCouponsPanel organizationId={selectedOrganization} onClose={()=>setCouponOpen(false)}/>}
-    {currentProduct&&<ProductCustomizer key={currentProduct.id+":"+String(customizing.index)} product={currentProduct} groups={itemOptions} initial={customizing.initial||null} primaryColor="#0891b2" onClose={()=>setCustomizing(null)} onAdd={onAdd}/>}
+    {currentProduct&&<ProductCustomizer key={currentProduct.id+":"+String(customizing.index)} product={currentProduct} groups={itemOptions} initial={customizing.initial||null} primaryColor="#0891b2" theme="dark" onClose={()=>setCustomizing(null)} onAdd={onAdd}/>}
     <p className="text-xs text-slate-600">Os valores do PDV são conferidos no servidor antes de registrar vendas. Pagamentos são confirmados manualmente pelo operador.</p>
   </div>;
 }

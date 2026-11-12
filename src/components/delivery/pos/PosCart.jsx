@@ -22,7 +22,7 @@ export default function PosCart({
   const setPay=method=>change({payment_method:method,payment_parts:method==="Múltiplas formas"?[{method:"PIX",amount:""},{method:"Dinheiro",amount:""}]:[]});
   const updatePart=(index,patch)=>change({payment_parts:draft.payment_parts.map((item,i)=>i===index?{...item,...patch}:item)});
   const splitTotal=draft.payment_parts.reduce((sum,p)=>sum+(Number.isFinite(cents(p.amount))?cents(p.amount):0),0)/100;
-  const checked=confirmReceived&&!saving&&canOperate&&!totals.error&&!tableDirty&&items.length>0;
+  useEffect(()=>setConfirmReceived(false),[draft.id,draft.items,totals.total,draft.payment_method,draft.coupon_code]);
   return <aside id="pos-cart" className="min-w-0 space-y-3 lg:sticky lg:top-20 lg:self-start">
     <div className="rounded-2xl border border-white/10 bg-[#151922] p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
