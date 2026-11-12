@@ -124,7 +124,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-2">
+            <div className="grid min-w-0 grid-cols-1 gap-3 pt-1 sm:grid-cols-2 sm:pt-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-400 mb-1"><MapPin className="inline h-3 w-3" /> Rua</label>
                 <input value={form.address_street} onChange={(e) => setForm((f) => ({ ...f, address_street: e.target.value }))} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
@@ -143,7 +143,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-2">
+            <div className="grid min-w-0 grid-cols-1 gap-3 pt-1 sm:grid-cols-2 sm:pt-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-400 mb-1"><Truck className="inline h-3 w-3" /> Taxa de entrega padrão</label>
                 <input inputMode="decimal" value={form.delivery_fee_default} onChange={(e) => setForm((f) => ({ ...f, delivery_fee_default: Number(e.target.value) || 0 }))} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
