@@ -19,7 +19,7 @@ export default async function(req:Request):Promise<Response>{
     try{body=JSON.parse(raw);}catch{return fail("Dados inválidos.");}
     const action=String(body.action||"");
     const org=clean(body.organization_id,120);
-    if(!org||!["list","create","update","toggle"].includes(action))return fail("Ação inválida.");
+    if(!org||!["list","create","update","toggle","set_mode"].includes(action))return fail("Ação inválida.");
     if(user.role!=="admin"){
       const own=rows(await base44.asServiceRole.entities.TenantMembership.filter({
         organization_id:org,user_email:String(user.email||"").toLowerCase(),access_role:"owner",active:true
@@ -27,6 +27,23 @@ export default async function(req:Request):Promise<Response>{
       if(own.length!==1)return fail("Somente o proprietário pode definir taxas de entrega.",403);
     }
     const entity=base44.asServiceRole.entities.DeliveryZone;
+    if(action==="set_mode"){
+      const mode=String(body.mode||"");
+      if(!["fixed","zone"].includes(mode))return fail("Escolha taxa fixa ou taxa por bairro.");
+      const profiles=rows(await base44.asServiceRole.entities.StoreProfile.filter({organization_id:org},{limit:2}));
+      if(profiles.length!==1)return fail("Loja não encontrada.",404);
+      const profile=profiles[0];
+      if(String(body.expected_updated_date||"")!==profile.updated_date)return fail("Configurações modificadas por outra sessão. Atualize.",409);
+      if(mode==="zone"){
+        const enabled=rows(await entity.filter({organization_id:org,active:true},{limit:300}));
+        if(enabled.length===0)return fail("Cadastre e ative pelo menos um bairro antes de escolher taxa por bairro.",409);
+      }
+      const saved=await base44.asServiceRole.entities.StoreProfile.updateMany(
+        {id:profile.id,organization_id:org,updated_date:profile.updated_date},{$set:{delivery_fee_mode:mode}}
+      );
+      if(saved.updated!==1)return fail("O modo de entrega foi alterado. Atualize e tente novamente.",409);
+      return Response.json({ok:true,mode});
+    }
     if(action==="list"){
       const list=rows(await entity.filter({organization_id:org},{limit:300}))
         .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name).localeCompare(String(b.name),"pt-BR"));
