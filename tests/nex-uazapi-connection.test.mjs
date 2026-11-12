@@ -1,0 +1,149 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+ UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,
+ encryptToken,decryptToken,providerState,providerNumber,pairingView,phoneInternational,publicConnection
+} from "../base44/functions/manageNexWhatsApp/uazapi-connection.mjs";
+import {ownerAuthorized} from "../base44/functions/manageNexWhatsApp/tenantAuth.mjs";
+const read=path=>fs.readFileSync(path,"utf8");
+const envGood=key=>({
+ NEXTDELIVERY_UAZAPI_BASE_URL:"https://minha-conta.uazapi.com/",
+ NEXTDELIVERY_UAZAPI_ADMIN_TOKEN:"adm-token-exemplo",
+ NEXTDELIVERY_WHATSAPP_TOKEN_KEY:"1234567890abcdefghijklmnopqrstuvwxyz"
+}[key]||"");
+test("server config exige HTTPS e admin/token-key para provisionamento",()=>{
+ const good=serverConfig(envGood);
+ assert.equal(good.baseUrl,"https://minha-conta.uazapi.com");
+ assert.equal(good.serverConfigured,true);
+ assert.equal(good.provisioningConfigured,true);
+ assert.equal(serverConfig(key=>key==="NEXTDELIVERY_UAZAPI_BASE_URL"?"http://unsafe.test":envGood(key)).serverConfigured,false);
+ assert.equal(serverConfig(key=>key==="NEXTDELIVERY_WHATSAPP_TOKEN_KEY"?"short":envGood(key)).provisioningConfigured,false);
+});
+test("nome de instância é determinístico por empresa e não reutiliza o nome do Next OS",async()=>{
+ const first=await instanceName("empresa-A");
+ assert.match(first,/^nextdelivery-[0-9a-f]{24}$/);
+ assert.equal(first,await instanceName("empresa-A"));
+ assert.notEqual(first,await instanceName("empresa-B"));
+ assert.doesNotMatch(first,/nextos/);
+});
+test("token é criptografado com AES-GCM, recuperável somente com a chave correta",async()=>{
+ const key=envGood("NEXTDELIVERY_WHATSAPP_TOKEN_KEY");
+ const token="inst-token-123-secreto";
+ const encrypted=await encryptToken(token,key);
+ assert.notEqual(encrypted.token_ciphertext,token);
+ assert.match(encrypted.token_iv,/^[A-Za-z0-9+/=]+$/);
+ assert.equal(await decryptToken(encrypted,key),token);
+ await assert.rejects(()=>decryptToken(encrypted,"chave-errada-com-mais-de-trinta-caracteres"));
+ await assert.rejects(()=>encryptToken(token,"short"));
+});
+test("chave diferente produz criptografia distinta mesmo com o mesmo token",async()=>{
+ const key=envGood("NEXTDELIVERY_WHATSAPP_TOKEN_KEY");
+ const a=await encryptToken("same-token",key),b=await encryptToken("same-token",key);
+ assert.notEqual(a.token_ciphertext,b.token_ciphertext);
+ assert.notEqual(a.token_iv,b.token_iv);
+});
+test("telefones para pareamento normalizados para o formato internacional",()=>{
+ assert.equal(phoneInternational("(98) 99999-9999"),"5598999999999");
+ assert.equal(phoneInternational("55 98 99999-9999"),"5598999999999");
+ assert.equal(phoneInternational("1234"),"");
+ assert.equal(phoneInternational("a".repeat(100)),"");
+});
+test("status do provedor reconhece connected, connecting, disconnected e hibernated",()=>{
+ assert.equal(providerState({instance:{status:"connected"}}),"connected");
+ assert.equal(providerState({data:{instance:{status:"connecting"}}}),"connecting");
+ assert.equal(providerState({status:"hibernated"}),"hibernated");
+ assert.equal(providerState({instance:{status:"desconnected"}}),"disconnected");
+ assert.equal(providerState({status:"success"}),"");
+ assert.equal(providerNumber({owner:"5598999999999@s.whatsapp.net"}),"5598999999999");
+});
+test("token e identificador da nova instância suportam formatos aninhados",()=>{
+ assert.deepEqual(providerIdentity({instance:{token:"t",name:"delivery-X",id:"123"}}),{token:"t",name:"delivery-X",id:"123"});
+ assert.equal(providerIdentity({data:{token:"secret"}}).token,"secret");
+});
+test("pareamento por QR base64, data URL e código, sem URLs externas",()=>{
+ const png="A".repeat(400)+"==";
+ const qr=pairingView({instance:{qrcode:png}});
+ assert.match(qr.qrCode,/^data:image\/png;base64,/);
+ const pair=pairingView({data:{paircode:"ABCD-EFGH",request_id:"req-123"}});
+ assert.equal(pair.pairingCode,"ABCD-EFGH");
+ assert.equal(pair.requestId,"req-123");
+ assert.equal(pairingView({qrcode:"https://attacker.invalid/steal"}).qrCode,"");
+ assert.equal(pairingView({code:"tokencurious"}).pairingCode,"tokencurious"); // provider pair code shape, never an instance token
+});
+test("request UAZAPI usa cabeçalho seguro, HTTPS e proíbe redirecionamento",async()=>{
+ let request;
+ const fake=async(url,opts)=>{
+  request={url,opts};
+  return {ok:true,status:200,json:async()=>({instance:{status:"connected"}})};
+ };
+ const p=await providerJson(fake,"https://example.uazapi.com","/instance/status",{method:"GET",token:"token-de-teste"});
+ assert.equal(p.instance.status,"connected");
+ assert.equal(request.url,"https://example.uazapi.com/instance/status");
+ assert.equal(request.opts.redirect,"error");
+ assert.equal(request.opts.headers.token,"token-de-teste");
+ assert.equal(request.opts.headers.admintoken,undefined);
+ assert.equal(request.opts.method,"GET");
+});
+test("erro 401 ou 429 não devolve token nem conteúdo potencialmente sensível do provedor",async()=>{
+ const fake401=async()=>({ok:false,status:401,json:async()=>({error:"token-de-teste"})});
+ await assert.rejects(()=>providerJson(fake401,"https://example.uazapi.com","/instance/status",{token:"token-de-teste"}),e=>{
+   assert.equal(e.status,502);
+   assert.equal(e.message.includes("token-de-teste"),false);
+   return true;
+ });
+ const fake429=async()=>({ok:false,status:429,json:async()=>({})});
+ await assert.rejects(()=>providerJson(fake429,"https://example.uazapi.com","/instance/status",{token:"t"}),e=>e.status===429);
+});
+test("provedor indisponível não retorna dados antigos como nova confirmação",async()=>{
+ await assert.rejects(()=>providerJson(async()=>{throw new Error("sensitive-token");},"https://example.uazapi.com","/instance/status",{token:"t"}),e=>{
+   assert.equal(e.code,"PROVIDER_OFFLINE");assert.equal(e.message.includes("sensitive-token"),false);return true;
+ });
+});
+test("resposta pública não vaza credenciais, só final do número",()=>{
+ const publicRow=publicConnection({status:"connected",instance_name:"nextdelivery-X",numero_conectado:"5598999999999",token_ciphertext:"secret",token_iv:"secret-iv"});
+ assert.equal(publicRow.connected,true);
+ assert.equal(publicRow.numberLast4,"9999");
+ assert.equal(JSON.stringify(publicRow).includes("secret"),false);
+ assert.equal(JSON.stringify(publicRow).includes("5598999999999"),false);
+});
+test("autorização do proprietário é por empresa, funcionários não controlam instância",async()=>{
+ const fake={asServiceRole:{entities:{TenantMembership:{filter:async q=>q.organization_id==="empresa-A"&&q.user_email==="dono@teste.com"?
+ [{access_role:"owner",active:true,organization_id:"empresa-A"}]:[]}}}};
+ assert.equal(await ownerAuthorized(fake,{role:"user",email:"dono@teste.com"},"empresa-A"),true);
+ assert.equal(await ownerAuthorized(fake,{role:"user",email:"dono@teste.com"},"empresa-B"),false);
+ assert.equal(await ownerAuthorized(fake,{role:"user",email:"func@teste.com"},"empresa-A"),false);
+});
+test("entidade do WhatsApp impede leitura e escrita direta por tenant, token cifrado no servidor",()=>{
+ const e=JSON.parse(read("base44/entities/NexWhatsAppConnection.jsonc"));
+ for(const action of ["read","create","update","delete"])assert.equal(e.rls[action].user_condition.role,"admin");
+ assert.equal(e.properties.token_ciphertext.type,"string");
+ assert.equal(e.properties.organization_id.type,"string");
+});
+test("backend tem proteção por empresa, estados, ações e não usa webhook global do Next OS",()=>{
+ const fn=read("base44/functions/manageNexWhatsApp/entry.ts");
+ for(const action of ['"status"','"provision"','"connect"','"refresh"','"disconnect"'])assert.ok(fn.includes(action),action);
+ assert.match(fn,/ownerAuthorized\(b44,user,org\)/);
+ assert.match(fn,/NexWhatsAppConnection\.filter\(\{organization_id:org,active:true\}/);
+ assert.match(fn,/\/instance\/create/);
+ assert.match(fn,/\/instance\/connect/);
+ assert.match(fn,/\/instance\/status/);
+ assert.match(fn,/\/instance\/disconnect/);
+ assert.match(fn,/updated_date:conn\.updated_date/);
+ assert.doesNotMatch(fn,/\/globalwebhook/);
+ assert.doesNotMatch(fn,/NEXTOS_UAZAPI/);
+ assert.doesNotMatch(fn,/token_ciphertext:/);
+});
+test("a UI oferece QR/código/status/desconexão, não mostra token",()=>{
+ const ui=read("src/components/delivery/nex/NexWhatsAppPanel.jsx");
+ const root=read("src/components/delivery/nex/NexPanel.jsx");
+ assert.match(ui,/Gerar QR Code/);
+ assert.match(ui,/Usar código/);
+ assert.match(ui,/Atualizar status/);
+ assert.match(ui,/Desconectar/);
+ assert.match(ui,/window\.confirm/);
+ assert.match(ui,/setInterval/);
+ assert.match(root,/<NexWhatsAppPanel key=\{organizationId\}/);
+ assert.doesNotMatch(ui,/NEXTDELIVERY_UAZAPI_ADMIN_TOKEN/);
+ assert.doesNotMatch(ui,/token_ciphertext/);
+});
