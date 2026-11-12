@@ -20,6 +20,58 @@
     "active": {
       "type": "boolean",
       "default": true
+    },
+    "can_operate_pos": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_operate_kitchen": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_close_table": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_cancel_orders": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_adjust_items": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_change_payment": {
+      "type": "boolean",
+      "default": false
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "staff_role": {
+      "type": "string",
+      "enum": [
+        "manager",
+        "cashier",
+        "attendant",
+        "kitchen"
+      ]
+    },
+    "invitation_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "sent",
+        "failed",
+        "accepted"
+      ]
+    },
+    "invited_by_email": {
+      "type": "string"
+    },
+    "last_permission_change_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [

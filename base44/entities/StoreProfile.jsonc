@@ -176,6 +176,34 @@
         "grid"
       ],
       "default": "list"
+    },
+    "show_whatsapp_button": {
+      "type": "boolean",
+      "default": true
+    },
+    "show_order_notes": {
+      "type": "boolean",
+      "default": true
+    },
+    "show_delivery_fee_on_menu": {
+      "type": "boolean",
+      "default": true
+    },
+    "require_delivery_minimum": {
+      "type": "boolean",
+      "default": true
+    },
+    "auto_accept_online_orders": {
+      "type": "boolean",
+      "default": false
+    },
+    "show_whatsapp_after_order": {
+      "type": "boolean",
+      "default": true
+    },
+    "require_table_phone": {
+      "type": "boolean",
+      "default": false
     }
   },
   "required": [
