@@ -103,7 +103,21 @@ test("image uploads use public Base44 storage and validate size/type",()=>{
   assert.match(src,/image\/png/);
   assert.match(src,/image\/webp/);
   assert.match(src,/file\.size/);
-  assert.match(src,/logo_background_mode/);
+  assert.doesNotMatch(src,/Como exibir o logotipo\?/);
+  assert.doesNotMatch(src,/<ColorInput title="Cor de fundo do logotipo"/);
+  assert.doesNotMatch(src,/update\("logo_background_mode"/);
+});
+test("logo sem seletor: mantém transparência e arredonda imagem com fundo automaticamente",()=>{
+  const editor=fs.readFileSync("src/components/delivery/store/StorefrontDesignPanel.jsx","utf8");
+  const publicMenu=fs.readFileSync("src/pages/StoreMenu.jsx","utf8");
+  assert.match(editor,/<FileUpload label="Logotipo"/);
+  assert.match(editor,/A transparência é mantida automaticamente/);
+  assert.match(editor,/overflow-hidden rounded-xl bg-transparent/);
+  assert.match(editor,/rounded-xl object-contain/);
+  assert.match(publicMenu,/overflow-hidden rounded-2xl bg-transparent/);
+  assert.match(publicMenu,/rounded-2xl object-contain/);
+  assert.doesNotMatch(publicMenu,/design\.logo_background_mode/);
+  assert.doesNotMatch(publicMenu,/design\.logo_background_color/);
 });
 test("StoreProfile keeps tenant-scoped read and admin-only entity mutation",()=>{
   const schema=JSON.parse(fs.readFileSync("base44/entities/StoreProfile.jsonc","utf8"));
