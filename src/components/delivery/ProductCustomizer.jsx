@@ -3,6 +3,7 @@ import {ArrowRight,Check,Minus,Plus,X} from "lucide-react";
 import {orderedComplementGroups,canCompleteGroup} from "@/components/delivery/catalog/complementSequence.mjs";
 import {contrastText} from "@/components/delivery/store/storefrontDesignModel.mjs";
 
+import {startingPrice,optionPriceLabel} from "@/components/delivery/catalog/catalogDisplayPrice.mjs";
 const currency=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 export default function ProductCustomizer({product,groups,primaryColor,onClose,onAdd,initial=null,theme="light",allowNotes=true}){
   const dark=theme==="dark";
@@ -59,7 +60,7 @@ export default function ProductCustomizer({product,groups,primaryColor,onClose,o
         <div>
           <h2 className={"text-lg font-extrabold "+(dark?"text-white":"text-slate-900")}>{product.name}</h2>
           {product.description&&<p className={"mt-1 text-sm leading-5 "+(dark?"text-slate-400":"text-slate-500")}>{product.description}</p>}
-          <p className="mt-1.5 font-bold" style={{color:primaryColor}}>{currency.format(product.price)}</p>
+          <p className="mt-1.5 font-bold" style={{color:primaryColor}}>{Number(product.price)===0?"A partir de ":""}{startingPrice(product,groups)===null?"Indisponível":currency.format(startingPrice(product,groups))}</p>
         </div>
         {relevantGroups.length>0&&<div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
@@ -88,7 +89,7 @@ export default function ProductCustomizer({product,groups,primaryColor,onClose,o
               return <button type="button" key={option.id} aria-pressed={checked} disabled={selectionFull} onClick={()=>choose(currentGroup,option.id)} className={"flex w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-50 "+(dark?"hover:bg-white/5":"hover:bg-slate-50")}>
                 <span className={"flex h-5 w-5 shrink-0 items-center justify-center border "+(max===1?"rounded-full ":"rounded-md ")+(checked?"border-emerald-500 bg-emerald-500 text-white":dark?"border-slate-500 bg-[#151922]":"border-slate-300 bg-white")}>{checked&&<Check className="h-3 w-3"/>}</span>
                 <span className={"min-w-0 flex-1 text-sm font-medium "+(dark?"text-slate-200":"text-slate-700")}>{option.name}</span>
-                <span className={"whitespace-nowrap text-xs font-bold "+(dark?"text-cyan-200":"text-slate-600")}>{Number(option.price||0)>0?"+ "+currency.format(option.price):"Grátis"}</span>
+                <span className={"whitespace-nowrap text-xs font-bold "+(dark?"text-cyan-200":"text-slate-600")}>{optionPriceLabel(product,currentGroup,option,currency)}</span>
               </button>;
             })}
           </div>
