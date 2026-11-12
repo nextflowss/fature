@@ -350,7 +350,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     </div>
     <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(210px,0.93fr)_minmax(290px,1.6fr)_minmax(258px,1.06fr)] xl:gap-4">
       <div id="pos-customer" className="min-w-0"><PosCustomerForm draft={draft} onMode={modeChange} onCustomer={setCustomer} onLookup={lookup} customerBusy={customerBusy} openTables={tables.data||[]} onOpenTable={openTable} onSelectTable={chooseTable} canEdit={canOperate} tableBusy={busy}/></div>
-      <div className="min-w-0"><PosCatalog products={productList} categories={categoryList} loading={products.isLoading||categories.isLoading} blocked={products.isError||groups.isError||groups.isLoading||!canOperate} search={search} onSearch={setSearch} category={category} onCategory={setCategory} onPick={onPick}/></div>
+      <div className="min-w-0"><PosCatalog products={productList} groups={options} categories={categoryList} loading={products.isLoading||categories.isLoading} blocked={products.isError||groups.isError||groups.isLoading||!canOperate} search={search} onSearch={setSearch} category={category} onCategory={setCategory} onPick={onPick}/></div>
       <PosCart draft={{...draft,sentEditable:Object.fromEntries(draft.items.map(item=>[item.line_key||itemSignature(item),isSentLineEditable(item,draft.savedTable?.kitchen_batches||[])]))}}
         onChange={patch} onQuantity={adjustQty} onRemove={removeItem} onEdit={editItem} totals={totals}
         onSave={()=>save()} onSend={send} onFinalize={finalize} onClear={clear} saving={busy} canOperate={canOperate} permissions={permissions} tableDirty={draft.tableDirty}
