@@ -1,9 +1,9 @@
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
 import {
-  Bot,Brain,Check,CheckCircle2,ChevronRight,Clock3,Edit3,MessageCircle,Phone,
+  Bot,Brain,Check,ChevronRight,Edit3,MessageCircle,Phone,
   RotateCcw,Save,Send,ShieldCheck,Sparkles,Trash2,WifiOff,X
 } from "lucide-react";
 import {NEX_DEFAULTS,NEX_TONE_LABELS,nexGreeting,nexName} from "./nexModel.mjs";
@@ -16,7 +16,7 @@ const toneOptions=[
  {value:"professional",title:"Profissional e objetivo",description:"Direto, educado e organizado"},
  {value:"casual",title:"Descontraído",description:"Leve e simpático, sem exageros"}
 ];
-function ProfileEditor({initial,storeName,onSave,saving,onCancel,firstTime}){
+function ProfileEditor({initial,storeName,onSave,saving,onCancel=()=>{},firstTime}){
  const [form,setForm]=useState(()=>{
    const p=initial||NEX_DEFAULTS;return {display_name:p.display_name||"Lia",tone:p.tone||"natural",
      use_emojis:p.use_emojis!==false,short_replies:p.short_replies!==false,
@@ -78,7 +78,7 @@ function ProfileEditor({initial,storeName,onSave,saving,onCancel,firstTime}){
      </div>
    </div>
    <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
-     {onCancel&&<button type="button" disabled={saving} onClick={onCancel} className="min-h-11 rounded-xl border border-white/10 px-4 text-xs font-semibold text-slate-200">Cancelar</button>}
+     {!firstTime&&<button type="button" disabled={saving} onClick={onCancel} className="min-h-11 rounded-xl border border-white/10 px-4 text-xs font-semibold text-slate-200">Cancelar</button>}
      <button type="button" disabled={!valid||saving} onClick={()=>onSave(form)}
        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-slate-950 disabled:opacity-40">
        <Save className="h-4 w-4"/>{saving?"Salvando...":firstTime?"Salvar e começar":"Salvar personalidade"}
