@@ -57,7 +57,7 @@ function escapeHTML(text) {
   return String(text??"").replace(/[&<>"']/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
 
-export default function OrdersBoard({ organizationId, currentUser, onOpenPos, onOpenKitchen }) {
+export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) {
   const client = useQueryClient();
   const native = useSourceOrders(organizationId,"native");
   const pos = useSourceOrders(organizationId,"pos");
@@ -148,9 +148,16 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos, on
       const batch=(order.batches||[]).find(b=>["received","preparing","ready"].includes(b.status));
       if (!batch) return;
       const pendingCount=(order.batches||[]).filter(b=>["received","preparing","ready"].includes(b.status)).length;
-      if (pendingCount>1) {toast.info("Esta comanda tem múltiplos envios. Utilize Fila detalhada para movimentar cada um.");return;}
+      if (pendingCount>1) {toast.info("Esta comanda tem vários envios. Expanda o cartão do pedido para movimentar cada um.");return;}
       return update(order,()=>base44.functions.invoke("manageKitchen",{action:"advance",source:"pos",id:order.id,organization_id:organizationId,batch_id:batch.id,expected_status:batch.status}),"Etapa de preparo atualizada.");
     }
+  };
+  const advanceBatch = async (order, batch) => {
+    if (!canOperate || order.source !== "pos" || !batch?.id || !["received","preparing","ready"].includes(batch.status)) return;
+    return update(order, () => base44.functions.invoke("manageKitchen", {
+      action: "advance", source: "pos", id: order.id, organization_id: organizationId,
+      batch_id: batch.id, expected_status: batch.status,
+    }), "Etapa do envio atualizada.");
   };
   const paid = async order => {
     if (!canOperate || order.source!=="native") return;
@@ -257,7 +264,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos, on
             <h3 className={"sticky top-0 z-10 mb-2 rounded-xl px-3 py-2.5 text-center text-xs font-extrabold tracking-wider "+COLUMN_HEADS[stage]}>{meta.label} ({rows.length})</h3>
             <div className="space-y-2">
               {!rows.length&&<p className="px-1 py-8 text-center text-xs text-slate-400">{meta.empty}</p>}
-              {rows.map(order=><OrderCard key={order.key} order={order} organizationId={organizationId} busy={busy} canOperate={canOperate} onAdvance={advance} onPaid={paid} onCancel={target=>{setCancelTarget(target);setCancelReason("");}} onOpenPos={onOpenPos} onOpenKitchen={onOpenKitchen} onCopy={copy} onPrint={print} onWhatsapp={whatsapp} instagramUrl={instagramUrl}/>)}
+              {rows.map(order=><OrderCard key={order.key} order={order} organizationId={organizationId} busy={busy} canOperate={canOperate} onAdvance={advance} onAdvanceBatch={advanceBatch} onPaid={paid} onCancel={target=>{setCancelTarget(target);setCancelReason("");}} onOpenPos={onOpenPos} onCopy={copy} onPrint={print} onWhatsapp={whatsapp} instagramUrl={instagramUrl}/>)}
             </div>
           </div>;
         })}
