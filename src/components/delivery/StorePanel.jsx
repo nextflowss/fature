@@ -11,10 +11,7 @@ import GeneralSettingsFlagsPanel from "./store/GeneralSettingsFlagsPanel";
 import {useTenantPermissions} from "./users/useTenantPermissions.js";
 import { validPublicSlug } from "./store/availabilityModel.mjs";
 
-export function createStorePanel(ctx) {
-  const { selectedOrganization, currentUser } = ctx;
-
-  const StorePanel = () => {
+export default function StorePanel({ selectedOrganization, currentUser }) {
     const queryClient = useQueryClient();
     const {permissions}=useTenantPermissions(selectedOrganization,currentUser);
     const canEdit=permissions.can_edit_store===true;
@@ -189,7 +186,4 @@ export function createStorePanel(ctx) {
         {activeTab==="availability"&&<OnlineChannelControl organizationId={selectedOrganization} currentUser={currentUser}/>}
       </div>
     );
-  };
-
-  return { StorePanel };
 }
