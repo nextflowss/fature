@@ -103,20 +103,20 @@ export default function StoreMenu({mode="online"}) {
     <div className="relative min-h-screen" style={{backgroundColor:design.page_background_color}}>
       {design.page_background_url&&<div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-[0.13]" style={{backgroundImage:`url(${JSON.stringify(design.page_background_url)})`}}/>}
       {/* Header / Banner */}
-      <div className="relative mb-12 h-48 sm:h-64" style={{backgroundColor:design.header_background_color}}>
+      <div className="relative h-48 overflow-hidden sm:h-64" style={{backgroundColor:design.header_background_color}}>
         {store?.banner_url ? (
           <img src={store.banner_url} alt={store.display_name} className="w-full h-full object-cover" />
         ) : (
           <div className="h-full w-full" style={{background:`linear-gradient(125deg, ${primaryColor}, ${design.header_background_color})`}} />
         )}
-        {/* Preserve the banner artwork without a dark overlay. */}
-        <div className="absolute -bottom-10 left-0 right-0 px-4">
+        {store?.banner_url&&<div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />}
+        <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6">
           <div className="mx-auto max-w-5xl flex items-end gap-4">
             <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-transparent sm:h-28 sm:w-28">
               {store?.logo_url?<img src={store.logo_url} alt={store.display_name} className="h-full w-full rounded-2xl object-contain"/>:<span className="text-2xl font-black" style={{color:design.header_text_color}}>{store?.display_name?.charAt(0)||"N"}</span>}
             </div>
-            <div className="min-w-0 flex-1 rounded-xl bg-white/95 p-2 shadow-sm">
-              <h1 className="truncate text-xl font-black sm:text-2xl" style={{color:primaryColor}}>{store?.display_name}</h1>
+            <div className="min-w-0 flex-1 pb-1">
+              <h1 className="truncate text-xl font-black sm:text-2xl" style={{color:design.header_text_color}}>{store?.display_name}</h1>
               <div className="flex items-center gap-2 mt-1">
                 <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${modeAvailable ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"}`}>
                   {modeAvailable ? (isTable?"Mesa disponível":"Aceitando pedidos") : "Fechado para pedidos"}
@@ -178,7 +178,7 @@ export default function StoreMenu({mode="online"}) {
             <h2 className="mb-3 text-sm font-bold text-slate-800">Destaques</h2>
             <div className={listGridClass}>
               {featuredProducts.slice(0, 4).map((product) => (
-                <StorefrontProductCard key={product.id} product={product} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
+                <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
               ))}
             </div>
           </div>
@@ -193,7 +193,7 @@ export default function StoreMenu({mode="online"}) {
               <h2 className="mb-3 text-base font-bold text-slate-800">{category.name}</h2>
               <div className={listGridClass}>
                 {catProducts.map((product) => (
-                  <StorefrontProductCard key={product.id} product={product} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
+                  <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
                 ))}
               </div>
             </div>
@@ -201,7 +201,7 @@ export default function StoreMenu({mode="online"}) {
         }) : (
           <div className={listGridClass}>
             {filteredProducts.map((product) => (
-              <StorefrontProductCard key={product.id} product={product} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
+              <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
             ))}
           </div>
         )}
