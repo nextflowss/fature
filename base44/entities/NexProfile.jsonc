@@ -1,0 +1,83 @@
+{
+  "name": "NexProfile",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string",
+      "default": "Lia"
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "natural",
+        "professional",
+        "casual"
+      ],
+      "default": "natural"
+    },
+    "use_emojis": {
+      "type": "boolean",
+      "default": true
+    },
+    "short_replies": {
+      "type": "boolean",
+      "default": true
+    },
+    "greeting": {
+      "type": "string"
+    },
+    "whatsapp_phone": {
+      "type": "string"
+    },
+    "whatsapp_status": {
+      "type": "string",
+      "enum": [
+        "not_connected",
+        "pending",
+        "connected",
+        "disconnected"
+      ],
+      "default": "not_connected"
+    },
+    "setup_completed": {
+      "type": "boolean",
+      "default": false
+    },
+    "updated_by_email": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer",
+      "default": 1
+    }
+  },
+  "required": [
+    "organization_id",
+    "display_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
