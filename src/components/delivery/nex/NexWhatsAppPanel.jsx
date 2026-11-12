@@ -165,7 +165,7 @@ export default function NexWhatsAppPanel({organizationId}){
        <input inputMode="tel" maxLength={19} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Ex.: 5598999999999" aria-label="Número para pareamento" className={input}/>
        <button disabled={Boolean(busy)||phone.replace(/\D/g,"").length<10} onClick={startPairing} className="min-h-11 shrink-0 rounded-xl bg-emerald-400 px-4 text-xs font-bold text-slate-950 disabled:opacity-40">Gerar código</button>
      </div>}
-     {pairing&&<QRPreview key={pairing.requestId||pairing.pairingCode||pairing.qrCode?.slice(0,25)} pairing={pairing}/>}
+     {pairing&&<QRPreview key={pairing.requestId||pairing.pairingCode||pairing.qrText?.slice(0,25)||pairing.qrCode?.slice(0,25)} pairing={pairing}/>}
    </div>}
    {connected&&<div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-xs leading-6 text-emerald-100">
      <p className="flex items-center gap-2 font-bold"><Smartphone className="h-4 w-4"/>Número pareado com sucesso</p>
