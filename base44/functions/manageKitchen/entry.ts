@@ -1,18 +1,20 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { nextNativeStatus } from './nativeTransition.mjs';
+import {requireTenantPermissions} from './requireTenantPermissions.mjs';
 
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => e.status === 401 ? null : Promise.reject(e));
     if (!user) return Response.json({ error: 'Entre na sua conta.' }, { status: 401 });
-    if (user.role !== 'admin') return Response.json({ error: 'Somente administradores podem operar a cozinha.' }, { status: 403 });
+
     const body = await req.json().catch(() => ({}));
     const { action, source, id, organization_id: org, batch_id: batchId, expected_status: expected } = body;
     if (!['dispatch', 'advance'].includes(action) || !['pos', 'native'].includes(source) || typeof id !== 'string' || !id || id.length > 100 || typeof org !== 'string' || !org || org.length > 100 || (action === 'dispatch' && source !== 'pos')) {
       return Response.json({ error: 'Operação de cozinha inválida.' }, { status: 400 });
     }
-    const entity = source === 'pos' ? base44.entities.PosSale : base44.entities.NativeOrder;
+    if(!(await requireTenantPermissions(base44,user,org,['can_operate_kitchen'])))return Response.json({error:'Sua função não permite movimentar pedidos.'},{status:403});
+    const entity = source === 'pos' ? base44.asServiceRole.entities.PosSale : base44.asServiceRole.entities.NativeOrder;
     const result = await entity.filter({ id, organization_id: org }, { limit: 1 });
     const record = result.items?.[0];
     if (!record) return Response.json({ error: 'Pedido não encontrado nesta empresa.' }, { status: 404 });
