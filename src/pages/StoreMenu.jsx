@@ -112,7 +112,7 @@ export default function StoreMenu({mode="online"}) {
         {/* Preserve the banner artwork without a dark overlay. */}
         <div className="absolute -bottom-10 left-0 right-0 px-4">
           <div className="mx-auto max-w-5xl flex items-end gap-4">
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden bg-transparent sm:h-28 sm:w-28">
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-transparent sm:h-28 sm:w-28">
               {store?.logo_url?<img src={store.logo_url} alt={store.display_name} className="h-full w-full rounded-2xl object-contain"/>:<span className="text-2xl font-black" style={{color:design.header_text_color}}>{store?.display_name?.charAt(0)||"N"}</span>}
             </div>
             <div className="min-w-0 flex-1 rounded-xl bg-white/95 p-2 shadow-sm">
