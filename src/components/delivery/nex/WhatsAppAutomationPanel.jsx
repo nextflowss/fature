@@ -29,7 +29,7 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
   setBusy(operation);
   try{
    const res=await base44.functions.invoke("manageNexWhatsApp",{organization_id:organizationId,operation,...extra});
-   if(res.data?.ok!==true)throw new Error(res.data?.error||"A UAZAPI não confirmou a ação.");
+   if(res.data?.ok!==true)throw new Error(res.data?.error||"O serviço de conexão não confirmou a ação.");
    onConnectionChange?.(res.data);
    if(operation==="enable_test"){setPhone("");toast.success("Modo teste ativado! Agora envie um novo Oi pelo número autorizado.");}
    if(operation==="disable_auto")toast.success("Atendimento automático pausado. A conexão WhatsApp continua ativa.");
