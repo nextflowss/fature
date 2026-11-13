@@ -42,8 +42,12 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
         product_ids: value.product_ids.filter(id => products.some(p => p.id === id)),
         options: value.options.map((o, index) => ({ id: o.id, name: o.name.trim(), price: Number(o.price), active: o.active !== false, paused_until: o.paused_until || "1970-01-01T00:00:00.000Z", sort_order: index })),
       };
-      if (value.id) return base44.entities.ComplementGroup.update(value.id, payload);
-      return base44.entities.ComplementGroup.create({ ...payload, organization_id: organizationId });
+      const response=await base44.functions.invoke("manageMerchantCatalog",{
+        organization_id:organizationId,kind:"complement",action:"save",id:value.id||"",
+        expected_updated_date:value.updated_date||"",data:payload
+      });
+      if(response.data?.ok!==true)throw new Error(response.data?.error||"Lista de complementos não salva.");
+      return response.data;
     },
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["complement-groups", organizationId] });
@@ -56,7 +60,11 @@ export default function ComplementGroupsPanel({ organizationId, products, canEdi
   const toggleActive = useMutation({
     mutationFn: async (/** @type {any} */ group) => {
       if (!canEdit) throw new Error("Sem permissão.");
-      return base44.entities.ComplementGroup.update(group.id, { active: group.active === false, paused_until: "1970-01-01T00:00:00.000Z" });
+      const response=await base44.functions.invoke("manageMerchantCatalog",{
+        organization_id:organizationId,kind:"complement",action:"toggle",id:group.id,expected_updated_date:group.updated_date
+      });
+      if(response.data?.ok!==true)throw new Error(response.data?.error||"Lista não alterada.");
+      return response.data;
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ["complement-groups", organizationId] }),
     onError: e => toast.error(e.message || "Falha ao atualizar."),
