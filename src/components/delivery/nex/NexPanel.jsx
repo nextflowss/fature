@@ -7,6 +7,7 @@ import {
   RotateCcw,Save,Send,ShieldCheck,Sparkles,Trash2,X
 } from "lucide-react";
 import {NEX_DEFAULTS,NEX_TONE_LABELS,nexGreeting,nexName} from "./nexModel.mjs";
+import NexOpenAIStatus from "./NexOpenAIStatus";
 import {useTenantPermissions} from "../users/useTenantPermissions.js";
 
 const input="mt-1 w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1017] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50 disabled:opacity-50";
@@ -215,7 +216,10 @@ function PreviewPanel({organizationId,profile,storeName}){
      const res=await base44.functions.invoke("previewNex",{action:"message",organization_id:organizationId,message,request_id:requestId});
      if(res.data?.ok!==true)throw new Error(res.data?.error||"IA não respondeu.");
      await load();
-   }catch(e){toast.error(errorMessage(e));await load();}
+   }catch(e){
+     // Keep the unsent draft when the provider is misconfigured or unavailable.
+     setDraft(message);toast.error(errorMessage(e));await load();
+   }
    finally{setBusy(false);}
  };
  const reset=async()=>{
@@ -232,6 +236,7 @@ function PreviewPanel({organizationId,profile,storeName}){
      <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-cyan-300"/><div><p className="text-sm font-bold text-white">Simular atendimento</p><p className="mt-1 text-xs text-slate-400">Cliente fictício · sem envio pelo WhatsApp</p></div></div>
      <button disabled={busy} onClick={reset} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-xs font-bold text-slate-200 disabled:opacity-40"><RotateCcw className="h-4 w-4"/>Novo teste</button>
    </header>
+   <div className="border-b border-white/10 p-3 sm:p-4"><NexOpenAIStatus organizationId={organizationId} compact/></div>
    <div ref={scroll} className="min-h-[220px] flex-1 space-y-3 overflow-y-auto p-3 sm:min-h-[300px] sm:p-4">
      <HistoryBubble role="assistant" text={nexGreeting(profile,storeName)}/>
      {history.map((msg,i)=><HistoryBubble key={msg.id||i} role={msg.role} text={msg.text}/>)}
