@@ -1,6 +1,8 @@
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {validPublicSlug} from "./availabilityRules.mjs";
 const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
+const businessTypes=new Set(["food","retail","services"]);
+const paymentsAllowed=new Set(["PIX","Dinheiro","Cartão"]);
 const fail=(error,status=400)=>Response.json({ok:false,error},{status});
 const clean=(v,max)=>String(v??"").trim().slice(0,max);
 const positiveMoney=v=>{const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100000?Math.round(n*100)/100:null;};
@@ -28,7 +30,7 @@ export default async function(req:Request):Promise<Response>{
     const data=body.data;
     if(!data||typeof data!=="object"||Array.isArray(data))return fail("Dados inválidos.");
     const accepted=new Set([...fields,"public_slug","min_order_value","delivery_fee_default","primary_color",
-      "is_open","accept_delivery","accept_pickup","accept_dine_in"]);
+      "is_open","accept_delivery","accept_pickup","accept_dine_in","business_vertical","service_booking_enabled","payment_methods"]);
     if(Object.keys(data).some(key=>!accepted.has(key)))return fail("Campo não autorizado.");
     const slug=clean(data.public_slug,100).toLowerCase();
     if(!validPublicSlug(slug))return fail("Link curto inválido ou reservado.");
@@ -45,13 +47,23 @@ export default async function(req:Request):Promise<Response>{
     if(typeof data.primary_color!=="string"||!/^#[0-9a-fA-F]{6}$/.test(data.primary_color))
       return fail("Cor principal inválida.");
     patch.primary_color=data.primary_color;
-    const min=positiveMoney(data.min_order_value),fee=positiveMoney(data.delivery_fee_default);
-    if(min===null||fee===null||fee>1000)return fail("Verifique o pedido mínimo e a taxa padrão.");
+    const min=positiveMoney(data.min_order_value);
+    const fee=data.delivery_fee_default===null||data.delivery_fee_default===""?null:positiveMoney(data.delivery_fee_default);
+    if(min===null||(fee!==null&&fee>1000)||
+      (fee===null&&data.delivery_fee_default!==null&&data.delivery_fee_default!==""))return fail("Verifique o pedido mínimo e a taxa padrão.");
     patch.min_order_value=min;patch.delivery_fee_default=fee;
     for(const key of ["is_open","accept_delivery","accept_pickup","accept_dine_in"]){
       if(typeof data[key]!=="boolean")return fail("Opção de funcionamento inválida.");
       patch[key]=data[key];
     }
+    if(!businessTypes.has(data.business_vertical))return fail("Escolha Alimentação, Produtos ou Serviços.");
+    if(typeof data.service_booking_enabled!=="boolean")return fail("Configuração de serviços inválida.");
+    if(!Array.isArray(data.payment_methods)||data.payment_methods.length>3||
+       data.payment_methods.some(x=>!paymentsAllowed.has(x))||new Set(data.payment_methods).size!==data.payment_methods.length)
+      return fail("Formas de pagamento inválidas.");
+    patch.business_vertical=data.business_vertical;
+    patch.service_booking_enabled=data.service_booking_enabled;
+    patch.payment_methods=data.payment_methods;
     patch.public_slug=slug;
     const client=base44.asServiceRole;
     const profiles=rows(await client.entities.StoreProfile.filter({organization_id:org},{limit:2}));
