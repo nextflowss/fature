@@ -114,7 +114,9 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
       instructions:instructionsForNex(ctx.profile,business,{simulation:mode!=="live"}),
       history:conversation?.last_reply?[{role:"assistant",text:String(conversation.last_reply).slice(0,280)}]:[],
       message,maxOutputTokens:Math.min(320,ctx.profile?.short_replies===false?320:220)});
-    result.reply=response.text.slice(0,1200)+"\n\nSe quiser fazer o pedido, me diga o nome do produto.";
+    // A freeform model may recommend names but cannot set a financial quote.
+    // Any currency amount must come from the canonical guided menu/checkout.
+    if(!/R\$\s*\d/.test(response.text))result.reply=response.text.slice(0,1200)+"\n\nSe quiser fazer o pedido, me diga o nome do produto.";
    }catch(e){
     console.warn("nex_wa_openai_fallback",e?.code||"OPENAI_UNAVAILABLE");
     // The canonical guided response is always available if the model fails.
