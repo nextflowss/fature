@@ -148,10 +148,10 @@ function pickPayment(text,methods){
 function productOrFeeQuestion(input,ctx){
  const txt=normalizeText(input);
  if(!txt||txt.length>320)return "";
- const askingPrice=/\\b(quanto custa|qual o preco|preco do|preco da|valor do|valor da|qual valor|preco de|valor de)\\b/.test(txt);
- const askingFee=/\\b(taxa|frete|entrega pro|entrega para|quanto e a entrega|quanto custa a entrega)\\b/.test(txt);
- const askingPay=/\\b(formas? de pagamento|aceita pix|aceita dinheiro|aceita cartao|pagar no pix|pagar no cartao)\\b/.test(txt);
- const askingHours=/\\b(horarios?|abre|fecha|funcionamento)\\b/.test(txt);
+ const askingPrice=/\b(quanto custa|qual o preco|preco do|preco da|valor do|valor da|qual valor|preco de|valor de)\b/.test(txt);
+ const askingFee=/\b(taxa|frete|entrega pro|entrega para|quanto e a entrega|quanto custa a entrega)\b/.test(txt);
+ const askingPay=/\b(formas? de pagamento|aceita pix|aceita dinheiro|aceita cartao|pagar no pix|pagar no cartao)\b/.test(txt);
+ const askingHours=/\b(horarios?|abre|fecha|funcionamento)\b/.test(txt);
  if(askingPrice){
   const product=findProduct(input,ctx.products);
   if(!product)return "Me diga o nome do produto que deseja consultar; vou conferir no cardápio.";
