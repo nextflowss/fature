@@ -81,9 +81,11 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
     {details&&<div className="grid grid-cols-1 gap-2 text-xs text-slate-300 sm:grid-cols-2">
       <span className="flex items-center gap-2">{details.ready?<CheckCircle2 className="h-3.5 w-3.5 text-emerald-300"/>:<AlertTriangle className="h-3.5 w-3.5 text-amber-200"/>}Webhook de mensagens: {details.ready?"verificado":"não configurado"}</span>
       <span>Identidade do Nex: {details.profileReady?"pronta":"configurar em Nex IA"}</span>
-      <span>Formas de pagamento: {details.paymentsReady?"cadastradas":"pendentes"}</span>
-      <span>Taxas de entrega: {details.deliveryReady?"cadastradas":"pendentes"}</span>
-      <span>Pedido completo de teste: {details.tested?"sim":"ainda não"}</span>
+      {details.serviceMode?<span>Agendamentos: {details.paymentsReady&&details.deliveryReady?"fluxo habilitado":"configurar"}</span>:<>
+        <span>Formas de pagamento: {details.paymentsReady?"cadastradas":"pendentes"}</span>
+        <span>Taxas de entrega: {details.deliveryReady?"cadastradas":"pendentes"}</span>
+      </>}
+      <span>{details.serviceMode?"Atendimento de teste":"Pedido completo de teste"}: {details.tested?"sim":"ainda não"}</span>
       <span>Última mensagem recebida: {connection?.lastInboundAt?new Date(connection.lastInboundAt).toLocaleString("pt-BR"):"nenhuma confirmada"}</span>
       <span>Última resposta enviada: {connection?.lastOutboundAt?new Date(connection.lastOutboundAt).toLocaleString("pt-BR"):"nenhuma confirmada"}</span>
       <button type="button" onClick={()=>void fetchState()} className="inline-flex min-h-9 w-fit items-center gap-2 rounded-lg border border-white/15 px-2.5 text-xs text-slate-200"><RefreshCcw className="h-3.5 w-3.5"/>Verificar novamente</button>
