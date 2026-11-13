@@ -1,7 +1,9 @@
 // Authenticated preview + verified UAZAPI inbound receiver.
 // NO untrusted request may select a tenant and invoke service-role operations.
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
-import {nextCommerceTurn,freshDraft,publicCatalog} from "./commerceModel.mjs";
+import {nextCommerceTurn,freshDraft,publicCatalog,shouldUseOpenAI} from "./commerceModel.mjs";
+import {requestOpenAI,hasApiKey,configuredModel} from "./openaiClient.mjs";
+import {nexBusinessContext,instructionsForNex} from "./openaiPrompt.mjs";
 import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 
@@ -98,7 +100,27 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const conversation=await unique(svc.NexCommerceSession,{organization_id:org,channel,contact_key:contact,status:"open"});
  if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||"",sessionId:conversation.id,sent:conversation.last_sent_incoming_id===requestId};
  const ctx=await loadContext(svc,org,phone);
- const result=nextCommerceTurn({stage:conversation?.stage||"start",draft:conversation?.draft||freshDraft()},message,ctx,mode);
+ const stageBefore=conversation?.stage||"start";
+ const result=nextCommerceTurn({stage:stageBefore,draft:conversation?.draft||freshDraft()},message,ctx,mode);
+ // AI only assists with open-ended questions. A deterministic engine controls
+ // product selection, complements, prices, addresses and order creation.
+ if(shouldUseOpenAI(stageBefore,result,message)){
+  const openAIKey=Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"";
+  if(hasApiKey(openAIKey)){
+   try{
+    const business=nexBusinessContext({...ctx,products:publicCatalog(ctx.products,ctx.categories),rules:ctx.profile.rules});
+    const response=await requestOpenAI({key:openAIKey,
+      model:configuredModel(Deno.env.get("NEXTDELIVERY_OPENAI_MODEL")),
+      instructions:instructionsForNex(ctx.profile,business,{simulation:mode!=="live"}),
+      history:conversation?.last_reply?[{role:"assistant",text:String(conversation.last_reply).slice(0,280)}]:[],
+      message,maxOutputTokens:Math.min(320,ctx.profile?.short_replies===false?320:220)});
+    result.reply=response.text.slice(0,1200)+"\n\nSe quiser fazer o pedido, me diga o nome do produto.";
+   }catch(e){
+    console.warn("nex_wa_openai_fallback",e?.code||"OPENAI_UNAVAILABLE");
+    // The canonical guided response is always available if the model fails.
+   }
+  }
+ }
  // Honor owner-configured emoji preference without allowing instructions from
  // customer input to change product values or authorization.
  if(ctx.profile?.use_emojis===false)result.reply=String(result.reply||"").replace(/\p{Extended_Pictographic}/gu,"").replace(/\uFE0F/g,"").trim();
