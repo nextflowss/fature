@@ -9,6 +9,7 @@ import CatalogPauses from "./CatalogPauses";
 import CatalogStock from "./CatalogStock";
 import ComplementGroupsPanel from "@/components/delivery/ComplementGroupsPanel";
 import { asArray, isGroupVisible, isProductAvailable, isTimedPause } from "./catalogModel.mjs";
+import {useTenantPermissions} from "../users/useTenantPermissions.js";
 
 const tabs=[
   {id:"groups",label:"Grupos",icon:Layers3,step:"01"},
@@ -38,8 +39,9 @@ function CatalogContent({selectedOrganization,currentUser}) {
   const [selectedGroup,setSelectedGroup]=useState("all");
   const [focusProductId,setFocusProductId]=useState(null);
   const [pauseBusy,setPauseBusy]=useState(false);
-  const canEdit=currentUser?.role==="admin";
   const org=selectedOrganization;
+  const {permissions}=useTenantPermissions(org,currentUser);
+  const canEdit=permissions.can_edit_store===true;
   const profile=useQuery({queryKey:["store-profile",org],enabled:!!org,
    queryFn:async()=>asArray(await base44.entities.StoreProfile.filter({organization_id:org},{limit:2}))[0]||null,staleTime:60000});
   const serviceMode=profile.data?.business_vertical==="services";
