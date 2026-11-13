@@ -125,6 +125,29 @@ test("nenhum novo dado financeiro é inventado quando a consulta devolve vazio",
  assert.doesNotMatch(fn,/InstaOrder\.filter\(orderQuery, "-sold_at", 5000\)\.catch\(\(\) => \[\]\)/);
 });
 
+test("relatório PDV só carrega biblioteca PDF ao exportar e não refaz download ao trocar período",()=>{
+ const source=read("src/components/delivery/PosReportPanel.jsx");
+ assert.doesNotMatch(source,/^import \{ jsPDF \} from "jspdf";/m);
+ assert.match(source,/await import\("jspdf"\)/);
+ assert.match(source,/queryKey: \["pos-sales-report", selectedOrganization\]/);
+ assert.doesNotMatch(source,/queryKey: \["pos-sales-report", selectedOrganization, range/);
+ assert.match(source,/event\.data\.organization_id !== selectedOrganization/);
+ assert.match(source,/setExportingPDF\(true\)/);
+ assert.match(source,/disabled=\{filteredSales\.length === 0 \|\| exportingPDF\}/);
+});
+test("sistemas de data/hora usam formatadores globais sem milhares de instâncias Intl por lista",()=>{
+ const source=read("src/pages/Dashboard.jsx");
+ assert.match(source,/const dateKeyFormatter = new Intl\.DateTimeFormat/);
+ assert.match(source,/const hourKeyFormatter = new Intl\.DateTimeFormat/);
+ assert.match(source,/dateKeyFormatter\.format\(new Date\(value\)\)/);
+ assert.match(source,/hourKeyFormatter\.format\(new Date\(value\)\)/);
+});
+test("consulta backend sobrepõe busca de loja com pedidos sem remover validação do tenant",()=>{
+ const source=read("base44/functions/getDeliverySectionData/handler.ts");
+ assert.ok(source.indexOf("const storesPromise =") < source.indexOf("const orders = await entities.InstaOrder.filter"));
+ assert.ok(source.indexOf("result.stores = await storesPromise") > source.indexOf('if (section === "goals")'));
+ assert.match(source,/resolveOrganization\(base44/);
+});
 test("logout remove cache temporário de dados de clientes e empresa",()=>{
  const auth=read("src/lib/AuthContext.jsx");
  assert.match(auth,/const logout = \(shouldRedirect = true\) => \{[\s\S]*?queryClientInstance\.clear\(\)/);
