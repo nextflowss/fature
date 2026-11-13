@@ -50,8 +50,8 @@ test("turno noturno cruza meia-noite e aceita início após 00h",()=>{
  hours[5]={weekday:5,enabled:true,periods:[{start:"18:00",end:"02:00"}]};
  const p={is_open:true,accept_delivery:true,opening_hours:hours,business_timezone:"America/Fortaleza",enforce_opening_hours:true};
  assert.equal(isWithinOpeningHours(p,Date.UTC(2026,10,14,3,0)),true); // Saturday 00:00
- assert.equal(isWithinOpeningHours(p,Date.UTC(2026,10,14,5,59)),true);
- assert.equal(isWithinOpeningHours(p,Date.UTC(2026,10,14,6,0)),false);
+ assert.equal(isWithinOpeningHours(p,Date.UTC(2026,10,14,4,59)),true); // 01:59 local
+ assert.equal(isWithinOpeningHours(p,Date.UTC(2026,10,14,5,0)),false); // 02:00 local
  assert.equal(requestedTimeAllowed(p,"2026-11-14","01:30"),true);
  assert.equal(requestedTimeAllowed(p,"2026-11-14","04:30"),false);
  assert.equal(requestedTimeAllowed(p,"2026-11-13","19:00"),true);
