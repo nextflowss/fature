@@ -9,6 +9,8 @@ import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
 import {activeSubscriptions, getClientNetworkHints, needsCoreData, sectionDataKey, shouldWarmSection} from "@/components/delivery/performance/sectionLoadModel.mjs";
 import {prefetchSectionData} from "@/components/delivery/performance/prefetchSectionData.mjs";
+import LoadingState from "@/components/delivery/performance/LoadingState";
+import AppLoadBoundary from "@/components/delivery/performance/AppLoadBoundary";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
 import { createAnalyticsPanels } from "@/components/delivery/AnalyticsPanels";
@@ -381,11 +383,7 @@ function MetricCard({ icon: Icon, label, value, helper, color = "cyan" }) {
 }
 
 function Loading() {
-  return (
-    <div className="flex min-h-[420px] items-center justify-center">
-      <RefreshCw className="h-7 w-7 animate-spin text-cyan-300" />
-    </div>
-  );
+  return <LoadingState label="Carregando dados do Next Delivery..." />;
 }
 
 function Empty({ title, detail }) {
@@ -1850,6 +1848,7 @@ export default function Dashboard() {
           </div>
         </header>
         <div className="nd-page mx-auto max-w-[1500px] p-3 sm:p-5 lg:p-6">
+          <AppLoadBoundary key={section}>
           <Suspense fallback={<Loading />}>
             {["overview", "finance", "goals"].includes(section) && dataQuery.isLoading && !dataQuery.data
               ? <Loading />
@@ -1857,6 +1856,7 @@ export default function Dashboard() {
                 ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." />
                 : sections[section]()}
           </Suspense>
+          </AppLoadBoundary>
         </div>
         <footer className="nd-mobile-safe-bottom mx-auto max-w-[1500px] px-3 sm:px-5 sm:pb-8 lg:px-6">
           <div className="flex flex-col gap-3 border-t border-white/8 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
