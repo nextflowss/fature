@@ -186,7 +186,7 @@ export default function StoreMenu({mode="online"}) {
             <h2 className="mb-3 text-sm font-bold text-slate-800">Destaques</h2>
             <div className={listGridClass}>
               {featuredProducts.slice(0, 4).map((product) => (
-                <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
+                <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} />
               ))}
             </div>
           </div>
@@ -201,7 +201,7 @@ export default function StoreMenu({mode="online"}) {
               <h2 className="mb-3 text-base font-bold text-slate-800">{category.name}</h2>
               <div className={listGridClass}>
                 {catProducts.map((product) => (
-                  <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
+                  <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} />
                 ))}
               </div>
             </div>
@@ -209,7 +209,7 @@ export default function StoreMenu({mode="online"}) {
         }) : (
           <div className={listGridClass}>
             {filteredProducts.map((product) => (
-              <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} />
+              <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} />
             ))}
           </div>
         )}
@@ -217,7 +217,7 @@ export default function StoreMenu({mode="online"}) {
         {filteredProducts.length === 0 && (
           <div className="text-center py-12">
             <ShoppingBag className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-500 text-sm">Nenhum produto encontrado</p>
+            <p className="text-slate-500 text-sm">Nenhum {isService?"serviço":"produto"} encontrado</p>
           </div>
         )}
       </div>
@@ -302,6 +302,8 @@ export default function StoreMenu({mode="online"}) {
           </div>
         </div>
       )}
+
+      {isService&&selectedService&&<ServiceRequestDialog store={store} service={selectedService} onClose={()=>setSelectedService(null)}/>}
 
       {/* Product customization respects linked complement groups. The server recalculates every price. */}
       {modeAvailable && selectedProduct && <ProductCustomizer
