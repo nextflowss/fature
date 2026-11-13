@@ -169,7 +169,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
             <div className="grid min-w-0 grid-cols-1 gap-3 pt-1 sm:grid-cols-2 sm:pt-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-400 mb-1"><Truck className="inline h-3 w-3" /> Taxa de entrega padrão</label>
-                <input inputMode="decimal" value={form.delivery_fee_default} onChange={(e) => setForm((f) => ({ ...f, delivery_fee_default: Number(e.target.value) || 0 }))} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
+                <input inputMode="decimal" value={form.delivery_fee_default} placeholder="A confirmar" onChange={(e) => setForm((f) => ({ ...f, delivery_fee_default: e.target.value }))} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Pedido mínimo</label>
@@ -181,6 +181,21 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
               </div>
             </div>
 
+            <section className="rounded-xl border border-white/10 bg-black/15 p-3">
+              <h3 className="text-xs font-semibold text-white">Formas de pagamento aceitas</h3>
+              <p className="mt-1 text-[11px] text-slate-500">Selecione apenas os métodos realmente aceitos. Sem marcação, o Nex não confirmará uma venda real.</p>
+              <div className="mt-3 flex flex-wrap gap-4">
+                {["PIX","Dinheiro","Cartão"].map(method=><label key={method} className="flex items-center gap-2 text-xs text-slate-200">
+                  <input type="checkbox" checked={form.payment_methods.includes(method)}
+                    onChange={e=>setForm(f=>({...f,payment_methods:e.target.checked?[...f.payment_methods,method]:f.payment_methods.filter(m=>m!==method)}))}
+                    className="accent-cyan-300"/>{method}
+                </label>)}
+              </div>
+            </section>
+            {form.business_vertical==="services"&&<label className="flex items-start gap-2 rounded-xl border border-white/10 p-3 text-xs text-slate-200">
+              <input type="checkbox" checked={form.service_booking_enabled} onChange={e=>setForm(f=>({...f,service_booking_enabled:e.target.checked}))} className="accent-cyan-300"/>
+              <span><strong className="block text-white">Solicitações de agendamento</strong>O cliente solicita data e horário para um serviço; a equipe confirma posteriormente.</span>
+            </label>}
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <label className="flex items-center gap-2 text-xs text-slate-300">
                 <input type="checkbox" checked={form.is_open} onChange={(e) => setForm((f) => ({ ...f, is_open: e.target.checked }))} className="rounded border-white/20 bg-black" />Loja aberta
