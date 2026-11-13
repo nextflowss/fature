@@ -46,6 +46,21 @@ test("conversa de venda completa mostra produtos e usa complementos na ordem, co
  assert.match(history[10].reply,/R\$\s?8,00/);
  assert.equal(history[11].stage,"done");assert.equal(history[11].shouldCreate,false);assert.match(history[11].reply,/simulado/);
 });
+test("Nex responde consultas de preços, taxas e formas sem adicionar produto ou inventar valores",()=>{
+ const ctx=fixture();
+ const base={stage:"start",draft:freshDraft()};
+ const product=nextCommerceTurn(base,"quanto custa combo fit?",ctx,"test");
+ assert.equal(product.stage,"product");assert.equal(product.draft.cart.length,0);
+ assert.match(product.reply,/Combo Fit custa/);
+ const zone=nextCommerceTurn(base,"qual é a taxa de entrega no Centro?",ctx,"test");
+ assert.match(zone.reply,/Centro.*R\$/);
+ const pay=nextCommerceTurn(base,"aceita pix?",ctx,"test");
+ assert.match(pay.reply,/PIX/);
+ const missing=fixture();missing.store.delivery_fee_mode="fixed";missing.store.delivery_fee_default=null;
+ const unknown=nextCommerceTurn(base,"quanto é o frete?",missing,"test");
+ assert.match(unknown.reply,/precisa ser confirmada/);
+ assert.doesNotMatch(unknown.reply,/R\$\s?0,00/);
+});
 test("nenhuma venda, baixa ou cobrança é criada em qualquer estágio do teste",()=>{
  const result=play(messages);
  assert.equal(result.shouldCreate,false);
