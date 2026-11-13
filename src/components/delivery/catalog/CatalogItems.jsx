@@ -15,7 +15,7 @@ const formFor = (product,selectedGroup="",isService=false)=>({
   featured:product?.featured===true,sort_order:product?.sort_order||0,
   stock_enabled:product?.stock_enabled===true,stock_quantity:Number(product?.stock_quantity||0),
   min_stock_alert:Number(product?.min_stock_alert||0),recipe_ingredients:product?.recipe_ingredients||[],
-  id:product?.id||null,
+  id:product?.id||null,expected_updated_date:product?.updated_date||"",
 });
 export default function CatalogItems({organizationId,products=[],groups=[],ingredients=[],complements=[],selectedGroup,setSelectedGroup,canEdit,onChanged,onPause,onOpenComplements,onOpenStock,isService=false}) {
   const [search,setSearch]=useState("");
@@ -60,8 +60,11 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
     if(!draft.id)data.stock_quantity=0; // Stock movements must go through auditable endpoint.
     setSaving(true);
     try{
-      if(draft.id)await base44.entities.Product.update(draft.id,data);
-      else await base44.entities.Product.create({...data,organization_id:organizationId});
+      const result=await base44.functions.invoke("manageMerchantCatalog",{
+        organization_id:organizationId,kind:"product",action:"save",
+        id:draft.id||"",expected_updated_date:draft.expected_updated_date||"",data
+      });
+      if(result.data?.ok!==true)throw new Error(result.data?.error||"Não foi possível salvar o item.");
       toast.success("Item salvo no cardápio.");
       setDraft(null);await onChanged();
     }catch(err){toast.error(err?.message||"Não foi possível salvar o produto.");}
@@ -82,13 +85,17 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
   };
   const toggleFeature=async product=>{
     if(!canEdit)return;
-    try{await base44.entities.Product.update(product.id,{featured:!product.featured});await onChanged();}
+    try{const result=await base44.functions.invoke("manageMerchantCatalog",{
+      organization_id:organizationId,kind:"product",action:"toggle",id:product.id,expected_updated_date:product.updated_date
+    });if(result.data?.ok!==true)throw new Error(result.data?.error||"Não foi possível atualizar o destaque.");await onChanged();}
     catch(err){toast.error(err?.message||"Não foi possível atualizar o destaque.");}
   };
   const archive=async product=>{
     if(!canEdit)return;
     if(product.active!==false&&!window.confirm("Arquivar este item? Ele ficará indisponível em novos pedidos; pedidos antigos não serão alterados."))return;
-    try{await base44.entities.Product.update(product.id,{active:product.active===false});await onChanged();toast.success(product.active===false?"Item reativado.":"Item arquivado.");}
+    try{const result=await base44.functions.invoke("manageMerchantCatalog",{
+      organization_id:organizationId,kind:"product",action:"archive",id:product.id,expected_updated_date:product.updated_date
+    });if(result.data?.ok!==true)throw new Error(result.data?.error||"Falha ao alterar item.");await onChanged();toast.success(product.active===false?"Item reativado.":"Item arquivado.");}
     catch(err){toast.error(err?.message||"Não foi possível alterar o item.");}
   };
   const recipeRows=draft?recipeCapacity(draft.recipe_ingredients,ingredients):null;
