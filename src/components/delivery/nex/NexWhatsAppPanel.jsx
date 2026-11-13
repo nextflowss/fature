@@ -3,9 +3,10 @@ import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
 import {QRCodeSVG} from "qrcode.react";
 import WhatsAppAutomationPanel from "./WhatsAppAutomationPanel";
+import {connectionUiMessage} from "./connectionUiText.mjs";
 import {CheckCircle2,Copy,Link2,MessageCircle,QrCode,RefreshCcw,ShieldCheck,Smartphone,Unplug} from "lucide-react";
 
-const errorText=e=>e?.response?.data?.error||e?.message||"Não foi possível concluir a operação.";
+const errorText=e=>connectionUiMessage(e?.response?.data?.error||e?.message||"Não foi possível concluir a operação.");
 const stateInfo={
  connected:{label:"Conectado",className:"border-emerald-400/25 bg-emerald-400/10 text-emerald-300"},
  connecting:{label:"Aguardando pareamento",className:"border-amber-400/25 bg-amber-400/10 text-amber-200"},
@@ -191,7 +192,7 @@ export default function NexWhatsAppPanel({organizationId}){
    {connected&&<WhatsAppAutomationPanel organizationId={organizationId} connection={data} onConnectionChange={setData}/>}
    {diagnostics&&<section role="status" aria-live="polite" className={"rounded-xl border p-3 text-xs leading-5 "+(diagnostics.code==="READY"?"border-emerald-400/25 bg-emerald-400/5":"border-amber-400/25 bg-amber-400/5")}>
      <p className={"font-bold "+(diagnostics.code==="READY"?"text-emerald-200":"text-amber-200")}>Diagnóstico da conexão: {diagnostics.code==="READY"?"Conexão validada":"Atenção — "+diagnostics.code}</p>
-     <p className="mt-1 text-slate-200">{diagnostics.message}</p>
+     <p className="mt-1 text-slate-200">{connectionUiMessage(diagnostics.message)}</p>
      <div className="mt-2 grid grid-cols-1 gap-1 text-[11px] text-slate-300 sm:grid-cols-2">
        <span>Servidor: {diagnostics.baseUrlValid&&diagnostics.targetMatchesPanel?"correto":"verificar URL"}</span>
        <span>Admin Token: {diagnostics.adminAuthenticated?"autenticado":diagnostics.code==="AUTH_REJECTED"?"recusado pelo serviço":diagnostics.adminTokenPresent?"ainda não validado":"não configurado"}</span>
@@ -199,8 +200,8 @@ export default function NexWhatsAppPanel({organizationId}){
        <span>Comunicação: {diagnostics.providerReachable?"alcançável":"não confirmada"}</span>
      </div>
    </section>}
-   {data?.warning&&<p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{data.warning}</p>}
-   {data?.connection?.lastError&&<p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">Última falha: {data.connection.lastError}</p>}
+   {data?.warning&&<p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{connectionUiMessage(data.warning)}</p>}
+   {data?.connection?.lastError&&<p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">Última falha: {connectionUiMessage(data.connection.lastError)}</p>}
    <div className="flex flex-wrap gap-2">
      <button disabled={Boolean(busy)||loading||!data} onClick={diagnose} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 disabled:opacity-40">
        <ShieldCheck className="h-4 w-4"/>{busy==="diagnose"?"Verificando...":"Verificar conexão"}
