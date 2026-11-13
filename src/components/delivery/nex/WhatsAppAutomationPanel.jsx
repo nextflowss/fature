@@ -3,8 +3,9 @@ import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
 import {CirclePause,ShieldCheck,FlaskConical,CheckCircle2,AlertTriangle,RefreshCcw,Power} from "lucide-react";
 import NexCommercePreview from "./NexCommercePreview";
+import {connectionUiMessage} from "./connectionUiText.mjs";
 
-const errorText=e=>e?.response?.data?.error||e?.message||"Não foi possível completar a configuração.";
+const errorText=e=>connectionUiMessage(e?.response?.data?.error||e?.message||"Não foi possível completar a configuração.");
 const input="min-h-11 w-full min-w-0 rounded-xl border border-white/15 bg-[#0b1017] px-3 text-base text-white outline-none focus:border-cyan-300/40";
 
 export default function WhatsAppAutomationPanel({organizationId,connection,onConnectionChange}){
