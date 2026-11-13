@@ -22,9 +22,10 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
       queryKey: ["store-profile", selectedOrganization],
       queryFn: async () => {
         const res = await base44.entities.StoreProfile.filter({ organization_id: selectedOrganization }, { limit: 1 });
-        return res.items?.[0] || null;
+        return Array.isArray(res) ? res[0] || null : res.items?.[0] || null;
       },
       enabled: !!selectedOrganization,
+      staleTime: 60000,
     });
 
     useEffect(() => {
