@@ -121,7 +121,9 @@ test("WhatsApp tem estado consultado na UAZAPI sem envio automático de mensagen
  assert.match(ui,/manageNexWhatsApp/);
  const backend=read("base44/functions/manageNexWhatsApp/entry.ts");
  assert.doesNotMatch(backend,/\/send\/text/);
- assert.match(backend,/agentRepliesEnabled:false/);
+ assert.match(backend,/agentRepliesEnabled:conn\?\.automation_mode==="live"/);
+ assert.match(backend,/automation_mode:"test"/);
+ assert.match(backend,/automation_mode:"off"/);
 });
 test("novo módulo usa elemento React no Dashboard, nunca invocação de componente com hooks como função",()=>{
  const dash=read("src/pages/Dashboard.jsx");
