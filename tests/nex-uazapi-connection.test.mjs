@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
  UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,
- encryptToken,decryptToken,providerState,providerNumber,pairingView,phoneInternational,publicConnection,networkErrorKind
+ encryptToken,decryptToken,providerState,providerNumber,pairingView,phoneInternational,publicConnection,networkErrorKind,remoteInstanceNamed
 } from "../base44/functions/manageNexWhatsApp/uazapi-connection.mjs";
 import {ownerAuthorized} from "../base44/functions/manageNexWhatsApp/tenantAuth.mjs";
 const read=path=>fs.readFileSync(path,"utf8");
@@ -125,6 +125,15 @@ test("diagnóstico UAZAPI é read-only, valida token e evita criação se não e
  assert.match(ui,/Diagnosticar UAZAPI/);
  assert.match(ui,/const checked=await call\("diagnose"\)/);
  assert.match(ui,/if\(checked\.diagnostics\?\.code!=="READY"\)throw/);
+});
+test("instância remota órfã é detectada pelo nome sem revelar instâncias alheias",()=>{
+ assert.equal(remoteInstanceNamed({instances:[{name:"nextos-principal"},{name:"nextdelivery-abcd"}]},"nextdelivery-abcd"),true);
+ assert.equal(remoteInstanceNamed({data:{items:[{instance:{name:"nextdelivery-123"}}]}},"nextdelivery-123"),true);
+ assert.equal(remoteInstanceNamed([{name:"outra-loja"}],"nextdelivery-123"),false);
+ assert.equal(remoteInstanceNamed({},"nextdelivery-123"),false);
+ const fn=read("base44/functions/manageNexWhatsApp/entry.ts");
+ assert.match(fn,/REMOTE_INSTANCE_EXISTS/);
+ assert.match(fn,/if\(remoteInstanceNamed\(listing,name\)\)return fail/);
 });
 test("resposta pública não vaza credenciais, só final do número",()=>{
  const publicRow=publicConnection({status:"connected",instance_name:"nextdelivery-X",numero_conectado:"5598999999999",token_ciphertext:"secret",token_iv:"secret-iv"});
