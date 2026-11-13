@@ -403,6 +403,7 @@ function HourlyTooltip(/** @type {any} */ { active, payload } = {}) {
 export default function Dashboard() {
   const defaultDate = dayKey(new Date());
   const [section, setSection] = useState("overview");
+  const [ordersLegacyVisible, setOrdersLegacyVisible] = useState(false);
   const [analyticsTab, setAnalyticsTab] = useState("products");
   const [analyticsData, setAnalyticsData] = useState({ products: null, customers: null, decisions: null });
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -461,22 +462,27 @@ export default function Dashboard() {
   const [goalSaving, setGoalSaving] = useState(false);
   const [integrationUpdating, setIntegrationUpdating] = useState(false);
   const [activeOrganization, setActiveOrganization] = useState("");
-  const { logout } = useAuth();
+  const { logout, user: authenticatedUser } = useAuth();
 
   const accessQuery = useQuery({
-    queryKey: ["delivery-access"],
+    queryKey: ["delivery-access", authenticatedUser?.id, authenticatedUser?.organization_id],
+    enabled: Boolean(authenticatedUser?.id),
     queryFn: async () => {
-      const [user, tenants] = await Promise.all([base44.auth.me(), base44.entities.Tenant.list("name", 100)]);
-      return { user, tenants: Array.isArray(tenants) ? tenants : [] };
+      // AuthProvider already verified this user and their tenant membership.
+      // Avoid another auth.me request during every app entry.
+      const tenants = await base44.entities.Tenant.list("name", 100);
+      return { user: authenticatedUser, tenants: Array.isArray(tenants) ? tenants : [] };
     },
     staleTime: 900000,
     gcTime: 3600000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const currentUser = accessQuery.data?.user;
+  const currentUser = authenticatedUser || accessQuery.data?.user;
   const availableTenants = accessQuery.data?.tenants || [];
   const selectedOrganization = activeOrganization || currentUser?.organization_id || availableTenants[0]?.organization_id || "";
+  const needsHistoricalData = ["overview", "finance", "goals", "integration"].includes(section)
+    || (section === "orders" && ordersLegacyVisible);
 
   useEffect(() => {
     if (!activeOrganization && selectedOrganization) setActiveOrganization(selectedOrganization);
@@ -554,7 +560,7 @@ export default function Dashboard() {
 
   const dataQuery = useQuery({
     queryKey: ["flowcontrol-data", selectedOrganization, section, serverRange.start || "", serverRange.end || "", serverRange.all_history ? "all" : "range"],
-    enabled: Boolean(selectedOrganization) && !accessQuery.isLoading,
+    enabled: Boolean(selectedOrganization) && needsHistoricalData && !accessQuery.isLoading,
     queryFn: async () => {
       const previous = /** @type {any} */ (queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization, section, serverRange.start || "", serverRange.end || "", serverRange.all_history ? "all" : "range"])) || {
         stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [],
