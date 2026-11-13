@@ -54,6 +54,8 @@ export default async function(req: Request): Promise<Response> {
     if (!store) return Response.json({ error: "Loja não encontrada." }, { status: 404 });
     if(store.business_vertical==="services")return Response.json({error:"Serviços devem ser solicitados pela agenda da empresa.",status:"service_only"},{status:409});
     if(store.business_vertical==="retail"&&fulfillmentType==="table")return Response.json({error:"Pedido por mesa não está habilitado para este tipo de negócio."},{status:409});
+    if(fulfillmentType!=="table"&&(!paymentMethod||!Array.isArray(store.payment_methods)||!store.payment_methods.includes(paymentMethod)))
+      return Response.json({error:"Escolha uma forma de pagamento habilitada pela empresa."},{status:409});
     if(store.require_table_phone===true&&fulfillmentType==="table"&&customerPhone.length<10)
       return Response.json({error:"Informe seu telefone para o pedido da mesa."},{status:400});
     if(store.show_order_notes===false){
