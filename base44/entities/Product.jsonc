@@ -17,6 +17,18 @@
     "price": {
       "type": "number"
     },
+    "item_kind": {
+      "type": "string",
+      "enum": [
+        "product",
+        "service"
+      ],
+      "default": "product"
+    },
+    "service_duration_minutes": {
+      "type": "integer",
+      "default": 30
+    },
     "cost": {
       "type": "number"
     },
