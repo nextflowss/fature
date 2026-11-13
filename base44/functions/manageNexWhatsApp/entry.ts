@@ -56,7 +56,7 @@ export default async function(req:Request):Promise<Response>{
         diagnostics.providerReachable=true;
         diagnostics.adminAuthenticated=true;
         diagnostics.code=!conn&&remoteInstanceNamed(listing,await instanceName(org))?"REMOTE_INSTANCE_EXISTS":"READY";
-        diagnostics.message="Servidor acessível e Admin Token aceito. É possível iniciar a criação da instância.";
+        diagnostics.message=diagnostics.code==="REMOTE_INSTANCE_EXISTS"?"Já existe uma instância Next Delivery na UAZAPI sem vínculo local. Solicite recuperação, não crie outra.":"Servidor acessível e Admin Token aceito. É possível iniciar a criação da instância.";
       }catch(error){
         diagnostics.code=error instanceof UazapiFailure?error.code:"DIAGNOSTIC_FAILED";
         diagnostics.providerReachable=diagnostics.code==="AUTH_REJECTED"||diagnostics.code.startsWith("PROVIDER_HTTP_");
@@ -94,6 +94,8 @@ export default async function(req:Request):Promise<Response>{
     if(conn)return Response.json({...state(),alreadyProvisioned:true});
     if(!cfg.adminToken)return fail("A criação automática de instâncias ainda precisa do token administrativo da UAZAPI.",503,"ADMIN_TOKEN_NOT_CONFIGURED");
     const name=await instanceName(org);
+    const listing=await providerJson(fetch,cfg.baseUrl,"/instance/all",{method:"GET",adminToken:cfg.adminToken});
+    if(remoteInstanceNamed(listing,name))return fail("Já existe uma instância desta empresa na UAZAPI sem vínculo local. Solicite recuperação em vez de criar outra.",409,"REMOTE_INSTANCE_EXISTS");
     const payload=await providerJson(fetch,cfg.baseUrl,"/instance/create",{
       method:"POST",adminToken:cfg.adminToken,body:{name}
     });
