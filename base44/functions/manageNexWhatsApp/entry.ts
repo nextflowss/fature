@@ -35,7 +35,7 @@ export default async function(req:Request):Promise<Response>{
     provisioningConfigured:cfg.provisioningConfigured,connection:publicConnection(conn),
     agentRepliesEnabled:conn?.automation_mode==="live",webhookMode:conn?.automation_mode||"off",
     webhookConfigured:Boolean(conn?.webhook_id),testPhoneLast4:clean(conn?.test_phone||"",20).slice(-4),
-    testReplySentAt:clean(conn?.test_reply_sent_at,50),lastInboundAt:clean(conn?.last_inbound_at,50),
+    testReplySentAt:clean(conn?.test_reply_sent_at,50),testOrderCompletedAt:clean(conn?.test_order_completed_at,50),lastInboundAt:clean(conn?.last_inbound_at,50),
     lastOutboundAt:clean(conn?.last_outbound_at,50),lastAutomationError:clean(conn?.last_automation_error,80)});
   if(op==="diagnose"){
     // Read-only check: never creates, connects or disconnects a provider instance.
@@ -149,7 +149,7 @@ export default async function(req:Request):Promise<Response>{
       ?items(await svc.DeliveryZone.filter({organization_id:org,active:true},{limit:1})).length>0:false;
     const readiness=checkoutReady(store?{...store,has_active_zones:activeZones}:null);
     const profileReady=profile?.setup_completed===true;
-    const tested=Boolean(conn.test_reply_sent_at);
+    const tested=Boolean(conn.test_reply_sent_at&&conn.test_order_completed_at);
     const webhookReady=verifiedWebhook(matched);
     if(op==="webhook_state")return Response.json({...state(),webhook:{
       ready:webhookReady,profileReady,paymentsReady:readiness.payments,deliveryReady:readiness.delivery,
