@@ -96,7 +96,8 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
     return ()=>unsubs.forEach(unsub=>unsub());
   },[organizationId,client]);
   const settings=useQuery({
-    queryKey:["order-board-store",organizationId], enabled:Boolean(organizationId),
+    // Shared with Settings/Nex and warmed after dashboard paint.
+    queryKey:["store-profile",organizationId], enabled:Boolean(organizationId),
     queryFn:async ()=>{
       const res=await base44.entities.StoreProfile.filter({organization_id:organizationId},{limit:1});
       return asArray(res)[0]||null;
