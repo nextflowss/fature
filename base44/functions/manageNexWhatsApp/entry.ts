@@ -2,7 +2,7 @@ import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {
  UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,encryptToken,decryptToken,
- providerState,providerNumber,pairingView,phoneInternational,publicConnection
+ providerState,providerNumber,pairingView,phoneInternational,publicConnection,remoteInstanceNamed
 } from "./uazapi-connection.mjs";
 const fail=(message,status=400,code="ERROR")=>Response.json({ok:false,error:message,code},{status});
 const clean=(v,max=120)=>String(v??"").trim().slice(0,max);
@@ -52,10 +52,10 @@ export default async function(req:Request):Promise<Response>{
     else if(!diagnostics.encryptionKeyValid||!diagnostics.encryptionKeyDistinct){diagnostics.code="TOKEN_KEY_INVALID";diagnostics.message="Configure uma chave de criptografia própria, diferente do Admin Token.";}
     else{
       try{
-        await providerJson(fetch,cfg.baseUrl,"/instance/all",{method:"GET",adminToken:cfg.adminToken});
+        const listing=await providerJson(fetch,cfg.baseUrl,"/instance/all",{method:"GET",adminToken:cfg.adminToken});
         diagnostics.providerReachable=true;
         diagnostics.adminAuthenticated=true;
-        diagnostics.code="READY";
+        diagnostics.code=!conn&&remoteInstanceNamed(listing,await instanceName(org))?"REMOTE_INSTANCE_EXISTS":"READY";
         diagnostics.message="Servidor acessível e Admin Token aceito. É possível iniciar a criação da instância.";
       }catch(error){
         diagnostics.code=error instanceof UazapiFailure?error.code:"DIAGNOSTIC_FAILED";
