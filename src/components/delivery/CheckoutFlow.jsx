@@ -136,7 +136,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
         <label className="block text-xs font-semibold text-slate-500"><CreditCard className="mr-1 inline h-4 w-4"/>Forma de pagamento
           <select value={form.payment_method} onChange={e=>update("payment_method",e.target.value)} className={input}>
             {!methods.length&&<option value="">Formas de pagamento não configuradas</option>}
-            {methods.map(method=><option key={method} value={method}>{method}</option>}
+            {methods.map(method=><option key={method} value={method}>{method}</option>)}
           </select>
         </label>
         {form.payment_method==="Dinheiro"&&<label className="block text-xs text-slate-500">Precisa de troco para quanto? (opcional)<input inputMode="decimal" value={form.cash_change_for} onChange={e=>update("cash_change_for",e.target.value)} placeholder="Ex.: 50,00" className={input}/>{!cashValid&&<span className="mt-1 block text-rose-600">O valor para troco deve cobrir o total.</span>}</label>}
