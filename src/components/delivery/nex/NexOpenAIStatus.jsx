@@ -2,7 +2,11 @@ import {useCallback,useEffect,useState} from "react";
 import {base44} from "@/api/base44Client";
 import {CheckCircle2,AlertTriangle,RefreshCcw,KeyRound,ExternalLink,FlaskConical} from "lucide-react";
 
-const errorText=e=>e?.response?.data?.error||e?.message||"Não foi possível verificar a OpenAI.";
+const errorText=e=>{
+ const code=e?.response?.data?.code;
+ if(code==="OPENAI_NETWORK")return "O servidor do Next Delivery não conseguiu acessar a OpenAI. A chave está salva, mas ainda não foi validada.";
+ return e?.response?.data?.error||e?.message||"Não foi possível verificar a OpenAI.";
+};
 export default function NexOpenAIStatus({organizationId,compact=false}){
  const [state,setState]=useState(null);
  const [checking,setChecking]=useState(false);
