@@ -8,6 +8,8 @@ import StorefrontDesignPanel from "./store/StorefrontDesignPanel";
 import TenantUsersPanel from "./users/TenantUsersPanel";
 import DeliveryZonesPanel from "./store/DeliveryZonesPanel";
 import GeneralSettingsFlagsPanel from "./store/GeneralSettingsFlagsPanel";
+import BusinessHoursPanel from "./store/BusinessHoursPanel";
+import {BUSINESS_LABELS,recommendedChannels,businessVertical} from "./store/businessModel.mjs";
 import {useTenantPermissions} from "./users/useTenantPermissions.js";
 import { validPublicSlug } from "./store/availabilityModel.mjs";
 
@@ -42,21 +44,25 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
           address_district: profile.address_district || "",
           address_city: profile.address_city || "",
           address_postal_code: profile.address_postal_code || "",
+          business_vertical: businessVertical(profile.business_vertical),
+          service_booking_enabled:profile.service_booking_enabled===true,
+          payment_methods: Array.isArray(profile.payment_methods)?profile.payment_methods:[],
           is_open: profile.is_open ?? true,
           accept_delivery: profile.accept_delivery ?? true,
           accept_pickup: profile.accept_pickup ?? true,
           accept_dine_in: profile.accept_dine_in ?? false,
           min_order_value: profile.min_order_value || 0,
-          delivery_fee_default: profile.delivery_fee_default || 0,
+          delivery_fee_default: profile.delivery_fee_default ?? "",
           estimated_delivery_time: profile.estimated_delivery_time || "",
           primary_color: profile.primary_color || "#0ea5e9",
         });
       } else if (form === null) {
         setForm({
           slug: "", display_name: "", phone: "", whatsapp_number: "", document: "",
+          business_vertical:"",service_booking_enabled:false,payment_methods:[],
           address_street: "", address_number: "", address_district: "", address_city: "", address_postal_code: "",
           is_open: true, accept_delivery: true, accept_pickup: true, accept_dine_in: false,
-          min_order_value: 0, delivery_fee_default: 0, estimated_delivery_time: "", primary_color: "#0ea5e9",
+          min_order_value: 0, delivery_fee_default: "", estimated_delivery_time: "", primary_color: "#0ea5e9",
         });
       }
     }, [profile]);
@@ -66,7 +72,8 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
         if(!canEdit)throw new Error("Apenas o proprietário ou administrador pode editar a loja.");
         const { id, slug, ...rest } = data;
         const shortName=slugify(slug);
-        if(!validPublicSlug(shortName))throw new Error("Use um link válido para o cardápio.");
+        if(!validPublicSlug(shortName))throw new Error("Use um link válido para o catálogo.");
+        if(!BUSINESS_LABELS[data.business_vertical])throw new Error("Escolha o tipo de negócio.");
         const response=await base44.functions.invoke("manageStoreDetails",{
           organization_id:selectedOrganization,expected_updated_date:profile?.updated_date||"",
           data:{...rest,public_slug:shortName}
