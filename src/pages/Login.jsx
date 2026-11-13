@@ -36,7 +36,7 @@ export default function Login() {
           </button>
 
           <p className="mt-4 text-[10px] leading-relaxed text-slate-700">
-            O login seguro é concluído pelo autenticador do Base44.
+            O acesso é concluído em um ambiente seguro de autenticação.
           </p>
         </div>
       </div>
