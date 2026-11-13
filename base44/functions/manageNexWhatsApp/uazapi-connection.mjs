@@ -133,7 +133,7 @@ export function resolveProviderRedirect(baseUrl,currentUrl,location,method,statu
  }catch{throw new UazapiFailure(502,"A UAZAPI devolveu um redirecionamento inválido.","REDIRECT_INVALID");}
  if(next.origin!==base.origin||next.protocol!=="https:"||next.username||next.password)
    throw new UazapiFailure(502,"A UAZAPI redirecionou para outro domínio. O Admin Token não foi encaminhado por segurança.","REDIRECT_CROSS_ORIGIN");
- if(next.search||next.hash||!/^(?:\/instance\/[a-z0-9/-]+\/?|\/webhook\/?|\/send\/text\/?)$/i.test(next.pathname))
+ if(next.search||next.hash||!/^(?:\/instance\/[a-z0-9/-]+\/?|\/webhook(?:\/errors)?\/?|\/send\/text\/?)$/i.test(next.pathname))
    throw new UazapiFailure(502,"A UAZAPI redirecionou para uma rota não autorizada. O token foi protegido.","REDIRECT_UNSAFE_PATH");
  if(method!=="GET"){
    const canonical=p=>p.replace(/\/+$/,"");
