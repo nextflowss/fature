@@ -61,6 +61,44 @@
     },
     "created_by_email": {
       "type": "string"
+    },
+    "automation_mode": {
+      "type": "string",
+      "enum": [
+        "off",
+        "test",
+        "live"
+      ],
+      "default": "off"
+    },
+    "test_phone": {
+      "type": "string"
+    },
+    "webhook_id": {
+      "type": "string"
+    },
+    "webhook_enabled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "test_message_received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "test_reply_sent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_inbound_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_outbound_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_automation_error": {
+      "type": "string"
     }
   },
   "required": [
