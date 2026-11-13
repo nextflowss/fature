@@ -14,6 +14,8 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
  const [busy,setBusy]=useState("");
  const [loading,setLoading]=useState(true);
  const [failure,setFailure]=useState("");
+ const [webhookErrors,setWebhookErrors]=useState(null);
+ const [checkingErrors,setCheckingErrors]=useState(false);
  const mode=connection?.webhookMode||"off";
  const fetchState=useCallback(async()=>{
   setLoading(true);setFailure("");
@@ -39,6 +41,16 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
   }catch(e){toast.error(errorText(e));}
   finally{setBusy("");}
  };
+ const inspectDelivery=async()=>{
+  if(checkingErrors)return;
+  setCheckingErrors(true);
+  try{
+   const r=await base44.functions.invoke("manageNexWhatsApp",{operation:"webhook_errors",organization_id:organizationId});
+   if(r.data?.ok!==true)throw new Error(r.data?.error||"Diagnóstico indisponível.");
+   setWebhookErrors(r.data.recentErrors||[]);
+  }catch(e){toast.error(errorText(e));}
+  finally{setCheckingErrors(false);}
+ };
  const enableTest=()=>{
   const digits=phone.replace(/\D/g,"");
   if(digits.length<12||digits.length>15)return toast.error("Informe o número de teste com DDI 55, DDD e telefone.");
@@ -61,6 +73,10 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
      </span>
     </div>
     {loading&&<p className="text-xs text-slate-400">Verificando webhook e requisitos...</p>}
+    {mode==="off"&&<div role="status" className="rounded-xl border border-amber-300/25 bg-amber-300/5 p-3 text-xs leading-5 text-amber-100">
+      <strong className="block">WhatsApp conectado, respostas automáticas desligadas.</strong>
+      Para o Nex responder ao seu "Oi", preencha abaixo o número de onde está enviando as mensagens e clique em <strong>Ativar teste no WhatsApp</strong>. O sistema vai configurar o webhook desta empresa. Apenas esse número receberá respostas, sem registrar pedidos reais.
+    </div>}
     {failure&&<div role="alert" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">Não foi possível conferir o webhook: {failure}.<button type="button" onClick={()=>void fetchState()} className="ml-2 underline">Tentar novamente</button></div>}
     {details&&<div className="grid grid-cols-1 gap-2 text-xs text-slate-300 sm:grid-cols-2">
       <span className="flex items-center gap-2">{details.ready?<CheckCircle2 className="h-3.5 w-3.5 text-emerald-300"/>:<AlertTriangle className="h-3.5 w-3.5 text-amber-200"/>}Webhook de mensagens: {details.ready?"verificado":"não configurado"}</span>
@@ -68,7 +84,15 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
       <span>Formas de pagamento: {details.paymentsReady?"cadastradas":"pendentes"}</span>
       <span>Taxas de entrega: {details.deliveryReady?"cadastradas":"pendentes"}</span>
       <span>Pedido completo de teste: {details.tested?"sim":"ainda não"}</span>
+      <span>Última mensagem recebida: {connection?.lastInboundAt?new Date(connection.lastInboundAt).toLocaleString("pt-BR"):"nenhuma confirmada"}</span>
+      <span>Última resposta enviada: {connection?.lastOutboundAt?new Date(connection.lastOutboundAt).toLocaleString("pt-BR"):"nenhuma confirmada"}</span>
       <button type="button" onClick={()=>void fetchState()} className="inline-flex min-h-9 w-fit items-center gap-2 rounded-lg border border-white/15 px-2.5 text-xs text-slate-200"><RefreshCcw className="h-3.5 w-3.5"/>Verificar novamente</button>
+      <button type="button" disabled={checkingErrors} onClick={()=>void inspectDelivery()} className="inline-flex min-h-9 w-fit items-center gap-2 rounded-lg border border-white/15 px-2.5 text-xs text-slate-200 disabled:opacity-40">Ver últimas falhas</button>
+    </div>}
+    {webhookErrors&&<div className="rounded-lg border border-white/10 bg-black/15 p-3 text-xs text-slate-300">
+      <strong className="text-white">Entregas do webhook</strong>
+      {webhookErrors.length===0?<p className="mt-1">Nenhuma falha recente informada pelo servidor. Isso não garante que mensagens já tenham sido recebidas.</p>:
+      webhookErrors.map((entry,i)=><p key={i} className="mt-2 border-t border-white/10 pt-2">{entry.at||"Sem horário"} · {entry.event||"Evento"} · HTTP {entry.http_status||"—"} · {entry.category||"Falha de entrega"}</p>)}
     </div>}
     {details?.warning&&<p role="status" className="rounded-lg border border-amber-400/15 bg-amber-400/5 p-3 text-xs text-amber-100">{details.warning}</p>}
     {mode==="test"&&<p className="rounded-lg border border-cyan-300/20 bg-cyan-300/5 p-3 text-xs leading-5 text-cyan-100">
