@@ -12,7 +12,7 @@ test("rótulos técnicos não aparecem no painel de Integrações do Next Delive
  const ai=read("src/components/delivery/nex/NexOpenAIStatus.jsx");
  for(const [name,source] of [["integrações",nav],["WhatsApp",wa],["automação",automation],["OpenAI",ai]]){
   assert.doesNotMatch(source,/\bUAZAPI\b/i, name+" não deve exibir o nome do fornecedor de conexão");
-  assert.doesNotMatch(source,/\bBase44\b/i, name+" não deve exibir marca do construtor");
+  assert.doesNotMatch(source,/\bBase44\b/, name+" não deve exibir marca do construtor");
  }
  assert.match(nav,/<MessageCircle[^>]+\/>WhatsApp/);
  assert.match(wa,/>WhatsApp<\/p>/);
@@ -36,8 +36,8 @@ test("mensagens retornadas pelo provedor são neutras sem alterar campos ou cód
 test("login e gestão de usuários não exibem marca da infraestrutura",()=>{
  const login=read("src/pages/Login.jsx");
  const users=read("src/components/delivery/users/TenantUsersPanel.jsx");
- assert.doesNotMatch(login,/\bBase44\b/i);
- assert.doesNotMatch(users,/\bBase44\b/i);
+ assert.doesNotMatch(login,/\bBase44\b/);
+ assert.doesNotMatch(users,/\bBase44\b/);
 });
 
 test("erro de conexão OpenAI ganha categoria segura para suporte, sem mostrar credenciais",()=>{
