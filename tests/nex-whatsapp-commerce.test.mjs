@@ -163,7 +163,8 @@ test("webhook exige segredo + token por instância e bloqueia grupos, self e dup
  assert.match(handler,/const instanceToken=await decryptToken/);
  assert.match(handler,/if\(!equal\(String\(envelope\?\.token/);
  assert.match(handler,/message\.messageid\|\|message\.id/);
- assert.match(handler,/if\(reply\.duplicate\)return ok/);
+ assert.match(handler,/if\(reply\.duplicate&&reply\.sent\)return ok/);
+ assert.match(handler,/last_sent_incoming_id:id/);
  assert.match(handler,/msg\.fromMe===true\|\|msg\.wasSentByApi===true\|\|msg\.isGroup===true/);
  assert.match(handler,/if\(conn\.automation_mode==="test"&&senderPhone!==number\(conn\.test_phone\)\)/);
  assert.match(handler,/providerJson\(fetch,cfg\.baseUrl,"\/send\/text"/);
