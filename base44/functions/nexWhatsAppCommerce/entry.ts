@@ -15,6 +15,15 @@ const equal=(left,right)=>{
  return value===0;
 };
 const number=(v)=>String(v??"").replace(/\D/g,"").slice(0,15);
+const matchesTestPhone=(actual,configured)=>{
+ const a=number(actual),b=number(configured);
+ if(a===b&&a.length>=12)return true;
+ // WhatsApp sometimes represents a Brazilian mobile number with or without
+ // the ninth digit after country code + DDD. Match only that precise variant.
+ const long=a.length===13?a:b.length===13?b:"";
+ const short=a.length===12?a:b.length===12?b:"";
+ return Boolean(long&&short&&long.startsWith("55")&&short.startsWith("55")&&long.slice(0,4)===short.slice(0,4)&&long[4]==="9"&&long.slice(5)===short.slice(4));
+};
 const phoneFromMessage=(message)=>{
  const candidates=[message?.sender_pn,message?.chatid,message?.sender,message?.senderPhone];
  for(const entry of candidates){
@@ -160,7 +169,7 @@ async function handleWebhook(req,envelope,b44){
  const message=envelope.message;
  const senderPhone=phoneFromMessage(message);
  if(!senderPhone)return ok({ignored:true,reason:"SENDER_UNRESOLVED"});
- if(conn.automation_mode==="test"&&senderPhone!==number(conn.test_phone))
+ if(conn.automation_mode==="test"&&!matchesTestPhone(senderPhone,conn.test_phone))
   return ok({ignored:true,reason:"OUTSIDE_TEST_PHONE"});
  const id=cleaned(message.messageid||message.id,200);
  if(!id)return ok({ignored:true,reason:"MISSING_ID"});
