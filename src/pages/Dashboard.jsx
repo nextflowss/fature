@@ -54,12 +54,18 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric",
   hour: "2-digit", minute: "2-digit"
 });
+// Intl formatter initialization is expensive on mobile; reuse between thousands
+// of order/payment rows instead of constructing a formatter for each item.
+const dateKeyFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"
+});
+const hourKeyFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23"
+});
 const dayKey = (value) => {
   if (!value) return "";
   try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"
-    }).format(new Date(value));
+    return dateKeyFormatter.format(new Date(value));
   } catch { return ""; }
 };
 const safeDate = (value) => {
@@ -67,9 +73,7 @@ const safeDate = (value) => {
 };
 const hourKey = (value) => {
   try {
-    return Number(new Intl.DateTimeFormat("en-GB", {
-      timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23"
-    }).format(new Date(value)));
+    return Number(hourKeyFormatter.format(new Date(value)));
   } catch { return -1; }
 };
 const maskPhone = (value = "") => {
