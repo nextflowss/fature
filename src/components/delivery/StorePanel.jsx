@@ -221,7 +221,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
         {activeTab==="users"&&<TenantUsersPanel organizationId={selectedOrganization} currentUser={currentUser}/>}
         {activeTab==="fees"&&<DeliveryZonesPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>}
         {activeTab==="design"&&<StorefrontDesignPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>}
-        {activeTab==="availability"&&<OnlineChannelControl organizationId={selectedOrganization} currentUser={currentUser}/>}
+        {activeTab==="availability"&&<><OnlineChannelControl organizationId={selectedOrganization} currentUser={currentUser}/><BusinessHoursPanel organizationId={selectedOrganization} currentUser={currentUser}/></>}
       </div>
     );
 }
