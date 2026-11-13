@@ -4,7 +4,8 @@ const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
 const fail=(error,status=400)=>Response.json({ok:false,error},{status});
 const clean=(v,n=200)=>String(v??"").trim().slice(0,n);
 const digits=v=>String(v||"").replace(/\D/g,"");
-const dateValid=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&new Date(v+"T12:00:00Z").toISOString().slice(0,10)===v;
+const dateValid=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+ const stamp=Date.parse(v+"T12:00:00Z");return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===v;};
 const slugOk=s=>/^[a-z0-9][a-z0-9-]{2,59}$/.test(s);
 export default async function(req:Request):Promise<Response>{
  if(req.method!=="POST")return fail("Método não permitido.",405);
@@ -34,7 +35,13 @@ export default async function(req:Request):Promise<Response>{
    return fail("Esta empresa não está recebendo solicitações de agendamento.",409);
   const org=store.organization_id;
   const exists=rows(await svc.ServiceRequest.filter({organization_id:org,client_request_id:requestId},{limit:2}));
-  if(exists.length)return Response.json({ok:true,request_id:exists[0].id,duplicated:true,status:exists[0].status});
+  if(exists.length){
+   const old=exists[0];
+   if(old.service_product_id!==serviceId||old.customer_name!==name||old.customer_phone!==phone||
+      old.requested_date!==date||old.requested_time!==time||String(old.notes||"")!==notes)
+    return fail("Esta tentativa já foi usada para outra solicitação. Recomece.",409);
+   return Response.json({ok:true,request_id:old.id,duplicated:true,status:old.status});
+  }
   // Validate a bounded future window in the store's local calendar.
   const zone=String(store.business_timezone||"America/Fortaleza");
   const safeZone=["America/Fortaleza","America/Sao_Paulo","America/Manaus","America/Belem","America/Cuiaba","America/Rio_Branco"].includes(zone)?zone:"America/Fortaleza";
