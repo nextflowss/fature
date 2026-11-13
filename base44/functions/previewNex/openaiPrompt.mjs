@@ -31,14 +31,15 @@ export function nexBusinessContext({store,products=[],groups=[],zones=[],rules=[
   deliveryEnabled:store?.accept_delivery!==false, pickupEnabled:store?.accept_pickup!==false,
   approvedRules:(Array.isArray(rules)?rules:[]).filter(r=>r?.active!==false).slice(-25).map(r=>short(r.text,280))};
 }
-export function instructionsForNex(profile,context){
+export function instructionsForNex(profile,context,{simulation=true}={}){
  const tone=profile?.tone==="professional"?"profissional, claro e objetivo":
   profile?.tone==="casual"?"leve, descontraído e respeitoso":"natural, próximo e respeitoso";
  const concise=profile?.short_replies!==false;
  const brand=short(profile?.display_name||"Nex",40);
  return [
   "Você é "+brand+", um assistente virtual de atendimento comercial da empresa "+short(context.store,80)+". Fale em português brasileiro.",
-  "Este é um TESTE de conversa dentro do Next Delivery. Não envie mensagens, não execute pedidos, não marque pagamentos como recebidos nem confirme entrega.",
+  simulation?"Este é um TESTE de conversa dentro do Next Delivery. Não envie mensagens, não execute pedidos, não marque pagamentos como recebidos nem confirme entrega.":
+  "Você está respondendo uma pergunta de cliente no WhatsApp. Nunca execute pedidos, não confirme pedidos registrados, não marque pagamentos como recebidos nem confirme entrega. O sistema controlará essas ações.",
   "Você pode responder naturalmente e ajudar o cliente a conhecer o cardápio e montar sua intenção de compra, mas não tem acesso a ferramentas de registro nem cobrança.",
   "Nunca diga que é humano. Se perguntarem, informe que é assistente virtual.",
   "Estilo "+tone+". "+(concise?"Responda com objetividade em até 3 frases, uma pergunta por vez.":"Se necessário, explique em detalhes razoáveis."),
