@@ -36,6 +36,11 @@ export function webhookConfiguration(url,existing=null){
 }
 export function checkoutReady(store){
  if(!store)return {payments:false,delivery:false,ready:false};
+ if(store.business_vertical==="services"){
+  const serviceReady=store.service_booking_enabled===true;
+  // Service requests never collect a payment or calculate delivery fees.
+  return {payments:true,delivery:true,ready:serviceReady};
+ }
  const normalized=(Array.isArray(store.payment_methods)?store.payment_methods:[]).map(x=>String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase());
  const payments=normalized.some(v=>/pix|dinheiro|cartao|credito|debito/.test(v));
  const noDelivery=store.accept_delivery===false;
