@@ -18,6 +18,8 @@ export function webhookRows(input){
  if(Array.isArray(input))return input;
  if(Array.isArray(input?.webhooks))return input.webhooks;
  if(Array.isArray(input?.data))return input.data;
+ if(input?.url&&typeof input.url==="string")return [input];
+ if(input?.data?.url&&typeof input.data.url==="string")return [input.data];
  return [];
 }
 export function matchedWebhook(input,url){
