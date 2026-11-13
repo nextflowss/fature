@@ -19,7 +19,7 @@ export default async function(req:Request):Promise<Response>{
   try{b=JSON.parse(raw);}catch{return fail("Dados inválidos.",400,"INVALID_JSON");}
   const org=clean(b.organization_id,120);
   const op=clean(b.operation,32);
-  if(!org||!["status","provision","connect","refresh","disconnect"].includes(op))
+  if(!org||!["status","diagnose","provision","connect","refresh","disconnect"].includes(op))
     return fail("Empresa ou ação inválida.",400,"INVALID_OPERATION");
   if(!(await ownerAuthorized(b44,user,org)))
     return fail("Somente o proprietário desta empresa pode conectar e desconectar o WhatsApp.",403,"FORBIDDEN");
@@ -33,6 +33,39 @@ export default async function(req:Request):Promise<Response>{
   const state=()=>({ok:true,provider:"uazapi",serverConfigured:cfg.serverConfigured,
     provisioningConfigured:cfg.provisioningConfigured,connection:publicConnection(conn),
     agentRepliesEnabled:false});
+  if(op==="diagnose"){
+    // Read-only check: never creates, connects or disconnects a provider instance.
+    const diagnostics:any={
+      targetMatchesPanel:cfg.baseUrl==="https://next-os.uazapi.com",
+      baseUrlValid:cfg.serverConfigured,
+      adminTokenPresent:!!cfg.adminToken,
+      encryptionKeyValid:cfg.encryptionKey.length>=32,
+      encryptionKeyDistinct:cfg.keyDistinct,
+      providerReachable:false,
+      adminAuthenticated:false,
+      code:"NOT_CHECKED",
+      message:"",
+    };
+    if(!cfg.serverConfigured){diagnostics.code="BASE_URL_INVALID";diagnostics.message="A Server URL do Next Delivery não é uma URL HTTPS válida.";}
+    else if(!diagnostics.targetMatchesPanel){diagnostics.code="SERVER_MISMATCH";diagnostics.message="A Server URL cadastrada não corresponde ao servidor next-os.uazapi.com mostrado no painel.";}
+    else if(!cfg.adminToken){diagnostics.code="ADMIN_TOKEN_MISSING";diagnostics.message="Cadastre o Admin Token do servidor UAZAPI no Next Delivery.";}
+    else if(!diagnostics.encryptionKeyValid||!diagnostics.encryptionKeyDistinct){diagnostics.code="TOKEN_KEY_INVALID";diagnostics.message="Configure uma chave de criptografia própria, diferente do Admin Token.";}
+    else{
+      try{
+        await providerJson(fetch,cfg.baseUrl,"/instance/all",{method:"GET",adminToken:cfg.adminToken});
+        diagnostics.providerReachable=true;
+        diagnostics.adminAuthenticated=true;
+        diagnostics.code="READY";
+        diagnostics.message="Servidor acessível e Admin Token aceito. É possível iniciar a criação da instância.";
+      }catch(error){
+        diagnostics.code=error instanceof UazapiFailure?error.code:"DIAGNOSTIC_FAILED";
+        diagnostics.providerReachable=diagnostics.code==="AUTH_REJECTED"||diagnostics.code.startsWith("PROVIDER_HTTP_");
+        diagnostics.message=error instanceof UazapiFailure?error.message:"Não foi possível concluir a verificação segura da UAZAPI.";
+      }
+    }
+    console.info("nex_uazapi_diagnose",JSON.stringify({code:diagnostics.code,providerReachable:diagnostics.providerReachable,adminAuthenticated:diagnostics.adminAuthenticated}));
+    return Response.json({ok:true,diagnostics});
+  }
   if(op==="status"){
     if(conn&&cfg.serverConfigured&&cfg.encryptionKey.length>=32){
       try{
@@ -55,7 +88,7 @@ export default async function(req:Request):Promise<Response>{
     return Response.json({...state(),statusVerified:!conn});
   }
   if(!cfg.serverConfigured)return fail("Configure o servidor UAZAPI nas configurações seguras da plataforma.",503,"SERVER_NOT_CONFIGURED");
-  if(cfg.encryptionKey.length<32)return fail("A chave de criptografia das instâncias ainda não foi configurada.",503,"KEY_NOT_CONFIGURED");
+  if(cfg.encryptionKey.length<32||!cfg.keyDistinct)return fail("A chave de criptografia deve ter pelo menos 32 caracteres e ser diferente do Admin Token.",503,"KEY_NOT_CONFIGURED");
   if(op==="provision"){
     // Retry must not create another phone session for the same organization.
     if(conn)return Response.json({...state(),alreadyProvisioned:true});
