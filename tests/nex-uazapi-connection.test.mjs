@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
  UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,
- encryptToken,decryptToken,providerState,providerNumber,pairingView,phoneInternational,publicConnection
+ encryptToken,decryptToken,providerState,providerNumber,pairingView,phoneInternational,publicConnection,networkErrorKind
 } from "../base44/functions/manageNexWhatsApp/uazapi-connection.mjs";
 import {ownerAuthorized} from "../base44/functions/manageNexWhatsApp/tenantAuth.mjs";
 const read=path=>fs.readFileSync(path,"utf8");
@@ -19,6 +19,8 @@ test("server config exige HTTPS e admin/token-key para provisionamento",()=>{
  assert.equal(good.provisioningConfigured,true);
  assert.equal(serverConfig(key=>key==="NEXTDELIVERY_UAZAPI_BASE_URL"?"http://unsafe.test":envGood(key)).serverConfigured,false);
  assert.equal(serverConfig(key=>key==="NEXTDELIVERY_WHATSAPP_TOKEN_KEY"?"short":envGood(key)).provisioningConfigured,false);
+ assert.equal(serverConfig(key=>key==="NEXTDELIVERY_WHATSAPP_TOKEN_KEY"?envGood("NEXTDELIVERY_UAZAPI_ADMIN_TOKEN"):envGood(key)).provisioningConfigured,false);
+ assert.equal(serverConfig(envGood).keyDistinct,true);
 });
 test("nome de instância é determinístico por empresa e não reutiliza o nome do Next OS",async()=>{
  const first=await instanceName("empresa-A");
@@ -100,8 +102,29 @@ test("erro 401 ou 429 não devolve token nem conteúdo potencialmente sensível 
 });
 test("provedor indisponível não retorna dados antigos como nova confirmação",async()=>{
  await assert.rejects(()=>providerJson(async()=>{throw new Error("sensitive-token");},"https://example.uazapi.com","/instance/status",{token:"t"}),e=>{
-   assert.equal(e.code,"PROVIDER_OFFLINE");assert.equal(e.message.includes("sensitive-token"),false);return true;
+   assert.equal(e.code,"NETWORK_FAILURE");assert.equal(e.message.includes("sensitive-token"),false);return true;
  });
+});
+test("falhas de rede apresentam categoria sanitizada sem revelar segredos",()=>{
+ assert.equal(networkErrorKind({name:"TimeoutError",message:"The operation timed out"}),"NETWORK_TIMEOUT");
+ assert.equal(networkErrorKind({message:"fetch failed",cause:{code:"ENOTFOUND"}}),"DNS_FAILURE");
+ assert.equal(networkErrorKind({message:"invalid peer certificate"}),"TLS_FAILURE");
+ assert.equal(networkErrorKind({message:"redirect encountered"}),"REDIRECT_BLOCKED");
+ assert.equal(networkErrorKind({message:"fetch failed",cause:{code:"ECONNREFUSED"}}),"CONNECTION_FAILURE");
+ assert.equal(networkErrorKind({message:"some private token"}),"NETWORK_FAILURE");
+});
+test("diagnóstico UAZAPI é read-only, valida token e evita criação se não estiver pronto",()=>{
+ const fn=read("base44/functions/manageNexWhatsApp/entry.ts");
+ const section=fn.split("if(op===\"diagnose\")")[1].split("if(op===\"status\")")[0];
+ assert.match(section,/providerJson\(fetch,cfg\.baseUrl,"\/instance\/all",\{method:"GET",adminToken:cfg\.adminToken\}\)/);
+ assert.match(section,/targetMatchesPanel/);
+ assert.match(section,/encryptionKeyDistinct/);
+ assert.match(section,/AUTH_REJECTED/);
+ assert.doesNotMatch(section,/\/instance\/create|\/instance\/disconnect|\.create\(/);
+ const ui=read("src/components/delivery/nex/NexWhatsAppPanel.jsx");
+ assert.match(ui,/Diagnosticar UAZAPI/);
+ assert.match(ui,/const checked=await call\("diagnose"\)/);
+ assert.match(ui,/if\(checked\.diagnostics\?\.code!=="READY"\)throw/);
 });
 test("resposta pública não vaza credenciais, só final do número",()=>{
  const publicRow=publicConnection({status:"connected",instance_name:"nextdelivery-X",numero_conectado:"5598999999999",token_ciphertext:"secret",token_iv:"secret-iv"});
@@ -125,7 +148,7 @@ test("entidade do WhatsApp impede leitura e escrita direta por tenant, token cif
 });
 test("backend tem proteção por empresa, estados, ações e não usa webhook global do Next OS",()=>{
  const fn=read("base44/functions/manageNexWhatsApp/entry.ts");
- for(const action of ['"status"','"provision"','"connect"','"refresh"','"disconnect"'])assert.ok(fn.includes(action),action);
+ for(const action of ['"status"','"diagnose"','"provision"','"connect"','"refresh"','"disconnect"'])assert.ok(fn.includes(action),action);
  assert.match(fn,/ownerAuthorized\(b44,user,org\)/);
  assert.match(fn,/NexWhatsAppConnection\.filter\(\{organization_id:org,active:true\}/);
  assert.match(fn,/\/instance\/create/);
