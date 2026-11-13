@@ -31,7 +31,7 @@ export default function IntegrationsWorkspace({organizationId,currentUser,render
       <button type="button" role="tab" id="integration-tab-whatsapp" aria-selected={activeTab==="whatsapp"}
         aria-controls="integration-panel-whatsapp" onClick={()=>setActiveTab("whatsapp")}
         className={"nd-tab "+(activeTab==="whatsapp"?"nd-tab--active":"")}>
-        <MessageCircle className="h-4 w-4 shrink-0"/>WhatsApp <span className="hidden text-[11px] font-normal sm:inline">(UAZAPI)</span>
+        <MessageCircle className="h-4 w-4 shrink-0"/>WhatsApp
       </button>
       <button type="button" role="tab" id="integration-tab-openai" aria-selected={activeTab==="openai"}
         aria-controls="integration-panel-openai" onClick={()=>setActiveTab("openai")}
