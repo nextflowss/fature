@@ -59,7 +59,7 @@ export default async function(req:Request):Promise<Response>{
         diagnostics.message=diagnostics.code==="REMOTE_INSTANCE_EXISTS"?"Já existe uma instância Next Delivery na UAZAPI sem vínculo local. Solicite recuperação, não crie outra.":"Servidor acessível e Admin Token aceito. É possível iniciar a criação da instância.";
       }catch(error){
         diagnostics.code=error instanceof UazapiFailure?error.code:"DIAGNOSTIC_FAILED";
-        diagnostics.providerReachable=diagnostics.code==="AUTH_REJECTED"||diagnostics.code.startsWith("PROVIDER_HTTP_");
+        diagnostics.providerReachable=diagnostics.code==="AUTH_REJECTED"||diagnostics.code.startsWith("PROVIDER_HTTP_")||diagnostics.code.startsWith("REDIRECT_");
         diagnostics.message=error instanceof UazapiFailure?error.message:"Não foi possível concluir a verificação segura da UAZAPI.";
       }
     }
