@@ -6,7 +6,8 @@ const money = new Intl.NumberFormat("pt-BR", { style:"currency",currency:"BRL" }
 const input="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-cyan-400";
 const digits=x=>String(x||"").replace(/\D/g,"");
 const tableName=x=>String(x||"").trim().slice(0,60);
-const paymentMethods=["PIX","Dinheiro","Cartão de crédito","Cartão de débito"];
+const allowedMethods=new Set(["PIX","Dinheiro","Cartão","Cartão de crédito","Cartão de débito"]);
+const configuredPayments=store=>Array.isArray(store?.payment_methods)?store.payment_methods.filter(m=>allowedMethods.has(m)):[];
 
 export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess,mode="online",defaultTable=""}) {
   const isTable=mode==="table";
@@ -22,12 +23,14 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
     table_label:tableName(defaultTable),
     address_street:"",address_number:"",address_district:"",delivery_zone_id:"",
     address_city:store?.address_city||"",address_postal_code:"",address_reference:"",
-    payment_method:isTable?"Pagar na mesa / no caixa":"PIX",cash_change_for:"",
+    payment_method:isTable?"Pagar na mesa / no caixa":configuredPayments(store)[0]||"",cash_change_for:"",
     notes:"",
   });
   const update=(field,value)=>{setForm(old=>({...old,[field]:value}));setError("");};
   const onlineAvailable=Boolean(isTable?store?.accept_dine_in:(store?.accept_delivery||store?.accept_pickup));
   const chosenAvailable=Boolean(form.fulfillment_type==="table"?store?.accept_dine_in:form.fulfillment_type==="delivery"?store?.accept_delivery:store?.accept_pickup);
+  const methods=configuredPayments(store);
+  const hasPayment=isTable||methods.includes(form.payment_method);
   const zones=Array.isArray(store?.delivery_zones)?store.delivery_zones:[];
   const zonesRequired=store?.delivery_zones_configured===true;
   const selectedZone=zones.find(zone=>zone.id===form.delivery_zone_id)||null;
@@ -38,14 +41,16 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
     :form.customer_name.trim().length>=2&&hasPhone>=10&&chosenAvailable;
   const canProceedStep2=isTable||form.fulfillment_type==="pickup"||
     (Boolean(form.address_street.trim())&&Boolean(form.address_number.trim())&&Boolean(form.address_district.trim())&&(!zonesRequired||Boolean(selectedZone)));
-  const deliveryFee=form.fulfillment_type==="delivery"?Number(selectedZone?.fee??store?.delivery_fee_default??0):0;
-  const grandTotal=Math.round((Number(cartTotal)+deliveryFee)*100)/100;
+  const fixedFeeKnown=store?.delivery_fee_default!==null&&store?.delivery_fee_default!==undefined&&store?.delivery_fee_default!=="";
+  const deliveryFee=form.fulfillment_type==="delivery"
+    ?zonesRequired?(selectedZone?Number(selectedZone.fee):null):(fixedFeeKnown?Number(store.delivery_fee_default):null):0;
+  const grandTotal=deliveryFee===null?null:Math.round((Number(cartTotal)+deliveryFee)*100)/100;
   const cash=Number(String(form.cash_change_for||"").replace(",","."));
-  const cashValid=form.payment_method!=="Dinheiro"||!form.cash_change_for||(Number.isFinite(cash)&&cash>=grandTotal);
+  const cashValid=form.payment_method!=="Dinheiro"||!form.cash_change_for||(Number.isFinite(cash)&&grandTotal!==null&&cash>=grandTotal);
   const submit=async()=>{
     if(submitLock.current||submitting)return;
     if(!onlineAvailable||!chosenAvailable){setError("Atendimento encerrado para este canal. Volte ao cardápio e atualize.");return;}
-    if(!canProceedStep1||!canProceedStep2||!cashValid){setError("Confira os dados do pedido antes de confirmar.");return;}
+    if(!canProceedStep1||!canProceedStep2||!cashValid||!hasPayment||grandTotal===null){setError("Confirme os dados, o pagamento aceito e a taxa de entrega antes de concluir.");return;}
     submitLock.current=true;setSubmitting(true);setError("");
     try{
       const payload={
@@ -130,14 +135,17 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
       {!isTable&&<div className="space-y-3">
         <label className="block text-xs font-semibold text-slate-500"><CreditCard className="mr-1 inline h-4 w-4"/>Forma de pagamento
           <select value={form.payment_method} onChange={e=>update("payment_method",e.target.value)} className={input}>
-            {paymentMethods.map(method=><option key={method} value={method}>{method}</option>)}
+            {!methods.length&&<option value="">Formas de pagamento não configuradas</option>}
+            {methods.map(method=><option key={method} value={method}>{method}</option>}
           </select>
         </label>
         {form.payment_method==="Dinheiro"&&<label className="block text-xs text-slate-500">Precisa de troco para quanto? (opcional)<input inputMode="decimal" value={form.cash_change_for} onChange={e=>update("cash_change_for",e.target.value)} placeholder="Ex.: 50,00" className={input}/>{!cashValid&&<span className="mt-1 block text-rose-600">O valor para troco deve cobrir o total.</span>}</label>}
-        <p className="rounded-lg bg-slate-100 p-2 text-xs text-slate-500">A forma de pagamento será informada à loja. Este cardápio não cobra Pix nem cartão automaticamente.</p>
+        {!methods.length&&<p role="alert" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">A empresa ainda precisa cadastrar as formas de pagamento para receber pedidos online.</p>}
+        <p className="rounded-lg bg-slate-100 p-2 text-xs text-slate-500">A forma de pagamento será informada à loja. Este catálogo não cobra Pix nem cartão automaticamente.</p>
       </div>}
       {store?.show_order_notes!==false&&<label className="block text-xs text-slate-500">Observações para o pedido (opcional)<textarea rows={2} maxLength={2000} value={form.notes} onChange={e=>update("notes",e.target.value)} placeholder={isTable?"Ex.: servir sem talheres":"Ex.: portaria do edifício"} className={input+" resize-none"}/></label>}
-      <div className="flex gap-2"><button aria-label="Voltar" onClick={()=>setStep(1)} className="rounded-xl border border-slate-200 px-4 text-slate-700"><ArrowLeft className="h-4 w-4"/></button><button disabled={!canProceedStep2||!cashValid} onClick={()=>setStep(3)} style={{backgroundColor:primaryColor}} className="min-h-11 flex-1 rounded-xl text-sm font-bold text-white disabled:opacity-40">Revisar pedido</button></div>
+      {grandTotal===null&&<p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">A taxa de entrega ainda não foi configurada. Escolha retirada ou aguarde a confirmação da empresa.</p>}
+      <div className="flex gap-2"><button aria-label="Voltar" onClick={()=>setStep(1)} className="rounded-xl border border-slate-200 px-4 text-slate-700"><ArrowLeft className="h-4 w-4"/></button><button disabled={!canProceedStep2||!cashValid||!hasPayment||grandTotal===null} onClick={()=>setStep(3)} style={{backgroundColor:primaryColor}} className="min-h-11 flex-1 rounded-xl text-sm font-bold text-white disabled:opacity-40">Revisar pedido</button></div>
     </div>}
 
     {step===3&&<div className="space-y-4">
