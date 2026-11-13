@@ -18,8 +18,11 @@ export default function CatalogGroups({organizationId,groups=[],products=[],canE
     setSaving(true);
     try{
       const data={name,description:String(draft.description||"").trim().slice(0,400),sort_order:Math.round(Number(draft.sort_order||0)),active:draft.active!==false};
-      if(draft.id)await base44.entities.ProductCategory.update(draft.id,data);
-      else await base44.entities.ProductCategory.create({...data,organization_id:organizationId});
+      const result=await base44.functions.invoke("manageMerchantCatalog",{
+        organization_id:organizationId,kind:"category",action:"save",
+        id:draft.id||"",expected_updated_date:draft.updated_date||"",data
+      });
+      if(result.data?.ok!==true)throw new Error(result.data?.error||"Não foi possível salvar o grupo.");
       toast.success(draft.id?"Grupo atualizado.":"Grupo criado.");
       setDraft(null);await onRefresh();
     }catch(e){toast.error(e?.message||"Não foi possível salvar o grupo.");}
