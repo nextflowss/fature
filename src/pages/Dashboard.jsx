@@ -682,43 +682,43 @@ export default function Dashboard() {
     };
   }, [selectedOrganization, section, ordersLegacyVisible]);
 
-  // Warm the most-used operational screens after the first screen is ready.
-  // This makes the first navigation to Pedidos/Financeiro/Metas use cached
-  // database results immediately instead of waiting for a fresh network round trip.
+  // Background warmth is deliberately light. Only a shared store profile
+  // is fetched once the initial Dashboard has painted; historical sections
+  // are warmed on navigation intent, never all at once on the critical path.
   useEffect(() => {
-    if (!selectedOrganization || accessQuery.isLoading || !dataQuery.data) return;
-    const now = new Date();
-    const today = dayKey(now);
-    const last30 = new Date(now);
-    last30.setDate(last30.getDate() - 29);
-    const monthStart = `${today.slice(0, 7)}-01`;
-    const last30Key = dayKey(last30);
-    const hotRange = { start: last30Key < monthStart ? last30Key : monthStart, end: today };
-    const warm = async (targetSection, range = {}) => {
-      const key = ["flowcontrol-data", selectedOrganization, targetSection, range.start || "", range.end || "", range.all_history ? "all" : "range"];
-      if (queryClientInstance.getQueryData(key)) return;
-      await queryClientInstance.prefetchQuery({
-        queryKey: key,
-        staleTime: 600000,
-        gcTime: 3600000,
-        queryFn: async () => {
-          const response = await base44.functions.invoke("getDeliverySectionData", {
-            section: targetSection,
-            organization_id: selectedOrganization,
-            ...range,
-          });
-          if (response?.data?.ok) return response.data;
-          throw new Error(response?.data?.error || "DELIVERY_PREFETCH_FAILED");
-        },
-      }).catch(() => null);
-    };
+    if (section !== "overview" || !selectedOrganization || accessQuery.isLoading || !dataQuery.data) return;
+    let idleId = null;
+    let pending = true;
     const timer = window.setTimeout(() => {
-      void warm("orders", hotRange);
-      window.setTimeout(() => { void warm("finance", hotRange); }, 180);
-      window.setTimeout(() => { void warm("goals"); }, 360);
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [selectedOrganization, accessQuery.isLoading, dataQuery.data]);
+      if (!pending || !shouldWarmSection({
+        organizationId: selectedOrganization, ready: true,
+        visible: document.visibilityState !== "hidden",
+        online: navigator.onLine, saveData: navigator.connection?.saveData,
+        effectiveType: navigator.connection?.effectiveType,
+      })) return;
+      const warmProfile = () => {
+        if (!pending) return;
+        const key = ["store-profile", selectedOrganization];
+        if (queryClientInstance.getQueryData(key)) return;
+        void queryClientInstance.prefetchQuery({
+          queryKey: key,
+          staleTime: 60000,
+          gcTime: 900000,
+          queryFn: async () => {
+            const rows = await base44.entities.StoreProfile.filter({ organization_id: selectedOrganization }, { limit: 1 });
+            return Array.isArray(rows) ? rows[0] || null : rows?.items?.[0] || null;
+          },
+        }).catch(() => null);
+      };
+      if (window.requestIdleCallback) idleId = window.requestIdleCallback(warmProfile, { timeout: 3500 });
+      else warmProfile();
+    }, 1100);
+    return () => {
+      pending = false;
+      window.clearTimeout(timer);
+      if (idleId !== null) window.cancelIdleCallback?.(idleId);
+    };
+  }, [section, selectedOrganization, accessQuery.isLoading, dataQuery.data]);
 
   const rawData = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [] };
   // IMPORTANT: keep the scoped arrays referentially stable. Previously every
