@@ -2,6 +2,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
 import {QRCodeSVG} from "qrcode.react";
+import WhatsAppAutomationPanel from "./WhatsAppAutomationPanel";
 import {CheckCircle2,Copy,Link2,MessageCircle,QrCode,RefreshCcw,ShieldCheck,Smartphone,Unplug} from "lucide-react";
 
 const errorText=e=>e?.response?.data?.error||e?.message||"Não foi possível concluir a operação.";
@@ -185,8 +186,9 @@ export default function NexWhatsAppPanel({organizationId}){
    </div>}
    {connected&&<div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-xs leading-6 text-emerald-100">
      <p className="flex items-center gap-2 font-bold"><Smartphone className="h-4 w-4"/>Número pareado com sucesso</p>
-     <p className="mt-1">A sessão está conectada à UAZAPI. O atendimento automático do Nex e o recebimento de mensagens ainda precisam da integração de webhook antes de serem ativados.</p>
+     <p className="mt-1">A sessão está conectada à UAZAPI. {data?.webhookMode==="live"?"O atendimento está ativo para clientes.":data?.webhookMode==="test"?"A automação está limitada ao número de teste autorizado.":"O número está pareado, mas as respostas automáticas ainda estão desativadas. Configure o webhook no bloco abaixo."}</p>
    </div>}
+   {connected&&<WhatsAppAutomationPanel organizationId={organizationId} connection={data} onConnectionChange={setData}/>}
    {diagnostics&&<section role="status" aria-live="polite" className={"rounded-xl border p-3 text-xs leading-5 "+(diagnostics.code==="READY"?"border-emerald-400/25 bg-emerald-400/5":"border-amber-400/25 bg-amber-400/5")}>
      <p className={"font-bold "+(diagnostics.code==="READY"?"text-emerald-200":"text-amber-200")}>Diagnóstico UAZAPI: {diagnostics.code==="READY"?"Conexão validada":"Atenção — "+diagnostics.code}</p>
      <p className="mt-1 text-slate-200">{diagnostics.message}</p>
