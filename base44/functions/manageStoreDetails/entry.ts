@@ -2,7 +2,7 @@ import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {validPublicSlug} from "./availabilityRules.mjs";
 const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
 const businessTypes=new Set(["food","retail","services"]);
-const paymentsAllowed=new Set(["PIX","Dinheiro","Cartão"]);
+const paymentsAllowed=new Set(["PIX","Dinheiro","Cartão","Cartão de crédito","Cartão de débito"]);
 const fail=(error,status=400)=>Response.json({ok:false,error},{status});
 const clean=(v,max)=>String(v??"").trim().slice(0,max);
 const positiveMoney=v=>{const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100000?Math.round(n*100)/100:null;};
@@ -58,7 +58,7 @@ export default async function(req:Request):Promise<Response>{
     }
     if(!businessTypes.has(data.business_vertical))return fail("Escolha Alimentação, Produtos ou Serviços.");
     if(typeof data.service_booking_enabled!=="boolean")return fail("Configuração de serviços inválida.");
-    if(!Array.isArray(data.payment_methods)||data.payment_methods.length>3||
+    if(!Array.isArray(data.payment_methods)||data.payment_methods.length>5||
        data.payment_methods.some(x=>!paymentsAllowed.has(x))||new Set(data.payment_methods).size!==data.payment_methods.length)
       return fail("Formas de pagamento inválidas.");
     patch.business_vertical=data.business_vertical;
