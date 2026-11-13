@@ -1,8 +1,8 @@
 // Pure WhatsApp commerce assistant: all monetary values come from persisted products.
 // This module never creates orders, modifies prices or communicates with UAZAPI.
-import { priceCart, OrderValidationError } from "../createNativeOrder/pricing.mjs";
-import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "../createNativeOrder/catalogRules.mjs";
-import { effectiveChannels } from "../createNativeOrder/availabilityRules.mjs";
+import { priceCart, OrderValidationError } from "./pricing.mjs";
+import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "./catalogRules.mjs";
+import { effectiveChannels } from "./availabilityRules.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 export const normalizeText = value => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");

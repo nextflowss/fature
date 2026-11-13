@@ -2,8 +2,8 @@
 // NO untrusted request may select a tenant and invoke service-role operations.
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {nextCommerceTurn,freshDraft,publicCatalog} from "./commerceModel.mjs";
-import {decryptToken,providerJson,serverConfig} from "../manageNexWhatsApp/uazapi-connection.mjs";
-import {ownerAuthorized,items} from "../manageNexWhatsApp/tenantAuth.mjs";
+import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
+import {ownerAuthorized,items} from "./tenantAuth.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
