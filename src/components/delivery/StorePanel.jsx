@@ -186,7 +186,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
               <h3 className="text-xs font-semibold text-white">Formas de pagamento aceitas</h3>
               <p className="mt-1 text-[11px] text-slate-500">Selecione apenas os métodos realmente aceitos. Sem marcação, o Nex não confirmará uma venda real.</p>
               <div className="mt-3 flex flex-wrap gap-4">
-                {["PIX","Dinheiro","Cartão"].map(method=><label key={method} className="flex items-center gap-2 text-xs text-slate-200">
+                {["PIX","Dinheiro","Cartão de débito","Cartão de crédito",...(form.payment_methods.includes("Cartão")?["Cartão"]:[])].map(method=><label key={method} className="flex items-center gap-2 text-xs text-slate-200">
                   <input type="checkbox" checked={form.payment_methods.includes(method)}
                     onChange={e=>setForm(f=>({...f,payment_methods:e.target.checked?[...f.payment_methods,method]:f.payment_methods.filter(m=>m!==method)}))}
                     className="accent-cyan-300"/>{method}
