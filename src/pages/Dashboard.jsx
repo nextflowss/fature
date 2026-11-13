@@ -8,6 +8,7 @@ import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, 
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
 import {activeSubscriptions, needsCoreData, sectionDataKey, shouldWarmSection} from "@/components/delivery/performance/sectionLoadModel.mjs";
+import {prefetchSectionData} from "@/components/delivery/performance/prefetchSectionData.mjs";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
 import { createAnalyticsPanels } from "@/components/delivery/AnalyticsPanels";
@@ -27,6 +28,19 @@ const NativeOrdersPanel = lazy(() => import("@/components/delivery/NativeOrdersP
 const PosPanel = lazy(() => import("@/components/delivery/PosPanel"));
 const PosReportPanel = lazy(() => import("@/components/delivery/PosReportPanel"));
 const KitchenPanel = lazy(() => import("@/components/delivery/kitchen/KitchenPanel"));
+
+// Shared with React.lazy above: a sidebar hover may warm the selected module,
+// without loading all POS, catalog, kitchen and Nex code on dashboard startup.
+const sectionModules = {
+  orders: () => import("@/components/delivery/OrdersWorkspace"),
+  pos: () => import("@/components/delivery/PosPanel"),
+  products: () => import("@/components/delivery/ProductsPanel"),
+  store: () => import("@/components/delivery/StorePanel"),
+  nex: () => import("@/components/delivery/nex/NexPanel"),
+  integration: () => import("@/components/delivery/IntegrationsWorkspace"),
+  pos_report: () => import("@/components/delivery/PosReportPanel"),
+  kitchen: () => import("@/components/delivery/kitchen/KitchenPanel"),
+};
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
@@ -405,6 +419,7 @@ export default function Dashboard() {
   const defaultDate = dayKey(new Date());
   const [section, setSection] = useState("overview");
   const [ordersLegacyVisible, setOrdersLegacyVisible] = useState(false);
+  const navWarmTimer = useRef(null);
   const [analyticsTab, setAnalyticsTab] = useState("products");
   const [analyticsData, setAnalyticsData] = useState({ products: null, customers: null, decisions: null });
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -487,6 +502,10 @@ export default function Dashboard() {
   useEffect(() => {
     if (!activeOrganization && selectedOrganization) setActiveOrganization(selectedOrganization);
   }, [activeOrganization, selectedOrganization]);
+  useEffect(() => {
+    if (section !== "orders" && ordersLegacyVisible) setOrdersLegacyVisible(false);
+  }, [section, ordersLegacyVisible]);
+  useEffect(() => () => window.clearTimeout(navWarmTimer.current), []);
 
   const serverRange = useMemo(/** @returns {{ start?: string, end?: string, all_history?: boolean }} */ () => {
     const rangeFor = (period, start, end) => {
