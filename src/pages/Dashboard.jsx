@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, Menu,
-  MessageCircle, Package, PlugZap, RefreshCw, ShoppingBag, Store, Truck,
+  MessageCircle, Package, PlugZap, RefreshCw, ShoppingBag, Store, Truck, CalendarDays,
   Users, WalletCards, LogOut, X, Target, Monitor, Receipt, Bot
 } from "lucide-react";
 
@@ -30,6 +30,7 @@ const NativeOrdersPanel = lazy(() => import("@/components/delivery/NativeOrdersP
 const PosPanel = lazy(() => import("@/components/delivery/PosPanel"));
 const PosReportPanel = lazy(() => import("@/components/delivery/PosReportPanel"));
 const KitchenPanel = lazy(() => import("@/components/delivery/kitchen/KitchenPanel"));
+const ServiceRequestsPanel = lazy(() => import("@/components/delivery/store/ServiceRequestsPanel"));
 
 // Shared with React.lazy above: a sidebar hover may warm the selected module,
 // without loading all POS, catalog, kitchen and Nex code on dashboard startup.
@@ -42,6 +43,7 @@ const sectionModules = {
   integration: () => import("@/components/delivery/IntegrationsWorkspace"),
   pos_report: () => import("@/components/delivery/PosReportPanel"),
   kitchen: () => import("@/components/delivery/kitchen/KitchenPanel"),
+  appointments: () => import("@/components/delivery/store/ServiceRequestsPanel"),
 };
 
 // Stable fallback: independent pages must not rebuild historical arrays on
@@ -506,6 +508,28 @@ export default function Dashboard() {
   const currentUser = authenticatedUser || accessQuery.data?.user;
   const availableTenants = accessQuery.data?.tenants || [];
   const selectedOrganization = activeOrganization || currentUser?.organization_id || availableTenants[0]?.organization_id || "";
+  const storeProfileQuery=useQuery({
+    queryKey:["store-profile",selectedOrganization],enabled:Boolean(selectedOrganization),
+    queryFn:async()=>{
+      const result=await base44.entities.StoreProfile.filter({organization_id:selectedOrganization},{limit:2});
+      return (Array.isArray(result)?result:result?.items||[])[0]||null;
+    },staleTime:60000
+  });
+  const vertical=storeProfileQuery.data?.business_vertical||"food";
+  const navItems=useMemo(()=>{
+    if(vertical==="services"){
+      return [
+       {id:"overview",label:"Dashboard",icon:LayoutDashboard},
+       {id:"appointments",label:"Agendamentos",icon:CalendarDays},
+       {id:"products",label:"Serviços",icon:Package},
+       ...nav.filter(x=>["finance","integration","nex","store"].includes(x.id)),
+      ];
+    }
+    if(vertical==="retail")return nav.map(x=>({
+      ...x,label:x.id==="products"?"Catálogo":x.id==="pos"?"PDV":x.label
+    }));
+    return nav;
+  },[vertical]);
   const needsHistoricalData = needsCoreData(section, ordersLegacyVisible);
 
   useEffect(() => {
@@ -1741,6 +1765,7 @@ export default function Dashboard() {
     goals: renderGoals,
     analytics: renderAnalytics,
     products: () => <ProductsPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
+    appointments: () => <ServiceRequestsPanel organizationId={selectedOrganization} currentUser={currentUser} />, 
     store: () => <SettingsErrorBoundary key={selectedOrganization}><StorePanel selectedOrganization={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
     nex: () => <SettingsErrorBoundary key={"nex:"+selectedOrganization}><NexPanel organizationId={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
     integration: () => <SettingsErrorBoundary key={"integrations:"+selectedOrganization}><IntegrationsWorkspace organizationId={selectedOrganization} currentUser={currentUser} renderInstaDelivery={renderIntegration}/></SettingsErrorBoundary>,
@@ -1792,7 +1817,7 @@ export default function Dashboard() {
           <label htmlFor="next-delivery-mobile-menu" aria-label="Fechar menu" className="flex h-11 w-11 touch-manipulation cursor-pointer items-center justify-center rounded-lg lg:hidden"><X className="h-5 w-5" /></label>
         </div>
         <nav className="mt-4 max-h-[calc(100dvh-14rem)] space-y-1 overflow-y-auto sm:mt-6 sm:space-y-1.5">
-          {nav.map(({ id, label, icon: Icon }) => (
+          {navItems.map(({ id, label, icon: Icon }) => (
             <button key={id} onMouseEnter={() => warmOnNavigationIntent(id)} onMouseLeave={() => window.clearTimeout(navWarmTimer.current)} onFocus={() => warmOnNavigationIntent(id)} onClick={() => navigateFromMenu(id)} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-75 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
               <Icon className={`h-4.5 w-4.5 ${section === id ? "text-cyan-300" : ""}`} />{label}
             </button>
@@ -1815,10 +1840,10 @@ export default function Dashboard() {
           <div className="mx-auto flex max-w-[1500px] min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2">
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               <label htmlFor="next-delivery-mobile-menu" aria-label="Abrir menu" className="flex h-11 w-11 shrink-0 touch-manipulation cursor-pointer items-center justify-center rounded-lg hover:bg-white/5 lg:hidden"><Menu className="h-5 w-5" /></label>
-              <div className="min-w-0"><h1 className="truncate text-base font-bold leading-tight text-white sm:text-lg">{nav.find((item) => item.id === section)?.label}</h1><p className="hidden text-xs text-slate-500 sm:block">{section === "orders" ? "Pedidos próprios e recebidos por integração" : "Gestão do seu estabelecimento"}</p></div>
+              <div className="min-w-0"><h1 className="truncate text-base font-bold leading-tight text-white sm:text-lg">{navItems.find((item) => item.id === section)?.label||"Next Delivery"}</h1><p className="hidden text-xs text-slate-500 sm:block">{section === "orders" ? "Pedidos próprios e recebidos por integração" : "Gestão do seu estabelecimento"}</p></div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <QuickNavSearch items={nav} currentSection={section} onNavigate={navigateFromMenu} userKey={`${selectedOrganization}:${currentUser?.email || "account"}`} />
+              <QuickNavSearch items={navItems} currentSection={section} onNavigate={navigateFromMenu} userKey={`${selectedOrganization}:${currentUser?.email || "account"}`} />
               {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="hidden max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:block sm:max-w-[220px]">
                 {availableTenants.map((tenant) => <option key={tenant.organization_id} value={tenant.organization_id}>{tenant.name}</option>)}
               </select>}
