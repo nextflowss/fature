@@ -111,8 +111,11 @@ test("simulador recupera apenas o próprio histórico e respeita preços reais",
  assert.match(code,/role:"customer"/);
  assert.match(code,/role:"assistant"/);
  assert.match(code,/Product\.filter\(\{organization_id:org,active:true\}/);
- assert.match(code,/InvokeLLM\(\{prompt\}\)/);
- assert.match(code,/Não crie pedidos|não registre pedidos/i);
+ assert.match(code,/requestOpenAI\(\{/);
+ assert.match(code,/NEXTDELIVERY_OPENAI_API_KEY/);
+ assert.doesNotMatch(code,/InvokeLLM/);
+ const prompt=read("base44/functions/previewNex/openaiPrompt.mjs");
+ assert.match(prompt,/não execute pedidos|Não crie pedidos|não confirme entrega/i);
 });
 test("WhatsApp tem estado consultado na UAZAPI sem envio automático de mensagens",()=>{
  const ui=read("src/components/delivery/nex/NexWhatsAppPanel.jsx");
