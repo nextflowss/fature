@@ -178,6 +178,8 @@ test("produção bloqueada até formas de pagamento e taxa real cadastradas",()=
   {payments:true,delivery:true,ready:true});
  assert.equal(checkoutReady({payment_methods:["Dinheiro"],delivery_fee_mode:"zone",has_active_zones:false}).ready,false);
  assert.equal(checkoutReady({payment_methods:["Dinheiro"],delivery_fee_mode:"zone",has_active_zones:true}).ready,true);
+ assert.equal(checkoutReady({business_vertical:"services",service_booking_enabled:true,payment_methods:[],delivery_fee_default:null}).ready,true);
+ assert.equal(checkoutReady({business_vertical:"services",service_booking_enabled:false,payment_methods:[],delivery_fee_default:null}).ready,false);
 });
 test("webhook exige segredo + token por instância e bloqueia grupos, self e duplicações",()=>{
  const handler=read("base44/functions/nexWhatsAppCommerce/entry.ts");
