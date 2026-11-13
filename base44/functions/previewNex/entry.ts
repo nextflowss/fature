@@ -33,7 +33,12 @@ export default async function(req:Request):Promise<Response>{
       if(!/^OK[.!]?$/i.test(response.text.trim()))return fail("A OpenAI respondeu, mas não confirmou o teste esperado.",502);
       return Response.json({ok:true,provider:"openai",connected:true,model:response.model});
     }catch(e){
-      if(e instanceof NexOpenAIError)return fail(e.message,e.status);
+      if(e instanceof NexOpenAIError){
+        // Return only the sanitized category. Never expose network exception,
+        // response body, API key or the outbound Authorization header.
+        console.warn("nex_openai_test_failed",e.code);
+        return Response.json({ok:false,error:e.message,code:e.code},{status:e.status});
+      }
       console.error("nex_openai_test_failed","INTERNAL_ERROR");
       return fail("Não foi possível completar o teste de conexão.",503);
     }
