@@ -62,6 +62,8 @@ export default async function(req:Request):Promise<Response>{
     return Response.json({ok:true,history:history.map(m=>({id:m.id,role:m.role,text:m.text,created_date:m.created_date})),
       greeting:nexGreeting(profile,body.store_name||"a loja")});
   }
+  // Fail before creating a chat/session when no API key is available.
+  if(!hasApiKey(key()))return fail("Configure NEXTDELIVERY_OPENAI_API_KEY em Segredos do aplicativo (Base44) antes de conversar com o Nex.",503);
   const message=limited(body.message,1501);
   if(message.length<2||message.length>1500)return fail("Digite até 1500 caracteres para testar.",400);
   const requestId=limited(body.request_id,100);
@@ -100,6 +102,7 @@ export default async function(req:Request):Promise<Response>{
       history:prior,message,maxOutputTokens:profile.short_replies===false?480:320
     });
     answer=nexSafePreview(reply.text);
+    if(profile.use_emojis===false)answer=answer.replace(/\p{Extended_Pictographic}/gu,"").replace(/\uFE0F/g,"").trim();
   }catch(error){
     const code=error instanceof NexOpenAIError?error.code:"INTERNAL_ERROR";
     console.warn("nex_openai_preview_unavailable",code);
