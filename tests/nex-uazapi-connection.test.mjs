@@ -174,7 +174,7 @@ test("diagnóstico UAZAPI é read-only, valida token e evita criação se não e
  assert.match(section,/AUTH_REJECTED/);
  assert.doesNotMatch(section,/\/instance\/create|\/instance\/disconnect|\.create\(/);
  const ui=read("src/components/delivery/nex/NexWhatsAppPanel.jsx");
- assert.match(ui,/Diagnosticar UAZAPI/);
+ assert.match(ui,/Verificar conexão/);
  assert.match(ui,/const checked=await call\("diagnose"\)/);
  assert.match(ui,/if\(checked\.diagnostics\?\.code!=="READY"\)throw/);
 });
