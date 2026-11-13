@@ -102,6 +102,16 @@ export async function instanceName(org){
  const hashed=await crypto.subtle.digest("SHA-256",data);
  return "nextdelivery-"+Array.from(new Uint8Array(hashed)).slice(0,12).map(x=>x.toString(16).padStart(2,"0")).join("");
 }
+export function remoteInstanceNamed(payload,instanceName){
+ const desired=String(instanceName||"").toLowerCase().trim();
+ if(!desired)return false;
+ const candidates=[payload,payload?.instances,payload?.items,payload?.list,payload?.data,payload?.data?.instances,payload?.data?.items,payload?.result,payload?.result?.instances];
+ for(const collection of candidates){
+  if(!Array.isArray(collection))continue;
+  if(collection.some(item=>String(item?.name||item?.instance?.name||item?.instanceName||"").trim().toLowerCase()===desired))return true;
+ }
+ return false;
+}
 export function networkErrorKind(error){
  const msg=String(error?.message||"")+" "+String(error?.cause?.message||"")+" "+String(error?.cause?.code||"");
  if(/redirect|location|opaqueredirect/i.test(msg))return "REDIRECT_BLOCKED";
