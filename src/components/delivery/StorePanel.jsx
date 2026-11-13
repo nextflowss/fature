@@ -101,6 +101,21 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
             <h2 className="font-semibold text-white">Dados da loja</h2>
           </div>
           <form onSubmit={(e) => { e.preventDefault(); save.mutate(form); }} className="space-y-3">
+            <section className="rounded-xl border border-cyan-300/15 bg-cyan-300/[0.04] p-3">
+              <h3 className="text-sm font-bold text-white">{profile?"Tipo de negócio":"Primeiro passo: escolha o tipo de negócio"}</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-400">O Next Delivery atende alimentação, lojas de produtos e serviços. O tipo define os recursos e nomes exibidos; nenhuma informação anterior é apagada.</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                {Object.entries(BUSINESS_LABELS).map(([key,label])=><button key={key} type="button" disabled={!canEdit}
+                  aria-pressed={form.business_vertical===key}
+                  onClick={()=>setForm(f=>({...f,business_vertical:key,service_booking_enabled:key==="services"}))}
+                  className={"min-h-12 rounded-xl border px-2.5 py-3 text-xs font-semibold disabled:opacity-50 "+(form.business_vertical===key?"border-cyan-300/50 bg-cyan-300/10 text-cyan-100":"border-white/10 bg-black/20 text-slate-300")}>{label}</button>)}
+              </div>
+              {form.business_vertical&&<div className="mt-3 flex flex-wrap items-center gap-3">
+                <p className="text-xs text-slate-400">Sugestão: {form.business_vertical==="food"?"entrega, retirada e mesa opcional":form.business_vertical==="retail"?"entrega e retirada, sem mesas":"serviços e solicitações de agendamento"}.</p>
+                <button type="button" disabled={!canEdit} onClick={()=>setForm(f=>({...f,...recommendedChannels(f.business_vertical),service_booking_enabled:f.business_vertical==="services"}))}
+                  className="min-h-9 rounded-lg border border-cyan-300/20 px-3 text-xs font-semibold text-cyan-200 disabled:opacity-40">Aplicar canais sugeridos</button>
+              </div>}
+            </section>
             <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Nome de exibição *</label>
