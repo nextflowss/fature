@@ -112,7 +112,7 @@ test("método de pagamento não cadastrado bloqueia produção e simulação avi
  assert.equal(before.stage,"payment");
  const reply=nextCommerceTurn({stage:before.stage,draft:before.draft},"PIX",ctx,"live");
  assert.equal(reply.stage,"payment");
- assert.match(reply.reply,/configurad/);
+ assert.match(reply.reply,/cadastrad/);
  assert.deepEqual(paymentOptions(ctx.store),[]);
 });
 test("token do webhook é HMAC por empresa/instância e configuração preserva outros destinos",async()=>{
@@ -155,7 +155,7 @@ test("webhook exige segredo + token por instância e bloqueia grupos, self e dup
 });
 test("ativação usa webhook da instância, não altera o global nem liga IA ao parear QR",()=>{
  const manager=read("base44/functions/manageNexWhatsApp/entry.ts");
- assert.match(manager,/if\(op==="enable_test"\)/);
+ assert.match(manager,/if\(op==="webhook_state"\|\|op==="enable_test"\|\|op==="enable_live"\)/);
  assert.match(manager,/if\(op==="enable_live"\)/);
  assert.match(manager,/if\(op==="disable_auto"\)/);
  assert.match(manager,/providerJson\(fetch,cfg\.baseUrl,"\/webhook"/);
