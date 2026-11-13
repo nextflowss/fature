@@ -148,6 +148,24 @@ test("consulta backend sobrepõe busca de loja com pedidos sem remover validaç�
  assert.ok(source.indexOf("result.stores = await storesPromise") > source.indexOf('if (section === "goals")'));
  assert.match(source,/resolveOrganization\(base44/);
 });
+test("carregamento demorado informa o usuário e oferece recuperação sem recarregar sozinho",()=>{
+ const loading=read("src/components/delivery/performance/LoadingState.jsx");
+ const boundary=read("src/components/delivery/performance/AppLoadBoundary.jsx");
+ const app=read("src/App.jsx");
+ const dash=read("src/pages/Dashboard.jsx");
+ assert.match(loading,/7000/);
+ assert.match(loading,/O carregamento está demorando mais que o normal/);
+ assert.match(loading,/Recarregar página/);
+ assert.match(loading,/window\.location\.reload\(\)/);
+ assert.match(loading,/clearTimeout\(timer\)/);
+ assert.match(boundary,/getDerivedStateFromError/);
+ assert.match(boundary,/componentDidCatch/);
+ assert.match(boundary,/antes de repetir|Antes de repetir/);
+ assert.match(app,/<AppLoadBoundary>/);
+ assert.match(app,/<LoadingState label="Abrindo a página\.\.\." \/>/);
+ assert.match(dash,/<AppLoadBoundary key=\{section\}>/);
+ assert.match(dash,/<LoadingState label="Carregando dados do Next Delivery\.\.\." \/>/);
+});
 test("logout remove cache temporário de dados de clientes e empresa",()=>{
  const auth=read("src/lib/AuthContext.jsx");
  assert.match(auth,/const logout = \(shouldRedirect = true\) => \{[\s\S]*?queryClientInstance\.clear\(\)/);
