@@ -591,9 +591,11 @@ export default function Dashboard() {
           if (response?.data?.ok) {
             if (section === "goals") {
               const endpointData = response.data;
-              const missingOrders = !Array.isArray(endpointData.orders) || endpointData.orders.length === 0;
-              const missingPayables = !Array.isArray(endpointData.payables) || endpointData.payables.length === 0;
-              const missingGoals = !Array.isArray(endpointData.goals) || endpointData.goals.length === 0;
+              // Empty arrays are valid (new/quiet stores). Do not turn a genuine
+              // zero into three massive fallback reads of up to 5000 orders.
+              const missingOrders = !Array.isArray(endpointData.orders);
+              const missingPayables = !Array.isArray(endpointData.payables);
+              const missingGoals = !Array.isArray(endpointData.goals);
               if (missingOrders || missingPayables || missingGoals) {
                 const [ordersFallback, payablesFallback, goalsFallback] = await Promise.all([
                   missingOrders ? base44.entities.InstaOrder.filter({ organization_id: selectedOrganization }, "-sold_at", 5000) : Promise.resolve(endpointData.orders),
@@ -1812,8 +1814,14 @@ export default function Dashboard() {
                   analyticsCacheRef.current.clear();
                   analyticsLoadedRef.current[analyticsTab] = { key: "", at: 0 };
                   setAnalyticsRefreshToken((value) => value + 1);
-                } else {
+                } else if (needsHistoricalData) {
                   dataQuery.refetch();
+                } else {
+                  // Independent screens refresh their OWN mounted queries, not
+                  // the disabled legacy history query for the whole app.
+                  void queryClientInstance.invalidateQueries({
+                    predicate: (query) => query.isActive() && query.queryKey?.[1] === selectedOrganization && query.queryKey?.[0] !== "flowcontrol-data",
+                  });
                 }
               }} disabled={section === "analytics" ? analyticsLoading : dataQuery.isFetching} aria-label="Atualizar dados" className="flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] text-xs font-semibold text-slate-300 hover:bg-white/[0.06] disabled:opacity-50 sm:h-auto sm:w-auto sm:px-3 sm:py-2">
                 <RefreshCw className={`h-3.5 w-3.5 ${(section === "analytics" ? analyticsLoading : dataQuery.isFetching) ? "animate-spin" : ""}`} /><span className="hidden sm:inline">{(section === "analytics" ? analyticsLoading : dataQuery.isFetching) ? "Sincronizando" : "Atualizar"}</span>
