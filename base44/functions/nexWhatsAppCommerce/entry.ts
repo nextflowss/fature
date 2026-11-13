@@ -76,7 +76,9 @@ async function loadContext(svc,org,phone){
   svc.DeliveryZone.filter({organization_id:org,active:true},{limit:200}),
  ]);
  if(!store)throw new Error("STORE_NOT_CONFIGURED");
- return {store,profile:profile||profileFallback,products:items(products),groups:items(groups),
+ return {store,profile:profile||profileFallback,
+  products:items(products).filter(item=>store.business_vertical==="services"?item.item_kind==="service":item.item_kind!=="service"),
+  groups:items(groups),
   categories:items(categories),zones:items(zones),phone};
 }
 async function persistSession(svc,org,channel,contact,previous,result,requestId,customerLabel){
@@ -100,8 +102,12 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const conversation=await unique(svc.NexCommerceSession,{organization_id:org,channel,contact_key:contact,status:"open"});
  if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||"",sessionId:conversation.id,sent:conversation.last_sent_incoming_id===requestId};
  const ctx=await loadContext(svc,org,phone);
- const stageBefore=conversation?.stage||"start";
- const result=nextCommerceTurn({stage:stageBefore,draft:conversation?.draft||freshDraft()},message,ctx,mode);
+ // Clear an abandoned cart after inactivity; do not keep a checkout state
+ // indefinitely when a customer returns hours or days later.
+ const lastActivity=Date.parse(String(conversation?.last_message_at||""));
+ const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
+ const stageBefore=expired?"start":conversation?.stage||"start";
+ const result=nextCommerceTurn({stage:stageBefore,draft:expired?freshDraft():conversation?.draft||freshDraft()},message,ctx,mode);
  // AI only assists with open-ended questions. A deterministic engine controls
  // product selection, complements, prices, addresses and order creation.
  if(shouldUseOpenAI(stageBefore,result,message)){
