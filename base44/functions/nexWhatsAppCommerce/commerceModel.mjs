@@ -159,20 +159,27 @@ function paymentMethods(store){
  const found=new Set();
  for(const raw of entries){
   const t=normalizeText(raw);
-  if(/\bpix\b/.test(t))found.add("PIX");
-  if(/dinheiro/.test(t))found.add("Dinheiro");
-  if(/cartao|credito|debito/.test(t))found.add("Cartão");
+  if(t==="pix")found.add("PIX");
+  else if(t==="dinheiro")found.add("Dinheiro");
+  else if(t==="cartao de credito")found.add("Cartão de crédito");
+  else if(t==="cartao de debito")found.add("Cartão de débito");
+  else if(t==="cartao")found.add("Cartão"); // old merchant profiles
  }
  return [...found];
 }
 export function paymentOptions(store){return paymentMethods(store);}
 function pickPayment(text,methods){
  const t=normalizeText(text);
- let method="";
- if(/^(1|pix)$/.test(t))method="PIX";
- if(/^(2|dinheiro|especie|cash)$/.test(t))method="Dinheiro";
- if(/^(3|cartao|cartao de credito|cartao de debito|credito|debito)$/.test(t))method="Cartão";
- return methods.includes(method)?method:"";
+ let choice="";
+ if(t==="pix"||t==="1")choice="PIX";
+ else if(t==="dinheiro"||t==="especie"||t==="cash"||t==="2")choice="Dinheiro";
+ else if(t==="cartao de credito"||t==="credito")choice=methods.includes("Cartão de crédito")?"Cartão de crédito":"Cartão";
+ else if(t==="cartao de debito"||t==="debito")choice=methods.includes("Cartão de débito")?"Cartão de débito":"Cartão";
+ else if(t==="cartao"||t==="3"){
+   const available=methods.filter(x=>x.startsWith("Cartão"));
+   if(available.length===1)choice=available[0];
+ }
+ return methods.includes(choice)?choice:"";
 }
 function productOrFeeQuestion(input,ctx){
  const txt=normalizeText(input);
