@@ -143,7 +143,7 @@ export default async function(req:Request):Promise<Response>{
       http_status:Number.isInteger(Number(item.status_code))?Number(item.status_code):null,
       stage:clean(item.stage,40),
       // Provider payload may contain token and personal data: NEVER forward it.
-      category:clean(item.error,120).replace(/https?:\/\/\S+/g,"[endpoint]").replace(/\bsk-[A-Za-z0-9_-]+\b/g,"[redacted]")
+      category:item.status_code?"Erro HTTP ao entregar a mensagem":"Falha de entrega no servidor"
     }));
     return Response.json({...state(),recentErrors:errors});
   }
