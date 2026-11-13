@@ -7,7 +7,7 @@ import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, 
 
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
-import {activeSubscriptions, needsCoreData, sectionDataKey, shouldWarmSection} from "@/components/delivery/performance/sectionLoadModel.mjs";
+import {activeSubscriptions, getClientNetworkHints, needsCoreData, sectionDataKey, shouldWarmSection} from "@/components/delivery/performance/sectionLoadModel.mjs";
 import {prefetchSectionData} from "@/components/delivery/performance/prefetchSectionData.mjs";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
@@ -729,8 +729,7 @@ export default function Dashboard() {
       if (!pending || !shouldWarmSection({
         organizationId: selectedOrganization, ready: true,
         visible: document.visibilityState !== "hidden",
-        online: navigator.onLine, saveData: navigator.connection?.saveData,
-        effectiveType: navigator.connection?.effectiveType,
+        ...getClientNetworkHints(navigator),
       })) return;
       const warmProfile = () => {
         if (!pending) return;
@@ -1752,8 +1751,7 @@ export default function Dashboard() {
       const allowed = shouldWarmSection({
         organizationId: selectedOrganization, ready: true,
         visible: document.visibilityState !== "hidden",
-        online: navigator.onLine, saveData: navigator.connection?.saveData,
-        effectiveType: navigator.connection?.effectiveType,
+        ...getClientNetworkHints(navigator),
       });
       if (!allowed) return;
       void sectionModules[id]?.().catch(() => null);
@@ -1766,11 +1764,9 @@ export default function Dashboard() {
       const range = id === "finance" ? { start: last30 < monthStart ? last30 : monthStart, end: today } : {};
       void prefetchSectionData({
         queryClient: queryClientInstance,
-        invoke: (...args) => base44.functions.invoke(...args),
+        invoke: (name, payload) => base44.functions.invoke(name, payload),
         organizationId: selectedOrganization, section: id, range,
-        visible: document.visibilityState !== "hidden", online: navigator.onLine,
-        saveData: navigator.connection?.saveData,
-        effectiveType: navigator.connection?.effectiveType,
+        visible: document.visibilityState !== "hidden", ...getClientNetworkHints(navigator),
       });
     }, 260);
   };
@@ -1778,7 +1774,7 @@ export default function Dashboard() {
   const navigateFromMenu = (id) => {
     window.clearTimeout(navWarmTimer.current);
     const toggle = document.getElementById("next-delivery-mobile-menu");
-    if (toggle) toggle.checked = false;
+    if (toggle instanceof HTMLInputElement) toggle.checked = false;
     if (section === id) return;
     if (id !== "orders") setOrdersLegacyVisible(false);
     // Let the native drawer close paint first; then switch the heavy dashboard section.
