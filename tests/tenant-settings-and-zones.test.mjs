@@ -103,7 +103,9 @@ test("delivery zones show selectable regions and an updated cost in customer che
   assert.match(fn,/delivery_zone_id/);
   assert.match(fn,/zonesRequired/);
   assert.match(fn,/zones\.map\(zone=>/);
-  assert.match(fn,/selectedZone\?\.fee/);
+  assert.match(fn,/selectedZone\?Number\(selectedZone\.fee\):null/);
+  assert.match(fn,/grandTotal=deliveryFee===null\?null/);
+  assert.match(fn,/Formas de pagamento não configuradas/);
   assert.match(fn,/show_order_notes!==false/);
 });
 test("paused last region cannot silently re-enable delivery from default rate",()=>{
