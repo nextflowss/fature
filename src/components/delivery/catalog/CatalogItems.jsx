@@ -138,7 +138,8 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
             <label className="block text-xs text-slate-400 sm:col-span-2">Nome *<input autoFocus required maxLength={180} value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))} placeholder={isService?"Ex.: Corte masculino":"Ex.: Hambúrguer artesanal"} className={field+" mt-1"}/></label>
             <label className="block text-xs text-slate-400 sm:col-span-2">Descrição<textarea rows={2} maxLength={2000} value={draft.description} onChange={e=>setDraft(d=>({...d,description:e.target.value}))} placeholder="Ingredientes e descrição..." className={field+" mt-1 resize-none"}/></label>
             <label className="block text-xs text-slate-400">Preço-base (R$) *<input required type="number" step="0.01" min="0" value={draft.price} onChange={e=>setDraft(d=>({...d,price:e.target.value}))} className={field+" mt-1"}/></label>
-            <label className="block text-xs text-slate-400">Custo adicional por unidade (R$)<input type="number" step="0.01" min="0" value={draft.cost} onChange={e=>setDraft(d=>({...d,cost:e.target.value}))} className={field+" mt-1"}/></label>
+            <label className="block text-xs text-slate-400">Custo por {isService?"atendimento":"unidade"} (R$)<input type="number" step="0.01" min="0" value={draft.cost} onChange={e=>setDraft(d=>({...d,cost:e.target.value}))} className={field+" mt-1"}/></label>
+            {isService&&<label className="block text-xs text-slate-400">Duração estimada (minutos)<input required type="number" min="10" max="480" step="5" value={draft.service_duration_minutes} onChange={e=>setDraft(d=>({...d,service_duration_minutes:e.target.value}))} className={field+" mt-1"}/></label>}
             <label className="block text-xs text-slate-400">Grupo<select value={draft.category_id} onChange={e=>setDraft(d=>({...d,category_id:e.target.value}))} className={field+" mt-1"}><option value="">Sem grupo</option>{groups.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
             <label className="block text-xs text-slate-400">Ordem<input type="number" value={draft.sort_order} onChange={e=>setDraft(d=>({...d,sort_order:e.target.value}))} className={field+" mt-1"}/></label>
           </div>
@@ -155,13 +156,13 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
             <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={draft.featured} onChange={e=>setDraft(d=>({...d,featured:e.target.checked}))} className="accent-cyan-400"/>Destaque</label>
             <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={draft.active} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))} className="accent-cyan-400"/>Item ativo</label>
           </div>
-          <section className="space-y-3 rounded-xl border border-white/10 bg-[#0d1119] p-3">
+          {!isService&&<section className="space-y-3 rounded-xl border border-white/10 bg-[#0d1119] p-3">
             <h4 className="flex items-center gap-2 text-xs font-semibold text-slate-200"><Package className="h-4 w-4 text-cyan-300"/>Estoque do produto</h4>
             <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={draft.stock_enabled} onChange={e=>setDraft(d=>({...d,stock_enabled:e.target.checked}))} className="accent-cyan-400"/>Controlar unidades prontas em estoque</label>
             {draft.stock_enabled&&<div className="grid grid-cols-2 gap-3"><label className="block text-xs text-slate-400">Saldo atual<input disabled value={draft.stock_quantity} className={field+" mt-1 opacity-65"}/></label><label className="block text-xs text-slate-400">Avisar com estoque igual ou abaixo de<input type="number" min="0" step="1" value={draft.min_stock_alert} onChange={e=>setDraft(d=>({...d,min_stock_alert:e.target.value}))} className={field+" mt-1"}/></label></div>}
             <p className="text-[11px] leading-5 text-slate-500">Entradas e saídas de estoque são feitas na aba Estoque, com registro no histórico. Não edite o saldo neste formulário.</p>
-          </section>
-          <section className="space-y-3 rounded-xl border border-white/10 bg-[#0d1119] p-3">
+          </section>}
+          {!isService&&<section className="space-y-3 rounded-xl border border-white/10 bg-[#0d1119] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="flex items-center gap-2 text-xs font-semibold text-slate-200"><Beaker className="h-4 w-4 text-cyan-300"/>Ficha técnica — matéria-prima por 1 unidade</h4><button type="button" disabled={!ingredients.length} onClick={()=>setDraft(d=>({...d,recipe_ingredients:[...d.recipe_ingredients,{ingredient_id:"",quantity:1}]}))} className="text-xs font-semibold text-cyan-300 disabled:opacity-40">+ Ingrediente</button></div>
             {!ingredients.length&&<p className="text-xs text-amber-200">Cadastre matérias-primas na aba Matéria-prima para usar a ficha técnica.</p>}
             {(draft.recipe_ingredients||[]).map((row,index)=><div key={index} className="grid grid-cols-[minmax(0,1fr)_100px_28px] items-end gap-2">
@@ -170,8 +171,8 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
               <button type="button" onClick={()=>setDraft(d=>({...d,recipe_ingredients:d.recipe_ingredients.filter((_,i)=>i!==index)}))} title="Remover ingrediente da ficha" className="mb-2 text-rose-300"><X className="h-4 w-4"/></button>
             </div>)}
             {recipeRows?.rows.length>0&&<div className="rounded-lg bg-cyan-400/5 p-3 text-[11px] text-slate-300"><p>Custo estimado de ingredientes por unidade: <strong className="text-cyan-200">{currency.format(recipeRows.cost)}</strong></p><p className="mt-1">Capacidade teórica pelo saldo atual: <strong className="text-white">{recipeRows.max_units??"—"} unidade(s)</strong></p><p className="mt-1 text-slate-500">A ficha técnica calcula consumo e custo; a baixa por venda ainda exige movimentação confirmada.</p></div>}
-          </section>
-          <p className="text-[11px] text-slate-500">Complementos são vinculados na aba Complementos e poderão ser reutilizados em vários itens.</p>
+          </section>}
+          <p className="text-[11px] text-slate-500">{isService?"O agendamento será solicitado pelo catálogo público e precisará de confirmação da empresa.":"Complementos são vinculados na aba Complementos e poderão ser reutilizados em vários itens."}</p>
           <div className="sticky bottom-0 flex gap-2 border-t border-white/10 bg-[#151923] pt-3"><button disabled={saving||uploading||!canEdit} type="submit" className="min-h-11 flex-1 rounded-xl bg-cyan-300 px-4 text-sm font-bold text-slate-950 disabled:opacity-40">{saving?"Salvando...":"Salvar item"}</button><button type="button" onClick={()=>setDraft(null)} className="rounded-xl border border-white/10 px-4 text-xs text-slate-300">Cancelar</button></div>
         </form>
       </div>
