@@ -40,7 +40,7 @@ test("O painel WhatsApp é por empresa e exige permissão antes de montar",()=>{
 
 test("Dashboard monta a nova aba como componente com ErrorBoundary, evitando hooks condicionais",()=>{
   const dashboard=read("src/pages/Dashboard.jsx");
-  assert.match(dashboard,/import IntegrationsWorkspace from/);
+  assert.match(dashboard,/const IntegrationsWorkspace = lazy\(\(\) => import\("@\/components\/delivery\/IntegrationsWorkspace"\)\)/);
   assert.match(dashboard,/integration: \(\) => <SettingsErrorBoundary/);
   assert.match(dashboard,/<IntegrationsWorkspace organizationId=\{selectedOrganization\}/);
   assert.doesNotMatch(dashboard,/integration:\s*renderIntegration[,}]/);
