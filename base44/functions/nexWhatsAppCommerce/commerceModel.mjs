@@ -116,9 +116,12 @@ function cartText(draft,ctx){
 }
 function suggestUpsell(draft,ctx){
  const inCart=new Set(draft.cart.map(i=>String(i.product_id)));
- const candidate=ctx.products.find(p=>!inCart.has(String(p.id))&&p.featured===true&&activeGroups(ctx.groups,p.id).every(g=>Number(g.min_select||0)===0));
- if(!candidate)return null;
- return candidate;
+ const eligible=ctx.products.filter(p=>!inCart.has(String(p.id))&&activeGroups(ctx.groups,p.id).every(g=>Number(g.min_select||0)===0));
+ if(!eligible.length)return null;
+ const categories=new Map((ctx.categories||[]).map(c=>[String(c.id),normalizeText(c.name)]));
+ // Prefer products the manager featured; otherwise a small beverage or dessert.
+ const supplementary=eligible.filter(p=>/bebidas|sucos|sobremesas|doces|refrigerantes/.test(categories.get(String(p.category_id))||""));
+ return eligible.find(p=>p.featured===true)||supplementary.sort((a,b)=>Number(a.price)-Number(b.price))[0]||null;
 }
 function findZone(text,zones){
  const t=normalizeText(text);
