@@ -197,7 +197,7 @@ export default function NexWhatsAppPanel({organizationId}){
        <span>Comunicação: {diagnostics.providerReachable?"alcançável":"não confirmada"}</span>
      </div>
    </section>}
-   {data?.warning&&<p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{data.warning}</p>
+   {data?.warning&&<p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{data.warning}</p>}
    {data?.connection?.lastError&&<p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">Última falha: {data.connection.lastError}</p>}
    <div className="flex flex-wrap gap-2">
      <button disabled={Boolean(busy)||loading||!data} onClick={diagnose} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 disabled:opacity-40">
