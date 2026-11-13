@@ -4,6 +4,11 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Pre-bundle deps added after startup (e.g. qrcode.react) so the dev/preview
+  // server never serves a module it cannot yet resolve (module failed to load 500).
+  optimizeDeps: {
+    include: ['qrcode.react'],
+  },
   plugins: [
     base44({
       // Support for legacy code that imports the base44 SDK with @/integrations, @/entities, etc.
