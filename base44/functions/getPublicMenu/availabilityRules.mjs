@@ -2,6 +2,7 @@
  * Online self-service channels. A closing applies to NEW public orders only.
  * It does not stop the internal POS, kitchen, or third-party delivery platforms.
  */
+import {isWithinOpeningHours} from "./openingHoursModel.mjs";
 export const EMPTY_SCHEDULE = "1970-01-01T00:00:00.000Z";
 export const VALID_CLOSURES = ["open","delivery","all"];
 export const SCHEDULE_MODES = ["delivery","all"];
@@ -12,7 +13,8 @@ export function effectiveChannels(profile, now=Date.now()) {
   const scheduledValid=SCHEDULE_MODES.includes(scheduled)&&Number.isFinite(start)&&start>Date.parse(EMPTY_SCHEDULE);
   const scheduledActive=scheduledValid && now>=start;
   const mode=scheduledActive?scheduled:(VALID_CLOSURES.includes(rawMode)?rawMode:"open");
-  const masterOpen=profile?.is_open!==false;
+  const outsideHours=!isWithinOpeningHours(profile,now);
+  const masterOpen=profile?.is_open!==false&&!outsideHours;
   const delivery=masterOpen&&mode==="open"&&profile?.accept_delivery!==false;
   const pickup=masterOpen&&mode!=="all"&&profile?.accept_pickup!==false;
   const table=masterOpen&&mode!=="all"&&profile?.accept_dine_in===true;
@@ -21,7 +23,7 @@ export function effectiveChannels(profile, now=Date.now()) {
     any:delivery||pickup||table,scheduled:scheduledValid,
     scheduledActive,scheduledMode:scheduledValid?scheduled:null,
     scheduledAt:scheduledValid?new Date(start).toISOString():null,
-    reason:String(profile?.closure_reason||"").slice(0,180),
+    outsideHours,reason:String(profile?.closure_reason||"").slice(0,180),
   };
 }
 export function normalizeCompanySlug(name) {
