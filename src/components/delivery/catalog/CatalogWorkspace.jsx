@@ -40,6 +40,10 @@ function CatalogContent({selectedOrganization,currentUser}) {
   const [pauseBusy,setPauseBusy]=useState(false);
   const canEdit=currentUser?.role==="admin";
   const org=selectedOrganization;
+  const profile=useQuery({queryKey:["store-profile",org],enabled:!!org,
+   queryFn:async()=>asArray(await base44.entities.StoreProfile.filter({organization_id:org},{limit:2}))[0]||null,staleTime:60000});
+  const serviceMode=profile.data?.business_vertical==="services";
+  const catalogTitle=serviceMode?"Serviços":profile.data?.business_vertical==="retail"?"Catálogo":"Cardápio";
   const groups=useQuery({
     queryKey:["product-categories",org],enabled:!!org,
     queryFn:async()=>asArray(await base44.entities.ProductCategory.filter({organization_id:org},{sort:"sort_order",limit:200})),
@@ -97,7 +101,7 @@ function CatalogContent({selectedOrganization,currentUser}) {
   const onOpenComplements=productId=>{setFocusProductId(productId);setTab("complements");};
   return <div className="space-y-4 text-slate-100">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="text-xl font-extrabold text-white sm:text-2xl">Cardápio</h2><p className="mt-1 text-xs text-slate-400">Organize seus grupos, itens, complementos, pausas e estoque em um só lugar.</p></div>
+      <div><h2 className="text-xl font-extrabold text-white sm:text-2xl">{catalogTitle}</h2><p className="mt-1 text-xs text-slate-400">{serviceMode?"Cadastre serviços, preços e duração para pedidos de agendamento.":"Organize seus grupos, itens, complementos, pausas e estoque em um só lugar."}</p></div>
       <button onClick={refresh} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#151923] px-4 text-xs font-semibold text-slate-300 disabled:opacity-40"><RefreshCw className="h-4 w-4"/>Atualizar cardápio</button>
     </div>
     {!org&&<div className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm text-amber-200">Selecione uma empresa para gerenciar o cardápio.</div>}
@@ -112,7 +116,7 @@ function CatalogContent({selectedOrganization,currentUser}) {
       ].map(entry=><div key={entry.label} className="rounded-2xl border border-white/10 bg-[#151923] p-3 sm:p-4"><div className="flex items-center justify-between"><p className="text-[11px] font-medium text-slate-400">{entry.label}</p><entry.icon className={"h-4 w-4 "+entry.color}/></div><p className="mt-2 text-2xl font-extrabold text-white">{entry.count}</p></div>)}
     </div>}
     <nav aria-label="Gerenciamento do cardápio" className="flex min-w-0 flex-wrap gap-2 rounded-2xl border border-white/10 bg-[#151923] p-2">
-      {tabs.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={tab===item.id?"page":undefined} className={"flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:px-4 "+(tab===item.id?"bg-cyan-300 text-[#08242b] shadow-lg shadow-cyan-950/10":"bg-[#0d1119] text-slate-400 hover:bg-white/5 hover:text-white")}>
+      {tabs.filter(item=>!serviceMode||!["stock","ingredients"].includes(item.id)).map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={tab===item.id?"page":undefined} className={"flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:px-4 "+(tab===item.id?"bg-cyan-300 text-[#08242b] shadow-lg shadow-cyan-950/10":"bg-[#0d1119] text-slate-400 hover:bg-white/5 hover:text-white")}>
         <item.icon className="h-4 w-4"/>{item.label}
       </button>)}
     </nav>
@@ -125,7 +129,7 @@ function CatalogContent({selectedOrganization,currentUser}) {
     {canEdit===false&&<p className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-xs text-amber-200">Acesso de consulta. Somente administradores podem cadastrar, pausar ou movimentar estoque.</p>}
     {!loading&&<div className="min-w-0">
       {tab==="groups"&&<CatalogGroups organizationId={org} groups={categoryRows} products={productRows} canEdit={canEdit} onPause={onPause} onOpenItems={onOpenItems} onRefresh={refresh}/>}
-      {tab==="items"&&<CatalogItems organizationId={org} groups={categoryRows} products={productRows} ingredients={ingredientRows} complements={complementRows} canEdit={canEdit} selectedGroup={selectedGroup} setSelectedGroup={setSelectedGroup} onChanged={refresh} onPause={onPause} onOpenComplements={onOpenComplements} onOpenStock={()=>setTab("stock")}/>}
+      {tab==="items"&&<CatalogItems isService={serviceMode} organizationId={org} groups={categoryRows} products={productRows} ingredients={ingredientRows} complements={complementRows} canEdit={canEdit} selectedGroup={selectedGroup} setSelectedGroup={setSelectedGroup} onChanged={refresh} onPause={onPause} onOpenComplements={onOpenComplements} onOpenStock={()=>setTab("stock")}/>}
       {tab==="complements"&&<div className="space-y-3"><p className="rounded-xl border border-white/10 bg-[#151923] p-3 text-xs text-slate-400">{focusProductId?"Vincule uma lista ao item selecionado no formulário de complementos.":"Crie listas reutilizáveis de adicionais, sabores e opcionais. Você pode pausar opções individualmente."}</p><ComplementGroupsPanel organizationId={org} products={productRows} canEdit={canEdit} focusProductId={focusProductId} onSaved={refresh}/></div>}
       {tab==="pauses"&&<CatalogPauses categories={categoryRows} products={productRows} groups={complementRows} canEdit={canEdit} onPause={onPause} onRefresh={refresh} busy={pauseBusy}/>}
       {tab==="stock"&&<CatalogStock organizationId={org} mode="products" products={productRows} ingredients={ingredientRows} canEdit={canEdit} onChanged={refresh}/>}
