@@ -57,7 +57,10 @@ export async function handleRequest(req: Request) {
     const range = normalizeRange(body, section);
     const orderQuery: any = { organization_id: organizationId };
     if (!body?.all_history) orderQuery.sold_at = { $gte: startIso(range.start), $lte: endIso(range.end) };
-    const orders = await entities.InstaOrder.filter(orderQuery, "-sold_at", 5000).catch(() => []);
+    // A failed main query is NOT equivalent to an empty store. Return a real
+    // error so the client can use its tenant-scoped fallback without showing
+    // an incorrect zero-revenue dashboard.
+    const orders = await entities.InstaOrder.filter(orderQuery, "-sold_at", 5000);
     const orderIds = (Array.isArray(orders) ? orders : []).map((row: any) => clean(row.order_id, 120)).filter(Boolean);
     const storesPromise = entities.Store.filter({ organization_id: organizationId }, "-last_webhook_at", 10).catch(() => []);
 
