@@ -50,7 +50,7 @@ export function providerError(status, code = "") {
 }
 export async function requestOpenAI({ key, model, instructions, history = [], message, maxOutputTokens = 350, fetchImpl = fetch }) {
  if (!hasApiKey(key)) throw new NexOpenAIError("OPENAI_NOT_CONFIGURED",
-  "Configure a chave NEXTDELIVERY_OPENAI_API_KEY em Segredos do aplicativo, na Base44.");
+  "O administrador precisa configurar a chave de integração NEXTDELIVERY_OPENAI_API_KEY nas configurações seguras do Next Delivery.");
  const system = String(instructions || "").trim().slice(0,12000);
  const userText = String(message || "").trim().slice(0,1500);
  if (!system || !userText) throw new NexOpenAIError("OPENAI_INPUT", "Contexto da solicitação incompleto.",400);
