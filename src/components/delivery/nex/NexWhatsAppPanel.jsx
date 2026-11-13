@@ -54,7 +54,7 @@ export default function NexWhatsAppPanel({organizationId}){
  const fetching=useRef(false);
  const call=useCallback(async(operation,extra={})=>{
    const res=await base44.functions.invoke("manageNexWhatsApp",{organization_id:organizationId,operation,...extra});
-   if(res.data?.ok!==true)throw new Error(res.data?.error||"A UAZAPI não confirmou a operação.");
+   if(res.data?.ok!==true)throw new Error(res.data?.error||"Não foi possível confirmar a operação no WhatsApp.");
    return res.data;
  },[organizationId]);
  const load=useCallback(async(silent=false)=>{
@@ -125,7 +125,7 @@ export default function NexWhatsAppPanel({organizationId}){
      // Never create an instance before a read-only check of host and admin token.
      const checked=await call("diagnose");
      setDiagnostics(checked.diagnostics||null);
-     if(checked.diagnostics?.code!=="READY")throw new Error(checked.diagnostics?.message||"A UAZAPI ainda não está pronta para criar instâncias.");
+     if(checked.diagnostics?.code!=="READY")throw new Error(checked.diagnostics?.message||"A conexão ainda não está pronta para cadastrar números.");
      const created=await call("provision");
      setData(created);
      const result=await call("connect",{mode:"qr"});
@@ -150,7 +150,7 @@ export default function NexWhatsAppPanel({organizationId}){
      <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
        <div className="shrink-0 rounded-xl bg-emerald-400/10 p-2.5 text-emerald-300"><MessageCircle className="h-5 w-5"/></div>
        <div className="min-w-0"><h3 className="text-sm font-bold text-white sm:text-base">Conexão do WhatsApp</h3>
-         <p className="mt-1 max-w-xl text-xs leading-5 text-slate-400">Uma instância UAZAPI exclusiva para esta empresa. O pareamento é feito por QR Code ou código, sem compartilhar tokens.</p>
+         <p className="mt-1 max-w-xl text-xs leading-5 text-slate-400">Conecte o número da empresa por QR Code ou código. O acesso é exclusivo desta empresa e suas credenciais ficam protegidas.</p>
        </div>
      </div>
      {loading?<span className="text-xs text-slate-400">Verificando...</span>:
@@ -160,16 +160,16 @@ export default function NexWhatsAppPanel({organizationId}){
    </header>
    {!data&&!loading&&<button onClick={()=>void load()} className="min-h-10 rounded-xl border border-white/10 px-4 text-xs text-slate-200">Consultar conexão</button>}
    {data&&!canProvision&&!hasInstance&&<div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-6 text-amber-200">
-     A conexão automática ainda precisa ser habilitada pelo administrador da plataforma: servidor UAZAPI, token administrativo e chave de criptografia. O cliente não precisa preencher essas credenciais.
+     A conexão do WhatsApp ainda precisa ser habilitada pelo administrador do Next Delivery. Nenhuma credencial técnica precisa ser preenchida nesta tela.
    </div>}
    {hasInstance&&<div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
-     <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-2.5 sm:p-3"><p className="text-[11px] text-slate-400">Provedor</p><p className="mt-1 text-sm font-bold text-white">UAZAPI</p></div>
+     <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-2.5 sm:p-3"><p className="text-[11px] text-slate-400">Canal</p><p className="mt-1 text-sm font-bold text-white">WhatsApp</p></div>
      <div className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-2.5 sm:p-3"><p className="text-[11px] text-slate-400">Número</p><p className="mt-1 truncate text-sm font-bold text-white">{data.connection.numberLast4?"Final "+data.connection.numberLast4:"Aguardando pareamento"}</p></div>
      <div className="col-span-2 min-w-0 rounded-xl border border-white/10 bg-black/20 p-2.5 sm:col-span-1 sm:p-3"><p className="text-[11px] text-slate-400">Instância</p><p className="mt-1 truncate text-sm font-bold text-white" title={data.connection.instanceName}>{data.connection.instanceName||"—"}</p></div>
    </div>}
    {!hasInstance&&canProvision&&<div className="rounded-xl border border-white/10 bg-black/20 p-4">
      <p className="text-sm font-semibold text-white">Conectar o número desta empresa</p>
-     <p className="mt-1 text-xs leading-5 text-slate-400">Cria uma instância nova no servidor UAZAPI e gera o QR Code para conectar seu WhatsApp Business.</p>
+     <p className="mt-1 text-xs leading-5 text-slate-400">Prepara uma conexão exclusiva para esta empresa e gera o QR Code para conectar seu WhatsApp.</p>
      <button disabled={Boolean(busy)||loading} onClick={startNew} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-xs font-bold text-slate-950 disabled:opacity-40"><QrCode className="h-4 w-4"/>{busy==="provision"?"Preparando instância...":"Conectar WhatsApp"}</button>
    </div>}
    {hasInstance&&!connected&&<div className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
@@ -186,15 +186,15 @@ export default function NexWhatsAppPanel({organizationId}){
    </div>}
    {connected&&<div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-xs leading-6 text-emerald-100">
      <p className="flex items-center gap-2 font-bold"><Smartphone className="h-4 w-4"/>Número pareado com sucesso</p>
-     <p className="mt-1">A sessão está conectada à UAZAPI. {data?.webhookMode==="live"?"O atendimento está ativo para clientes.":data?.webhookMode==="test"?"A automação está limitada ao número de teste autorizado.":"O número está pareado, mas as respostas automáticas ainda estão desativadas. Configure o webhook no bloco abaixo."}</p>
+     <p className="mt-1">Seu número está conectado ao WhatsApp. {data?.webhookMode==="live"?"O atendimento está ativo para clientes.":data?.webhookMode==="test"?"A automação está limitada ao número de teste autorizado.":"O número está pareado, mas as respostas automáticas ainda estão desativadas. Configure o webhook no bloco abaixo."}</p>
    </div>}
    {connected&&<WhatsAppAutomationPanel organizationId={organizationId} connection={data} onConnectionChange={setData}/>}
    {diagnostics&&<section role="status" aria-live="polite" className={"rounded-xl border p-3 text-xs leading-5 "+(diagnostics.code==="READY"?"border-emerald-400/25 bg-emerald-400/5":"border-amber-400/25 bg-amber-400/5")}>
-     <p className={"font-bold "+(diagnostics.code==="READY"?"text-emerald-200":"text-amber-200")}>Diagnóstico UAZAPI: {diagnostics.code==="READY"?"Conexão validada":"Atenção — "+diagnostics.code}</p>
+     <p className={"font-bold "+(diagnostics.code==="READY"?"text-emerald-200":"text-amber-200")}>Diagnóstico da conexão: {diagnostics.code==="READY"?"Conexão validada":"Atenção — "+diagnostics.code}</p>
      <p className="mt-1 text-slate-200">{diagnostics.message}</p>
      <div className="mt-2 grid grid-cols-1 gap-1 text-[11px] text-slate-300 sm:grid-cols-2">
        <span>Servidor: {diagnostics.baseUrlValid&&diagnostics.targetMatchesPanel?"correto":"verificar URL"}</span>
-       <span>Admin Token: {diagnostics.adminAuthenticated?"autenticado":diagnostics.code==="AUTH_REJECTED"?"recusado pela UAZAPI":diagnostics.adminTokenPresent?"ainda não validado":"não configurado"}</span>
+       <span>Admin Token: {diagnostics.adminAuthenticated?"autenticado":diagnostics.code==="AUTH_REJECTED"?"recusado pelo serviço":diagnostics.adminTokenPresent?"ainda não validado":"não configurado"}</span>
        <span>Chave criptográfica: {diagnostics.encryptionKeyValid&&diagnostics.encryptionKeyDistinct?"independente e válida":"corrigir"}</span>
        <span>Comunicação: {diagnostics.providerReachable?"alcançável":"não confirmada"}</span>
      </div>
@@ -203,7 +203,7 @@ export default function NexWhatsAppPanel({organizationId}){
    {data?.connection?.lastError&&<p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">Última falha: {data.connection.lastError}</p>}
    <div className="flex flex-wrap gap-2">
      <button disabled={Boolean(busy)||loading||!data} onClick={diagnose} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 disabled:opacity-40">
-       <ShieldCheck className="h-4 w-4"/>{busy==="diagnose"?"Verificando...":"Diagnosticar UAZAPI"}
+       <ShieldCheck className="h-4 w-4"/>{busy==="diagnose"?"Verificando...":"Verificar conexão"}
      </button>
      <button disabled={Boolean(busy)||loading||!data} onClick={()=>void refresh(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-semibold text-slate-200 disabled:opacity-40">
        <RefreshCcw className={"h-4 w-4 "+(busy==="refresh"?"animate-spin":"")}/>Atualizar status
