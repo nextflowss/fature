@@ -42,6 +42,13 @@ const sectionModules = {
   kitchen: () => import("@/components/delivery/kitchen/KitchenPanel"),
 };
 
+// Stable fallback: independent pages must not rebuild historical arrays on
+// every keystroke, modal toggle or real-time update in their own components.
+const EMPTY_CORE_DATA = Object.freeze({
+  stores: [], orders: [], customers: [], items: [], payments: [], events: [],
+  history: [], snapshots: [], payables: [], goals: [], credentials: [],
+});
+
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric",
@@ -741,7 +748,7 @@ export default function Dashboard() {
     };
   }, [section, selectedOrganization, accessQuery.isLoading, dataQuery.data]);
 
-  const rawData = dataQuery.data || { stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [] };
+  const rawData = dataQuery.data || EMPTY_CORE_DATA;
   // IMPORTANT: keep the scoped arrays referentially stable. Previously every
   // harmless UI render (including opening the mobile menu) rebuilt every array,
   // invalidating all downstream useMemo calculations over thousands of rows.
