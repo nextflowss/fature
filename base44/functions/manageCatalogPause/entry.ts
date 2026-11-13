@@ -15,7 +15,9 @@ export default async function(req:Request):Promise<Response> {
     const base44=createClientFromRequest(req);
     const user=await base44.auth.me().catch(()=>null);
     if(!user)return json({error:"Entre na conta."},401);
-    if(user.role!=="admin")return json({error:"Operação restrita a administradores."},403);
+    // Only the actual company owner (or superadmin) may manage catalog availability.
+    // Staff POS permissions are not sufficient to change the public catalog.
+    const isAdmin=user.role==="admin";
     const raw=await req.text();
     if(raw.length>3500)return json({error:"Solicitação muito grande."},413);
     let body;
@@ -24,6 +26,12 @@ export default async function(req:Request):Promise<Response> {
       id=String(body.id||""),optionId=String(body.option_id||""),expected=String(body.expected_updated_date||"");
     if(!org||org.length>120||!id||id.length>100||!expected||!["category","product","complement","option"].includes(kind)||!["resume","1h","3h","indefinite"].includes(action))
       return json({error:"Parâmetros inválidos."},400);
+    if(!isAdmin){
+     const members=rows(await base44.asServiceRole.entities.TenantMembership.filter({
+      organization_id:org,user_email:String(user.email||"").trim().toLowerCase(),access_role:"owner",active:true
+     },{limit:2}));
+     if(members.length!==1)return json({error:"Somente o proprietário pode alterar a disponibilidade do catálogo."},403);
+    }
     const entity=kind==="category"?base44.asServiceRole.entities.ProductCategory:kind==="product"?base44.asServiceRole.entities.Product:base44.asServiceRole.entities.ComplementGroup;
     const record=rows(await entity.filter({organization_id:org,id},{limit:1}))[0];
     if(!record)return json({error:"Registro não localizado nesta empresa."},404);
