@@ -166,7 +166,10 @@ test("webhook exige segredo + token por instância e bloqueia grupos, self e dup
  assert.match(handler,/if\(reply\.duplicate&&reply\.sent\)return ok/);
  assert.match(handler,/last_sent_incoming_id:id/);
  assert.match(handler,/msg\.fromMe===true\|\|msg\.wasSentByApi===true\|\|msg\.isGroup===true/);
- assert.match(handler,/if\(conn\.automation_mode==="test"&&senderPhone!==number\(conn\.test_phone\)\)/);
+ assert.match(handler,/if\(conn\.automation_mode==="test"&&!matchesTestPhone\(senderPhone,conn\.test_phone\)\)/);
+ assert.match(handler,/long\.slice\(5\)===short\.slice\(4\)/);
+ assert.match(handler,/last_sent_incoming_id/);
+ assert.match(handler,/Math\.abs\(now-ts\)<12\*60\*1000/);
  assert.match(handler,/providerJson\(fetch,cfg\.baseUrl,"\/send\/text"/);
 });
 test("ativação usa webhook da instância, não altera o global nem liga IA ao parear QR",()=>{
