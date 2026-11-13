@@ -3,7 +3,7 @@ export const CALLBACK_ORIGIN = "https://nextdeliverycontrol.base44.app";
 export const CALLBACK_PATH = "/functions/nexWhatsAppCommerce";
 export async function webhookKey(secret,conn,organization){
  const encoder=new TextEncoder();
- const key=await crypto.subtle.importKey("raw",encoder.encode(secret),"HMAC",false,["sign"]);
+ const key=await crypto.subtle.importKey("raw",encoder.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  const signature=await crypto.subtle.sign("HMAC",key,encoder.encode("nextdelivery:nex:wa:v1:"+organization+":"+conn.id));
  return Array.from(new Uint8Array(signature)).map(n=>n.toString(16).padStart(2,"0")).join("");
 }
