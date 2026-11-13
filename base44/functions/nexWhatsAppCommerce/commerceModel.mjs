@@ -12,6 +12,17 @@ const isNo = text=>/^(nao|n|2|pular|sem|dispenso|agora nao|sem complemento|sem a
 const validMoney = value => Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=100000;
 const line = arr=>arr.filter(Boolean).join("\n");
 
+export function shouldUseOpenAI(stageBefore,turn,incoming){
+ // AI is a fallback for open-ended questions, never a checkout decision maker.
+ const stage=String(stageBefore||"start");
+ const message=normalizeText(incoming).slice(0,350);
+ if(!["start","product","cart"].includes(stage)||turn?.shouldCreate===true)return false;
+ const isQuestion=/\?|^(qual|quais|o que|como|voce|me indica|me recomenda|tem alguma sugestao|sugere)/.test(message);
+ const guidedMiss=String(turn?.reply||"").startsWith("Não encontrei esse item")||
+   String(turn?.reply||"").startsWith("Quer *adicionar* algum produto");
+ return isQuestion&&guidedMiss&&["product","cart"].includes(turn?.stage);
+}
+
 export function freshDraft(){
  return {cart:[],pending:null,complement_index:0,channel:"",zone_id:"",district:"",street:"",number:"",
   reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",request_id:""};
