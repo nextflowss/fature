@@ -91,14 +91,25 @@ export function serverConfig(env){
  }catch{}
  const adminToken=plain(env("NEXTDELIVERY_UAZAPI_ADMIN_TOKEN"),4000);
  const encryptionKey=plain(env("NEXTDELIVERY_WHATSAPP_TOKEN_KEY"),4000);
- return {baseUrl,adminToken,encryptionKey,
+ // The platform admin token MUST NOT double as the AES-GCM encryption key.
+ const keyDistinct=Boolean(adminToken&&encryptionKey&&adminToken!==encryptionKey);
+ return {baseUrl,adminToken,encryptionKey,keyDistinct,
   serverConfigured:!!baseUrl,
-  provisioningConfigured:!!(baseUrl&&adminToken&&encryptionKey.length>=32)};
+  provisioningConfigured:!!(baseUrl&&adminToken&&encryptionKey.length>=32&&keyDistinct)};
 }
 export async function instanceName(org){
  const data=new TextEncoder().encode(String(org));
  const hashed=await crypto.subtle.digest("SHA-256",data);
  return "nextdelivery-"+Array.from(new Uint8Array(hashed)).slice(0,12).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+export function networkErrorKind(error){
+ const msg=String(error?.message||"")+" "+String(error?.cause?.message||"")+" "+String(error?.cause?.code||"");
+ if(/redirect|location|opaqueredirect/i.test(msg))return "REDIRECT_BLOCKED";
+ if(/TimeoutError|AbortError|timed?\s*out|ETIMEDOUT|deadline/i.test(msg)||["TimeoutError","AbortError"].includes(error?.name))return "NETWORK_TIMEOUT";
+ if(/ENOTFOUND|EAI_AGAIN|dns|name or service not known|lookup/i.test(msg))return "DNS_FAILURE";
+ if(/certificate|CERT_|TLS|SSL|self.signed|hostname mismatch/i.test(msg))return "TLS_FAILURE";
+ if(/ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ECONNRESET/i.test(msg))return "CONNECTION_FAILURE";
+ return "NETWORK_FAILURE";
 }
 export async function providerJson(fetchImpl,baseUrl,path,params={}){
  const {method="GET",token="",adminToken="",body=null}=params;
@@ -109,11 +120,21 @@ export async function providerJson(fetchImpl,baseUrl,path,params={}){
  let response;
  try{
   response=await fetchImpl(baseUrl+path,{method,headers,body:body===null?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(15000)});
- }catch{throw new UazapiFailure(502,"Não foi possível acessar a UAZAPI. Confira a conexão do servidor.","PROVIDER_OFFLINE");}
+ }catch(error){
+  const code=networkErrorKind(error);
+  // Only sanitized error categories: never log provider tokens, URLs or raw exceptions.
+  console.warn("nex_uazapi_transport",JSON.stringify({method,path,code}));
+  const message=code==="NETWORK_TIMEOUT"?"A conexão com a UAZAPI excedeu 15 segundos.":
+    code==="DNS_FAILURE"?"O endereço do servidor UAZAPI não pôde ser localizado (DNS).":
+    code==="TLS_FAILURE"?"Falha na validação HTTPS do servidor UAZAPI.":
+    code==="REDIRECT_BLOCKED"?"A URL UAZAPI está redirecionando para outro endereço. Confira a Server URL.":
+    "Não foi possível acessar a UAZAPI a partir do servidor do Next Delivery.";
+  throw new UazapiFailure(502,message,code);
+ }
  if(response.status===429)throw new UazapiFailure(429,"A UAZAPI está limitando as consultas. Tente novamente em instantes.","RATE_LIMITED");
  if(!response.ok)throw new UazapiFailure(502,
-   response.status===401||response.status===403?"Autenticação UAZAPI recusada. Confira as credenciais da plataforma.":"A UAZAPI não confirmou a operação (HTTP "+response.status+").",
-   "PROVIDER_REJECTED");
+   response.status===401||response.status===403?"Autenticação UAZAPI recusada. Confira o Admin Token deste servidor.":"A UAZAPI não confirmou a operação (HTTP "+response.status+").",
+   response.status===401||response.status===403?"AUTH_REJECTED":"PROVIDER_HTTP_"+response.status);
  let payload={};
  try{payload=await response.json();}catch{throw new UazapiFailure(502,"Resposta inválida da UAZAPI.","INVALID_RESPONSE");}
  if(!payload||typeof payload!=="object")throw new UazapiFailure(502,"Resposta inválida da UAZAPI.","INVALID_RESPONSE");
