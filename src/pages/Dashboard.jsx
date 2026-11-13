@@ -1728,7 +1728,38 @@ export default function Dashboard() {
     integration: () => <SettingsErrorBoundary key={"integrations:"+selectedOrganization}><IntegrationsWorkspace organizationId={selectedOrganization} currentUser={currentUser} renderInstaDelivery={renderIntegration}/></SettingsErrorBoundary>,
   };
 
+  const warmOnNavigationIntent = (id) => {
+    window.clearTimeout(navWarmTimer.current);
+    if (!selectedOrganization || section === id) return;
+    navWarmTimer.current = window.setTimeout(() => {
+      const allowed = shouldWarmSection({
+        organizationId: selectedOrganization, ready: true,
+        visible: document.visibilityState !== "hidden",
+        online: navigator.onLine, saveData: navigator.connection?.saveData,
+        effectiveType: navigator.connection?.effectiveType,
+      });
+      if (!allowed) return;
+      void sectionModules[id]?.().catch(() => null);
+      if (!["finance", "goals"].includes(id)) return;
+      const today = dayKey(new Date());
+      const old = new Date();
+      old.setDate(old.getDate() - 29);
+      const monthStart = today.slice(0, 7) + "-01";
+      const last30 = dayKey(old);
+      const range = id === "finance" ? { start: last30 < monthStart ? last30 : monthStart, end: today } : {};
+      void prefetchSectionData({
+        queryClient: queryClientInstance,
+        invoke: (...args) => base44.functions.invoke(...args),
+        organizationId: selectedOrganization, section: id, range,
+        visible: document.visibilityState !== "hidden", online: navigator.onLine,
+        saveData: navigator.connection?.saveData,
+        effectiveType: navigator.connection?.effectiveType,
+      });
+    }, 260);
+  };
+
   const navigateFromMenu = (id) => {
+    window.clearTimeout(navWarmTimer.current);
     const toggle = document.getElementById("next-delivery-mobile-menu");
     if (toggle) toggle.checked = false;
     if (section === id) return;
@@ -1747,7 +1778,7 @@ export default function Dashboard() {
         </div>
         <nav className="mt-4 max-h-[calc(100dvh-14rem)] space-y-1 overflow-y-auto sm:mt-6 sm:space-y-1.5">
           {nav.map(({ id, label, icon: Icon }) => (
-            <button key={id} onClick={() => navigateFromMenu(id)} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-75 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
+            <button key={id} onMouseEnter={() => warmOnNavigationIntent(id)} onMouseLeave={() => window.clearTimeout(navWarmTimer.current)} onFocus={() => warmOnNavigationIntent(id)} onClick={() => navigateFromMenu(id)} className={`flex w-full touch-manipulation items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors duration-75 ${section === id ? "bg-white/8 text-white" : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"}`}>
               <Icon className={`h-4.5 w-4.5 ${section === id ? "text-cyan-300" : ""}`} />{label}
             </button>
           ))}
