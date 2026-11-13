@@ -69,7 +69,7 @@ async function loadContext(svc,org,phone){
 }
 async function persistSession(svc,org,channel,contact,previous,result,requestId,customerLabel){
  const patch={stage:result.stage,draft:result.draft||freshDraft(),
-  last_incoming_id:requestId,last_reply:cleaned(result.reply,2600),last_message_at:new Date().toISOString(),last_error:""};
+  last_incoming_id:requestId,last_sent_incoming_id:"",last_reply:cleaned(result.reply,2600),last_message_at:new Date().toISOString(),last_error:""};
  if(previous){
   const changed=await svc.NexCommerceSession.updateMany(
    {id:previous.id,organization_id:org,channel,contact_key:contact,status:"open",updated_date:previous.updated_date},
@@ -86,7 +86,7 @@ async function persistSession(svc,org,channel,contact,previous,result,requestId,
 }
 async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLabel,mode,phone){
  const conversation=await unique(svc.NexCommerceSession,{organization_id:org,channel,contact_key:contact,status:"open"});
- if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||""};
+ if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||"",sessionId:conversation.id,sent:conversation.last_sent_incoming_id===requestId};
  const ctx=await loadContext(svc,org,phone);
  const result=nextCommerceTurn({stage:conversation?.stage||"start",draft:conversation?.draft||freshDraft()},message,ctx,mode);
  if(result.shouldCreate){
@@ -108,8 +108,8 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
    console.warn("nex_commerce_checkout_failed",failure?.name||"unknown");
   }
  }
- await persistSession(svc,org,channel,contact,conversation,result,requestId,customerLabel);
- return {duplicate:false,reply:result.reply,stage:result.stage};
+ const sessionId=await persistSession(svc,org,channel,contact,conversation,result,requestId,customerLabel);
+ return {duplicate:false,reply:result.reply,stage:result.stage,sessionId,sent:false};
 }
 async function handlePreview(req,body,b44){
  const user=await b44.auth.me().catch(()=>null);
@@ -162,7 +162,9 @@ async function handleWebhook(req,envelope,b44){
  if(!id)return ok({ignored:true,reason:"MISSING_ID"});
  const contact=cleaned(message.chatid,170);
  const reply=await runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",conn.automation_mode==="live"?"live":"test",senderPhone);
- if(reply.duplicate)return ok({duplicate:true});
+ if(reply.duplicate&&reply.sent)return ok({duplicate:true,alreadyDelivered:true});
+ // A previous send can fail after state was persisted. Duplicate inbound
+ // deliveries may safely resend the stored text without running order logic.
  // Always reply to the exact incoming one-to-one chat, never to groups or broadcast.
  try{
   await providerJson(fetch,cfg.baseUrl,"/send/text",{
@@ -170,6 +172,10 @@ async function handleWebhook(req,envelope,b44){
    body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
   });
   const now=new Date().toISOString();
+  await svc.NexCommerceSession.updateMany(
+    {id:reply.sessionId,organization_id:org,channel:"whatsapp",contact_key:contact,last_incoming_id:id},
+    {$set:{last_sent_incoming_id:id,last_sent_at:now}}
+  ).catch(()=>undefined);
   await svc.NexWhatsAppConnection.updateMany(
    {id:conn.id,organization_id:org,active:true},
    {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
