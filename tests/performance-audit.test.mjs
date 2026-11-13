@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {QueryClient} from "@tanstack/react-query";
-import {activeSubscriptions,needsCoreData,sectionDataKey,shouldWarmSection} from "../src/components/delivery/performance/sectionLoadModel.mjs";
+import {activeSubscriptions,getClientNetworkHints,needsCoreData,sectionDataKey,shouldWarmSection} from "../src/components/delivery/performance/sectionLoadModel.mjs";
 import {prefetchSectionData} from "../src/components/delivery/performance/prefetchSectionData.mjs";
 const read=p=>fs.readFileSync(p,"utf8");
 
@@ -34,6 +34,11 @@ test("cache de empresas e períodos usa chaves diferentes (sem exibir dados de o
  assert.notDeepEqual(sectionDataKey("loja-a","finance",{start:"2026-11-01"}),
    sectionDataKey("loja-a","finance",{start:"2026-11-02"}));
  assert.notDeepEqual(sectionDataKey("loja-a","orders",{}),sectionDataKey("loja-a","finance",{}));
+});
+
+test("Safari sem API de rede mantém compatibilidade e conexão lenta evita especulação",()=>{
+ assert.deepEqual(getClientNetworkHints({onLine:true}),{online:true,saveData:false,effectiveType:""});
+ assert.deepEqual(getClientNetworkHints({onLine:false,connection:{saveData:true,effectiveType:"2g"}}),{online:false,saveData:true,effectiveType:"2g"});
 });
 
 test("preload de baixa prioridade não inicia em tela escondida, offline nem modo economia",()=>{
