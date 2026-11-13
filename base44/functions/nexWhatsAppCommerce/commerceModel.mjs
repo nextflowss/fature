@@ -23,6 +23,19 @@ export function shouldUseOpenAI(stageBefore,turn,incoming){
  return isQuestion&&guidedMiss&&["product","cart"].includes(turn?.stage);
 }
 
+export function greetingIntent(value){
+ const t=normalizeText(value).replace(/[!?.,;:]+/g," ").replace(/\s+/g," ").trim();
+ return new Set(["oi","oie","ola","alo","ei","e ai","eae","e ai tudo bem","opa","hey","hello","bom dia","boa tarde","boa noite","tudo bem","oi bom dia","oi boa tarde","oi boa noite","ola bom dia","ola boa tarde","ola boa noite"]).has(t);
+}
+export function catalogIntent(value,vertical="food"){
+ const t=normalizeText(value).replace(/[!?.,;:]+/g," ").trim();
+ if(t.length>90)return false;
+ const common=/^(?:me (?:manda|mostra|envia) (?:o |a )?|quero (?:ver |o |a )?|ver |mostra (?:o |a )?)?(?:menu|cardapio|catalogo|vitrine|produtos|precos|lista de produtos|itens)(?: por favor)?$/;
+ if(common.test(t))return true;
+ if(vertical==="services")return /^(?:agendar|agenda|servico|servicos|quero agendar|marcar horario|horarios disponiveis|tabela de servicos|corte|barbearia|salao)$/.test(t);
+ if(vertical==="retail")return /^(?:entrega|delivery|frete|roupa|roupas|perfumes|perfume|comprar|tenho interesse|catalogo virtual)$/.test(t);
+ return /^(?:delivery|entrega|lanches|salgados|pizzas|pizza|combos|fazer pedido|pedir comida|pedidos)$/.test(t);
+}
 export function freshDraft(){
  return {cart:[],pending:null,complement_index:0,channel:"",zone_id:"",district:"",street:"",number:"",
   reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",request_id:""};
@@ -46,9 +59,11 @@ function offeredProducts(products){
 export function presentProducts(products,profile={},store={}){
  const display=clean(profile.display_name,40)||"Nex";
  const greet=clean(profile.greeting,230)||"Oi! Eu sou "+display+", assistente virtual da "+(store.display_name||"loja")+". 😊";
- if(!products.length)return greet+"\nO cardápio ainda não está disponível. Vou encaminhar sua dúvida à equipe.";
- return line([greet,"Confira algumas opções do cardápio:",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
- "Me diga o número ou nome do produto que você quer."]);
+ const type=store.business_vertical==="services"?"services":store.business_vertical==="retail"?"retail":"food";
+ const noun=type==="services"?"serviços":type==="retail"?"produtos":"cardápio";
+ if(!products.length)return greet+"\nO catálogo de "+noun+" ainda não está disponível. Consulte a equipe para saber mais.";
+ return line([greet,type==="services"?"Veja alguns serviços disponíveis:":"Confira algumas opções do "+noun+":",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
+ type==="services"?"Me diga o número ou nome do serviço para consultar e solicitar agendamento.":"Me diga o número ou nome do produto que você quer."]);
 }
 function parseQuantity(text){
  const t=normalizeText(text);
@@ -229,16 +244,23 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  if(stage==="done"||stage==="start"){
   if(!ctx.products.length)return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
   stage="product";
-  if(/^(oi|ola|bom dia|boa tarde|boa noite|menu|cardapio|iniciar|teste)$/.test(msg))
+  if(greetingIntent(msg)||catalogIntent(msg,ctx.store.business_vertical)||["iniciar","teste"].includes(msg))
    return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
  }
  if(stage==="product"){
   const information=productOrFeeQuestion(original,ctx);
   if(information)return commit(information,"product");
-  if(/^(oi|ola|cardapio|menu|ver produtos)$/.test(msg))
+  if(greetingIntent(msg)||catalogIntent(msg,ctx.store.business_vertical)||msg==="ver produtos")
    return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
   const selected=findProduct(original,ctx.products);
   if(!selected)return commit("Não encontrei esse item entre os produtos disponíveis.\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
+  if(ctx.store.business_vertical==="services"){
+   const slug=clean(ctx.store.public_slug||ctx.store.slug,100);
+   const available=ctx.store.service_booking_enabled===true&&ctx.store.is_open!==false;
+   return commit(selected.name+" — "+money(selected.price)+".\n"+
+     (available?"Para solicitar um horário, escolha a data pelo catálogo: https://nextdeliverycontrol.base44.app/"+slug:"A empresa ainda não habilitou solicitações de agendamento.")+
+     "\nO horário precisa ser confirmado pela equipe.","product");
+  }
   const quantity=parseQuantity(original);
   d.pending={product_id:String(selected.id),quantity,selections:[]};
   d.complement_index=0;
