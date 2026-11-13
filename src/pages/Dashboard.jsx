@@ -7,6 +7,7 @@ import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, 
 
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
+import {activeSubscriptions, needsCoreData, sectionDataKey, shouldWarmSection} from "@/components/delivery/performance/sectionLoadModel.mjs";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
 import { createAnalyticsPanels } from "@/components/delivery/AnalyticsPanels";
@@ -481,8 +482,7 @@ export default function Dashboard() {
   const currentUser = authenticatedUser || accessQuery.data?.user;
   const availableTenants = accessQuery.data?.tenants || [];
   const selectedOrganization = activeOrganization || currentUser?.organization_id || availableTenants[0]?.organization_id || "";
-  const needsHistoricalData = ["overview", "finance", "goals", "integration"].includes(section)
-    || (section === "orders" && ordersLegacyVisible);
+  const needsHistoricalData = needsCoreData(section, ordersLegacyVisible);
 
   useEffect(() => {
     if (!activeOrganization && selectedOrganization) setActiveOrganization(selectedOrganization);
@@ -522,47 +522,47 @@ export default function Dashboard() {
     // Analytics has its own optimized backend. Do not preload the generic
     // orders collection at the same time or we create duplicate reads/rate pressure.
     const common = ["analytics", "kitchen"].includes(section) ? [] : [
-      ["stores", () => base44.entities.Store.list("-last_webhook_at", 10)],
-      ["orders", () => base44.entities.InstaOrder.list("-sold_at", 1000)],
+      ["stores", () => base44.entities.Store.filter({ organization_id: selectedOrganization }, "-last_webhook_at", 10)],
+      ["orders", () => base44.entities.InstaOrder.filter({ organization_id: selectedOrganization }, "-sold_at", 1000)],
     ];
     const profiles = {
       overview: [
-        ["snapshots", () => base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000)],
-        ["goals", () => base44.entities.OperationGoal.list("-month", 24)],
+        ["snapshots", () => base44.entities.OrderStateSnapshot.filter({ organization_id: selectedOrganization }, "-last_source_event_at", 1000)],
+        ["goals", () => base44.entities.OperationGoal.filter({ organization_id: selectedOrganization }, "-month", 24)],
       ],
       orders: [
-        ["items", () => base44.entities.OrderItem.list("-created_date", 5000)],
-        ["payments", () => base44.entities.OrderPayment.list("-created_date", 5000)],
-        ["history", () => base44.entities.OrderStatusHistory.list("-event_at", 2000)],
-        ["snapshots", () => base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000)],
+        ["items", () => base44.entities.OrderItem.filter({ organization_id: selectedOrganization }, "-created_date", 5000)],
+        ["payments", () => base44.entities.OrderPayment.filter({ organization_id: selectedOrganization }, "-created_date", 5000)],
+        ["history", () => base44.entities.OrderStatusHistory.filter({ organization_id: selectedOrganization }, "-event_at", 2000)],
+        ["snapshots", () => base44.entities.OrderStateSnapshot.filter({ organization_id: selectedOrganization }, "-last_source_event_at", 1000)],
       ],
       finance: [
-        ["payments", () => base44.entities.OrderPayment.list("-created_date", 5000)],
-        ["history", () => base44.entities.OrderStatusHistory.list("-event_at", 2000)],
-        ["payables", () => base44.entities.Payable.list("-due_date", 1000)],
+        ["payments", () => base44.entities.OrderPayment.filter({ organization_id: selectedOrganization }, "-created_date", 5000)],
+        ["history", () => base44.entities.OrderStatusHistory.filter({ organization_id: selectedOrganization }, "-event_at", 2000)],
+        ["payables", () => base44.entities.Payable.filter({ organization_id: selectedOrganization }, "-due_date", 1000)],
       ],
       goals: [
-        ["payables", () => base44.entities.Payable.list("-due_date", 1000)],
-        ["goals", () => base44.entities.OperationGoal.list("-month", 24)],
+        ["payables", () => base44.entities.Payable.filter({ organization_id: selectedOrganization }, "-due_date", 1000)],
+        ["goals", () => base44.entities.OperationGoal.filter({ organization_id: selectedOrganization }, "-month", 24)],
       ],
       analytics: [],
       integration: [
-        ["items", () => base44.entities.OrderItem.list("-created_date", 5000)],
-        ["payments", () => base44.entities.OrderPayment.list("-created_date", 5000)],
-        ["events", () => base44.entities.WebhookEvent.list("-received_at", 1000)],
-        ["history", () => base44.entities.OrderStatusHistory.list("-event_at", 2000)],
-        ["snapshots", () => base44.entities.OrderStateSnapshot.list("-last_source_event_at", 1000)],
-        ["credentials", () => base44.entities.IntegrationCredential.list("-updated_date", 20)],
+        ["items", () => base44.entities.OrderItem.filter({ organization_id: selectedOrganization }, "-created_date", 5000)],
+        ["payments", () => base44.entities.OrderPayment.filter({ organization_id: selectedOrganization }, "-created_date", 5000)],
+        ["events", () => base44.entities.WebhookEvent.filter({ organization_id: selectedOrganization }, "-received_at", 1000)],
+        ["history", () => base44.entities.OrderStatusHistory.filter({ organization_id: selectedOrganization }, "-event_at", 2000)],
+        ["snapshots", () => base44.entities.OrderStateSnapshot.filter({ organization_id: selectedOrganization }, "-last_source_event_at", 1000)],
+        ["credentials", () => base44.entities.IntegrationCredential.filter({ organization_id: selectedOrganization }, "-updated_date", 20)],
       ],
     };
     return [...common, ...(profiles[section] || [])];
-  }, [section]);
+  }, [section, selectedOrganization]);
 
   const dataQuery = useQuery({
-    queryKey: ["flowcontrol-data", selectedOrganization, section, serverRange.start || "", serverRange.end || "", serverRange.all_history ? "all" : "range"],
+    queryKey: sectionDataKey(selectedOrganization, section, serverRange),
     enabled: Boolean(selectedOrganization) && needsHistoricalData && !accessQuery.isLoading,
     queryFn: async () => {
-      const previous = /** @type {any} */ (queryClientInstance.getQueryData(["flowcontrol-data", selectedOrganization, section, serverRange.start || "", serverRange.end || "", serverRange.all_history ? "all" : "range"])) || {
+      const previous = /** @type {any} */ (queryClientInstance.getQueryData(sectionDataKey(selectedOrganization, section, serverRange))) || {
         stores: [], orders: [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [],
       };
       if (["overview", "orders", "finance", "goals"].includes(section)) {
@@ -627,11 +627,12 @@ export default function Dashboard() {
       if (!fulfilled && !hasPreviousData && firstError) throw firstError;
       return next;
     },
-    placeholderData: (previousData) => previousData,
+    // No placeholder from a different company or section: prevents stale/misleading figures.
+    placeholderData: (previousData, previousQuery) => previousQuery?.queryKey?.[1] === selectedOrganization && previousQuery?.queryKey?.[2] === section ? previousData : undefined,
     // Keep section results hot in memory. Realtime subscriptions below still
     // invalidate and refresh the active screen when the database changes.
-    staleTime: 600000,
-    gcTime: 3600000,
+    staleTime: 45000,
+    gcTime: 900000,
     retry: 1,
     // Realtime subscriptions are the primary update path. Reconnect refreshes
     // once so mobile users returning from a lost connection never keep stale data.
