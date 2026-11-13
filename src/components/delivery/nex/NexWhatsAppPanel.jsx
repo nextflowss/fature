@@ -44,6 +44,7 @@ function QRPreview({pairing}){
 }
 export default function NexWhatsAppPanel({organizationId}){
  const [data,setData]=useState(null);
+ const [diagnostics,setDiagnostics]=useState(null);
  const [pairing,setPairing]=useState(null);
  const [phone,setPhone]=useState("");
  const [showPhone,setShowPhone]=useState(false);
@@ -67,7 +68,7 @@ export default function NexWhatsAppPanel({organizationId}){
    }catch(e){if(!silent)toast.error(errorText(e));}
    finally{fetching.current=false;if(!silent)setLoading(false);}
  },[call]);
- useEffect(()=>{setPairing(null);setData(null);setShowPhone(false);setPhone("");void load(false);},[organizationId,load]);
+ useEffect(()=>{setPairing(null);setData(null);setDiagnostics(null);setShowPhone(false);setPhone("");void load(false);},[organizationId,load]);
  const status=data?.statusVerified===false&&data?.connection?.status==="connected"?"error":(data?.connection?.status||"disconnected");
  const connected=data?.connection?.connected===true&&data?.statusVerified!==false;
  const pending=Boolean(data?.connection)&&["pending","connecting"].includes(status);
@@ -105,11 +106,25 @@ export default function NexWhatsAppPanel({organizationId}){
    }catch(e){toast.error(errorText(e));}
    finally{fetching.current=false;setBusy("");}
  };
+ const diagnose=async()=>{
+   if(busy||fetching.current)return;
+   setBusy("diagnose");fetching.current=true;
+   try{
+     const result=await call("diagnose");
+     setDiagnostics(result.diagnostics||null);
+     if(result.diagnostics?.code==="READY")toast.success("Servidor e credenciais validados.");
+   }catch(e){toast.error(errorText(e));}
+   finally{fetching.current=false;setBusy("");}
+ };
  const startNew=async()=>{
    if(busy||fetching.current)return;
    setBusy("provision");
    fetching.current=true;
    try{
+     // Never create an instance before a read-only check of host and admin token.
+     const checked=await call("diagnose");
+     setDiagnostics(checked.diagnostics||null);
+     if(checked.diagnostics?.code!=="READY")throw new Error(checked.diagnostics?.message||"A UAZAPI ainda não está pronta para criar instâncias.");
      const created=await call("provision");
      setData(created);
      const result=await call("connect",{mode:"qr"});
@@ -172,9 +187,22 @@ export default function NexWhatsAppPanel({organizationId}){
      <p className="flex items-center gap-2 font-bold"><Smartphone className="h-4 w-4"/>Número pareado com sucesso</p>
      <p className="mt-1">A sessão está conectada à UAZAPI. O atendimento automático do Nex e o recebimento de mensagens ainda precisam da integração de webhook antes de serem ativados.</p>
    </div>}
-   {data?.warning&&<p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{data.warning}</p>}
+   {diagnostics&&<section role="status" aria-live="polite" className={"rounded-xl border p-3 text-xs leading-5 "+(diagnostics.code==="READY"?"border-emerald-400/25 bg-emerald-400/5":"border-amber-400/25 bg-amber-400/5")}>
+     <p className={"font-bold "+(diagnostics.code==="READY"?"text-emerald-200":"text-amber-200")}>Diagnóstico UAZAPI: {diagnostics.code==="READY"?"Conexão validada":"Atenção — "+diagnostics.code}</p>
+     <p className="mt-1 text-slate-200">{diagnostics.message}</p>
+     <div className="mt-2 grid grid-cols-1 gap-1 text-[11px] text-slate-300 sm:grid-cols-2">
+       <span>Servidor: {diagnostics.baseUrlValid&&diagnostics.targetMatchesPanel?"correto":"verificar URL"}</span>
+       <span>Admin Token: {diagnostics.adminAuthenticated?"autenticado":diagnostics.adminTokenPresent?"ainda não validado":"não configurado"}</span>
+       <span>Chave criptográfica: {diagnostics.encryptionKeyValid&&diagnostics.encryptionKeyDistinct?"independente e válida":"corrigir"}</span>
+       <span>Comunicação: {diagnostics.providerReachable?"alcançável":"não confirmada"}</span>
+     </div>
+   </section>}
+   {data?.warning&&<p role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{data.warning}</p>
    {data?.connection?.lastError&&<p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">Última falha: {data.connection.lastError}</p>}
    <div className="flex flex-wrap gap-2">
+     <button disabled={Boolean(busy)||loading||!data} onClick={diagnose} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 disabled:opacity-40">
+       <ShieldCheck className="h-4 w-4"/>{busy==="diagnose"?"Verificando...":"Diagnosticar UAZAPI"}
+     </button>
      <button disabled={Boolean(busy)||loading||!data} onClick={()=>void refresh(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-semibold text-slate-200 disabled:opacity-40">
        <RefreshCcw className={"h-4 w-4 "+(busy==="refresh"?"animate-spin":"")}/>Atualizar status
      </button>
