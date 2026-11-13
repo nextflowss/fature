@@ -108,7 +108,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 {Object.entries(BUSINESS_LABELS).map(([key,label])=><button key={key} type="button" disabled={!canEdit}
                   aria-pressed={form.business_vertical===key}
-                  onClick={()=>setForm(f=>({...f,business_vertical:key,service_booking_enabled:key==="services"}))}
+                  onClick={()=>setForm(f=>({...f,...(f.business_vertical===key?{}:recommendedChannels(key)),business_vertical:key,service_booking_enabled:key==="services"}))}
                   className={"min-h-12 rounded-xl border px-2.5 py-3 text-xs font-semibold disabled:opacity-50 "+(form.business_vertical===key?"border-cyan-300/50 bg-cyan-300/10 text-cyan-100":"border-white/10 bg-black/20 text-slate-300")}>{label}</button>)}
               </div>
               {form.business_vertical&&<div className="mt-3 flex flex-wrap items-center gap-3">
@@ -123,12 +123,12 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
                 <input value={form.display_name} onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value, slug: f.slug || slugify(e.target.value) }))} required className="w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
               </div>
               <div className="min-w-0 sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-400 mb-1 flex items-center gap-1"><Globe className="h-3 w-3" />Link do cardápio</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1 flex items-center gap-1"><Globe className="h-3 w-3" />Link do catálogo</label>
                 <div className="flex items-center gap-1">
                   <span className="text-xs text-slate-500 whitespace-nowrap">/</span>
                   <input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))} placeholder="minha-loja" className="flex-1 min-w-0 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-400/40" />
                 </div>
-                {form.slug && <p className="mt-1 break-words text-[11px] leading-5 text-cyan-300/70">Pedido online: https://nextdeliverycontrol.base44.app/{form.slug} · Mesa: https://nextdeliverycontrol.base44.app/{form.slug}/mesa</p>}
+                {form.slug && <p className="mt-1 break-words text-[11px] leading-5 text-cyan-300/70">{form.business_vertical==="services"?"Agendamentos":"Catálogo online"}: https://nextdeliverycontrol.base44.app/{form.slug}{form.business_vertical==="food"?" · Mesa: https://nextdeliverycontrol.base44.app/"+form.slug+"/mesa":""}</p>}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-400 mb-1">Telefone</label>
@@ -201,15 +201,15 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
               <label className="flex items-center gap-2 text-xs text-slate-300">
                 <input type="checkbox" checked={form.is_open} onChange={(e) => setForm((f) => ({ ...f, is_open: e.target.checked }))} className="rounded border-white/20 bg-black" />Loja aberta
               </label>
-              <label className="flex items-center gap-2 text-xs text-slate-300">
-                <input type="checkbox" checked={form.accept_delivery} onChange={(e) => setForm((f) => ({ ...f, accept_delivery: e.target.checked }))} className="rounded border-white/20 bg-black" />Aceita delivery
-              </label>
-              <label className="flex items-center gap-2 text-xs text-slate-300">
+              {form.business_vertical!=="services"&&<label className="flex items-center gap-2 text-xs text-slate-300">
+                <input type="checkbox" checked={form.accept_delivery} onChange={(e) => setForm((f) => ({ ...f, accept_delivery: e.target.checked }))} className="rounded border-white/20 bg-black" />Aceita entrega
+              </label>}
+              {form.business_vertical!=="services"&&<label className="flex items-center gap-2 text-xs text-slate-300">
                 <input type="checkbox" checked={form.accept_pickup} onChange={(e) => setForm((f) => ({ ...f, accept_pickup: e.target.checked }))} className="rounded border-white/20 bg-black" />Aceita retirada
-              </label>
-              <label className="flex items-center gap-2 text-xs text-slate-300">
+              </label>}
+              {form.business_vertical==="food"&&<label className="flex items-center gap-2 text-xs text-slate-300">
                 <input type="checkbox" checked={form.accept_dine_in} onChange={(e) => setForm((f) => ({ ...f, accept_dine_in: e.target.checked }))} className="rounded border-white/20 bg-black" />Mesa/Local
-              </label>
+              </label>}
             </div>
 
             <button type="submit" disabled={save.isPending||!canEdit} className="flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">
