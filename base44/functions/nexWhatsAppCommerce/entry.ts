@@ -145,12 +145,13 @@ async function handleWebhook(req,envelope,b44){
  if(!cfg.encryptionKey||cfg.encryptionKey.length<32||!cfg.serverConfigured)return error("UNAVAILABLE",503);
  const svc=b44.asServiceRole.entities;
  const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
- if(!conn||conn.status!=="connected"||!["test","live"].includes(conn.automation_mode))return error("UNAUTHORIZED",401);
+ if(!conn||conn.status!=="connected")return error("UNAUTHORIZED",401);
  const expected=await webhookKey(cfg.encryptionKey,conn,org);
  if(!equal(key,expected))return error("UNAUTHORIZED",401);
  const instanceToken=await decryptToken(conn,cfg.encryptionKey);
- if(!equal(String(envelope?.token||""),instanceToken)||!equal(String(envelope?.instanceName||""),String(conn.instance_name||"")))
+ if(!equal(String(envelope?.token||""),instanceToken)||(envelope?.instanceName&&!equal(String(envelope.instanceName),String(conn.instance_name||""))))
   return error("UNAUTHORIZED",401);
+ if(!["test","live"].includes(conn.automation_mode))return ok({ignored:true,reason:"AUTOMATION_PAUSED"});
  if(isIgnored(envelope))return ok({ignored:true});
  const message=envelope.message;
  const senderPhone=phoneFromMessage(message);
@@ -172,7 +173,8 @@ async function handleWebhook(req,envelope,b44){
   await svc.NexWhatsAppConnection.updateMany(
    {id:conn.id,organization_id:org,active:true},
    {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
-    ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now}:{})}}
+    ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now,
+     ...(reply.stage==="done"?{test_order_completed_at:now}:{})}:{})}}
   ).catch(()=>undefined);
   return ok({delivered:true});
  }catch(sendError){
