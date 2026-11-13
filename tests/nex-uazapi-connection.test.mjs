@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
  UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,
- encryptToken,decryptToken,providerState,providerNumber,pairingView,phoneInternational,publicConnection,networkErrorKind,remoteInstanceNamed
+ encryptToken,decryptToken,providerState,providerNumber,pairingView,phoneInternational,publicConnection,networkErrorKind,remoteInstanceNamed,resolveProviderRedirect
 } from "../base44/functions/manageNexWhatsApp/uazapi-connection.mjs";
 import {ownerAuthorized} from "../base44/functions/manageNexWhatsApp/tenantAuth.mjs";
 const read=path=>fs.readFileSync(path,"utf8");
@@ -76,7 +76,7 @@ test("pareamento por QR base64, data URL e código, sem URLs externas",()=>{
  assert.equal(pairingView({qr:raw}).qrText,raw);
  assert.equal(pairingView({qr:"not-a-qr-string"}).qrText,"");
 });
-test("request UAZAPI usa cabeçalho seguro, HTTPS e proíbe redirecionamento",async()=>{
+test("request UAZAPI usa cabeçalho seguro, HTTPS e examina redirecionamento manualmente",async()=>{
  let request;
  const fake=async(url,opts)=>{
   request={url,opts};
@@ -85,10 +85,62 @@ test("request UAZAPI usa cabeçalho seguro, HTTPS e proíbe redirecionamento",as
  const p=await providerJson(fake,"https://example.uazapi.com","/instance/status",{method:"GET",token:"token-de-teste"});
  assert.equal(p.instance.status,"connected");
  assert.equal(request.url,"https://example.uazapi.com/instance/status");
- assert.equal(request.opts.redirect,"error");
+ assert.equal(request.opts.redirect,"manual");
  assert.equal(request.opts.headers.token,"token-de-teste");
  assert.equal(request.opts.headers.admintoken,undefined);
  assert.equal(request.opts.method,"GET");
+});
+test("GET com redirecionamento HTTPS no mesmo servidor funciona sem enviar o token para outro domínio",async()=>{
+ const requests=[];
+ const fake=async(url,options)=>{
+  requests.push({url,options});
+  if(requests.length===1)return {status:308,ok:false,headers:{get:key=>key==="location"?"/instance/all/":null}};
+  return {status:200,ok:true,json:async()=>({instances:[]})};
+ };
+ const response=await providerJson(fake,"https://loja.uazapi.com","/instance/all",{method:"GET",adminToken:"admin-test"});
+ assert.deepEqual(response,{instances:[]});
+ assert.equal(requests.length,2);
+ assert.equal(requests[1].url,"https://loja.uazapi.com/instance/all/");
+ assert.equal(requests[1].options.headers.admintoken,"admin-test");
+ assert.equal(requests[1].options.redirect,"manual");
+});
+test("redirecionamento externo é bloqueado sem vazamento da credencial",async()=>{
+ let attempts=0;
+ const fake=async()=>{attempts++;return {status:302,ok:false,headers:{get:()=>"https://login.outrodominio.com/capturar"}};};
+ await assert.rejects(()=>providerJson(fake,"https://loja.uazapi.com","/instance/all",{method:"GET",adminToken:"admin-secret"}),e=>{
+  assert.equal(e.code,"REDIRECT_CROSS_ORIGIN");
+  assert.equal(e.message.includes("admin-secret"),false);
+  return true;
+ });
+ assert.equal(attempts,1);
+});
+test("redirecionamento de GET para login interno e URL com query não são aceitos",async()=>{
+ const origin="https://loja.uazapi.com";
+ for(const target of ["/login","/instance/all?token=abc","http://loja.uazapi.com/instance/all"]){
+  assert.throws(()=>resolveProviderRedirect(origin,origin+"/instance/all",target,"GET",302),
+   e=>["REDIRECT_CROSS_ORIGIN","REDIRECT_UNSAFE_PATH"].includes(e.code));
+ }
+});
+test("POST só pode seguir redirecionamento 307/308 canônico, nunca 302, outro caminho ou outro host",async()=>{
+ const origin="https://loja.uazapi.com";
+ assert.equal(resolveProviderRedirect(origin,origin+"/instance/create","/instance/create/","POST",307),origin+"/instance/create/");
+ for(const [loc,status] of [["/instance/create/",302],["/instance/disconnect",307],["https://evil.example/test",308]]){
+  assert.throws(()=>resolveProviderRedirect(origin,origin+"/instance/create",loc,"POST",status));
+ }
+ let calls=0;
+ const fake=async(url)=>{calls++;return calls===1?{status:307,ok:false,headers:{get:()=>"/instance/create/"}}:{status:200,ok:true,json:async()=>({token:"example"})};};
+ const result=await providerJson(fake,origin,"/instance/create",{method:"POST",adminToken:"admin",body:{name:"test"}});
+ assert.equal(result.token,"example");
+ assert.equal(calls,2);
+});
+test("redirecionamento em ciclo e resposta sem Location interrompem a operação",async()=>{
+ const origin="https://loja.uazapi.com";
+ let hits=0;
+ await assert.rejects(()=>providerJson(async()=>{hits++;return {status:308,ok:false,headers:{get:()=>hits%2===1?"/instance/all/":"/instance/all"}};},origin,"/instance/all"),
+  e=>e.code==="REDIRECT_TOO_MANY");
+ assert.equal(hits,3);
+ await assert.rejects(()=>providerJson(async()=>({status:302,ok:false,headers:{get:()=>null}}),origin,"/instance/all"),
+  e=>e.code==="REDIRECT_NO_LOCATION");
 });
 test("erro 401 ou 429 não devolve token nem conteúdo potencialmente sensível do provedor",async()=>{
  const fake401=async()=>({ok:false,status:401,json:async()=>({error:"token-de-teste"})});
