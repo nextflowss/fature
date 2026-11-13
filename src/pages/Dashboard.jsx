@@ -516,6 +516,12 @@ export default function Dashboard() {
     },staleTime:60000
   });
   const vertical=storeProfileQuery.data?.business_vertical||"food";
+  // New merchant tenants complete their business type and profile before
+  // operating pages that require an existing store. Legacy stores are kept.
+  useEffect(()=>{
+    if(!selectedOrganization||storeProfileQuery.isLoading||storeProfileQuery.isError)return;
+    if(!storeProfileQuery.data&&section!=="store")setSection("store");
+  },[selectedOrganization,storeProfileQuery.isLoading,storeProfileQuery.isError,storeProfileQuery.data,section]);
   const navItems=useMemo(()=>{
     if(vertical==="services"){
       return [
