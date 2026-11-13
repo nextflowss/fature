@@ -52,6 +52,8 @@ export default async function(req: Request): Promise<Response> {
       store=aliases.items?.[0];
     }
     if (!store) return Response.json({ error: "Loja não encontrada." }, { status: 404 });
+    if(store.business_vertical==="services")return Response.json({error:"Serviços devem ser solicitados pela agenda da empresa.",status:"service_only"},{status:409});
+    if(store.business_vertical==="retail"&&fulfillmentType==="table")return Response.json({error:"Pedido por mesa não está habilitado para este tipo de negócio."},{status:409});
     if(store.require_table_phone===true&&fulfillmentType==="table"&&customerPhone.length<10)
       return Response.json({error:"Informe seu telefone para o pedido da mesa."},{status:400});
     if(store.show_order_notes===false){
@@ -84,6 +86,7 @@ export default async function(req: Request): Promise<Response> {
       base44.asServiceRole.entities.ComplementGroup.filter({ organization_id: store.organization_id, active: true }, { limit: 200 }),
       base44.asServiceRole.entities.ProductCategory.filter({ organization_id: store.organization_id }, { limit: 300 })
     ]);
+    if ((productResult.items||[]).some(p=>p.item_kind==="service"))return Response.json({error:"Serviços não podem ser adicionados ao carrinho de produtos."},{status:409});
     if (!checkCategories(productResult.items||[],categoryResult.items||[])) return Response.json({error:"Há produtos de um grupo pausado ou indisponível."},{status:409});
     const priced = priceCart(items, productResult.items || [], (groupResult.items || []).filter(isComplementAvailable));
     const subtotal = priced.subtotal;
@@ -103,8 +106,10 @@ export default async function(req: Request): Promise<Response> {
       zone=configured.find(item=>item.id===deliveryZoneId&&item.active!==false)||null;
       if(!zone)return Response.json({error:"Bairro não atendido. Selecione uma região disponível."},{status:409});
     }
+    if(fulfillmentType==="delivery"&&!zoneMode&&(store.delivery_fee_default===null||store.delivery_fee_default===undefined||store.delivery_fee_default===""))
+      return Response.json({error:"A taxa de entrega ainda não foi configurada pela empresa."},{status:409});
     const deliveryFee=fulfillmentType==="delivery"
-      ?toCents(zone?zone.fee:store.delivery_fee_default||0,"Taxa de entrega")/100:0;
+      ?toCents(zone?zone.fee:store.delivery_fee_default,"Taxa de entrega")/100:0;
     const total=Math.round((subtotal+deliveryFee)*100)/100;
     let cashChangeFor=0;
     if(fulfillmentType!=="table"&&paymentMethod==="Dinheiro"&&body.cash_change_for!=null&&body.cash_change_for!==""){
