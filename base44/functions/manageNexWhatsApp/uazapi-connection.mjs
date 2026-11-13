@@ -121,6 +121,29 @@ export function networkErrorKind(error){
  if(/ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ECONNRESET/i.test(msg))return "CONNECTION_FAILURE";
  return "NETWORK_FAILURE";
 }
+// Resolve redirects manually. Credentials are NEVER forwarded to another origin.
+export function resolveProviderRedirect(baseUrl,currentUrl,location,method,status){
+ if(typeof location!=="string"||!location.trim()||location.length>2048)
+   throw new UazapiFailure(502,"A UAZAPI pediu redirecionamento sem informar o destino.","REDIRECT_NO_LOCATION");
+ let base,current,next;
+ try{
+   base=new URL(baseUrl);
+   current=new URL(currentUrl);
+   next=new URL(location,current);
+ }catch{throw new UazapiFailure(502,"A UAZAPI devolveu um redirecionamento inválido.","REDIRECT_INVALID");}
+ if(next.origin!==base.origin||next.protocol!=="https:"||next.username||next.password)
+   throw new UazapiFailure(502,"A UAZAPI redirecionou para outro domínio. O Admin Token não foi encaminhado por segurança.","REDIRECT_CROSS_ORIGIN");
+ if(next.search||next.hash||!/^\/instance\/[a-z0-9/-]+\/?$/i.test(next.pathname))
+   throw new UazapiFailure(502,"A UAZAPI redirecionou para uma rota não autorizada. O token foi protegido.","REDIRECT_UNSAFE_PATH");
+ if(method!=="GET"){
+   const canonical=p=>p.replace(/\/+$/,"");
+   if(![307,308].includes(status)||canonical(next.pathname)!==canonical(current.pathname))
+     throw new UazapiFailure(502,"A UAZAPI pediu um redirecionamento incompatível com esta operação. Não repetimos o pedido.","REDIRECT_UNSAFE_METHOD");
+ }
+ if(next.href===current.href)
+   throw new UazapiFailure(502,"A UAZAPI enviou um redirecionamento em ciclo.","REDIRECT_LOOP");
+ return next.href;
+}
 export async function providerJson(fetchImpl,baseUrl,path,params={}){
  const {method="GET",token="",adminToken="",body=null}=params;
  if(!baseUrl||!/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(path))throw new UazapiFailure(503,"Servidor da UAZAPI não configurado.","BASE_URL_REQUIRED");
@@ -128,18 +151,36 @@ export async function providerJson(fetchImpl,baseUrl,path,params={}){
  if(token)headers.token=token;
  if(adminToken)headers.admintoken=adminToken;
  let response;
- try{
-  response=await fetchImpl(baseUrl+path,{method,headers,body:body===null?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(15000)});
- }catch(error){
-  const code=networkErrorKind(error);
-  // Only sanitized error categories: never log provider tokens, URLs or raw exceptions.
-  console.warn("nex_uazapi_transport",JSON.stringify({method,path,code}));
-  const message=code==="NETWORK_TIMEOUT"?"A conexão com a UAZAPI excedeu 15 segundos.":
-    code==="DNS_FAILURE"?"O endereço do servidor UAZAPI não pôde ser localizado (DNS).":
-    code==="TLS_FAILURE"?"Falha na validação HTTPS do servidor UAZAPI.":
-    code==="REDIRECT_BLOCKED"?"A URL UAZAPI está redirecionando para outro endereço. Confira a Server URL.":
-    "Não foi possível acessar a UAZAPI a partir do servidor do Next Delivery.";
-  throw new UazapiFailure(502,message,code);
+ let currentUrl=baseUrl+path;
+ const signal=AbortSignal.timeout(15000);
+ for(let hops=0;hops<=2;hops++){
+   try{
+     response=await fetchImpl(currentUrl,{method,headers,body:body===null?undefined:JSON.stringify(body),redirect:"manual",signal});
+   }catch(error){
+     const code=networkErrorKind(error);
+     // Sanitized diagnostics only: no credentials, host, response body or URLs.
+     console.warn("nex_uazapi_transport",JSON.stringify({method,path,code}));
+     const message=code==="NETWORK_TIMEOUT"?"A conexão com a UAZAPI excedeu 15 segundos.":
+       code==="DNS_FAILURE"?"O endereço do servidor UAZAPI não pôde ser localizado (DNS).":
+       code==="TLS_FAILURE"?"Falha na validação HTTPS do servidor UAZAPI.":
+       code==="REDIRECT_BLOCKED"?"O servidor bloqueou o redirecionamento antes de disponibilizar o destino.":
+       "Não foi possível acessar a UAZAPI a partir do servidor do Next Delivery.";
+     throw new UazapiFailure(502,message,code);
+   }
+   if(response.type==="opaqueredirect"||response.status===0)
+     throw new UazapiFailure(502,"A plataforma ocultou o destino do redirecionamento. Nenhuma credencial foi reenviada.","REDIRECT_OPAQUE");
+   if(![301,302,303,307,308].includes(response.status))break;
+   if(hops===2)
+     throw new UazapiFailure(502,"A UAZAPI entrou em um ciclo de redirecionamentos.","REDIRECT_TOO_MANY");
+   const location=response.headers?.get?.("location")||"";
+   try{
+     currentUrl=resolveProviderRedirect(baseUrl,currentUrl,location,method,response.status);
+     console.info("nex_uazapi_redirect_canonical",JSON.stringify({method,path,status:response.status,hop:hops+1}));
+   }catch(error){
+     if(error instanceof UazapiFailure)
+       console.warn("nex_uazapi_redirect_rejected",JSON.stringify({method,path,status:response.status,code:error.code}));
+     throw error;
+   }
  }
  if(response.status===429)throw new UazapiFailure(429,"A UAZAPI está limitando as consultas. Tente novamente em instantes.","RATE_LIMITED");
  if(!response.ok)throw new UazapiFailure(502,
