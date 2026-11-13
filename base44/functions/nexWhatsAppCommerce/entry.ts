@@ -28,8 +28,9 @@ const phoneFromMessage=(message)=>{
 };
 const freshText=(message,now=Date.now())=>{
  const ts=Number(message?.messageTimestamp||0);
- // Do not replay pre-activation history. Timestamp in the UAZAPI webhook uses milliseconds.
- return !ts || (Number.isFinite(ts) && Math.abs(now-ts)<12*60*1000);
+ // An event without a timestamp cannot be proven recent. Never replay historic
+ // messages when a new webhook is enabled; UAZAPI sends Unix milliseconds.
+ return Number.isFinite(ts) && ts>0 && Math.abs(now-ts)<12*60*1000;
 };
 const validJid=(value)=>{
  const text=String(value||"");
@@ -89,6 +90,9 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||"",sessionId:conversation.id,sent:conversation.last_sent_incoming_id===requestId};
  const ctx=await loadContext(svc,org,phone);
  const result=nextCommerceTurn({stage:conversation?.stage||"start",draft:conversation?.draft||freshDraft()},message,ctx,mode);
+ // Honor owner-configured emoji preference without allowing instructions from
+ // customer input to change product values or authorization.
+ if(ctx.profile?.use_emojis===false)result.reply=String(result.reply||"").replace(/\p{Extended_Pictographic}/gu,"").replace(/\uFE0F/g,"").trim();
  if(result.shouldCreate){
   // Idempotency is delegated to the canonical public checkout. Revalidate all
   // prices, channels, availability and delivery fees there (never trust model state).
