@@ -1703,7 +1703,7 @@ export default function Dashboard() {
 
   const sections = {
     overview: renderOverview,
-    orders: () => <OrdersWorkspace key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} renderExternalOrders={renderOrders} onOpenPos={() => setSection("pos")} />,
+    orders: () => <OrdersWorkspace key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} renderExternalOrders={renderOrders} onExternalVisibleChange={setOrdersLegacyVisible} externalLoading={dataQuery.isLoading && !dataQuery.data} externalError={dataQuery.isError && !dataQuery.data} onOpenPos={() => setSection("pos")} />,
     native_orders: () => <NativeOrdersPanel selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     kitchen: () => <KitchenPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
@@ -1721,6 +1721,7 @@ export default function Dashboard() {
     const toggle = document.getElementById("next-delivery-mobile-menu");
     if (toggle) toggle.checked = false;
     if (section === id) return;
+    if (id !== "orders") setOrdersLegacyVisible(false);
     // Let the native drawer close paint first; then switch the heavy dashboard section.
     window.requestAnimationFrame(() => setSection(id));
   };
@@ -1785,7 +1786,11 @@ export default function Dashboard() {
         </header>
         <div className="nd-page mx-auto max-w-[1500px] p-3 sm:p-5 lg:p-6">
           <Suspense fallback={<Loading />}>
-            {dataQuery.isLoading && !dataQuery.data ? <Loading /> : dataQuery.isError && !dataQuery.data ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." /> : sections[section]()}
+            {["overview", "finance", "goals"].includes(section) && dataQuery.isLoading && !dataQuery.data
+              ? <Loading />
+              : ["overview", "finance", "goals"].includes(section) && dataQuery.isError && !dataQuery.data
+                ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." />
+                : sections[section]()}
           </Suspense>
         </div>
         <footer className="nd-mobile-safe-bottom mx-auto max-w-[1500px] px-3 sm:px-5 sm:pb-8 lg:px-6">
