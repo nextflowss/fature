@@ -4,6 +4,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import ScrollToTop from './components/ScrollToTop';
+import LoadingState from "@/components/delivery/performance/LoadingState";
+import AppLoadBoundary from "@/components/delivery/performance/AppLoadBoundary";
 // Load only the entry screen that the visitor actually opens.
 // Public cardápio customers never download the complete back-office bundle.
 const ProtectedApp = lazy(() => import("@/components/delivery/ProtectedApp"));
@@ -19,7 +21,8 @@ function App() {
     <QueryClientProvider client={queryClientInstance}>
       <Router>
         <ScrollToTop />
-        <Suspense fallback={<div role="status" aria-label="Carregando a página" className="flex min-h-[50dvh] items-center justify-center bg-black"><div className="h-7 w-7 animate-spin rounded-full border-[3px] border-slate-700 border-t-cyan-300" /></div>}>
+        <AppLoadBoundary>
+        <Suspense fallback={<LoadingState label="Abrindo a página..." />}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/loja/:slug" element={<StoreMenu mode="online" />} />
@@ -32,6 +35,7 @@ function App() {
           <Route path="*" element={<ProtectedApp />} />
         </Routes>
         </Suspense>
+        </AppLoadBoundary>
       </Router>
       <Toaster />
       <SonnerToaster position="top-right" richColors theme="dark" />
