@@ -79,6 +79,8 @@ test("OpenAI só atende perguntas livres; jamais determina checkout, complemento
  assert.match(backend,/shouldUseOpenAI\(stageBefore,result,message\)/);
  assert.match(backend,/NEXTDELIVERY_OPENAI_API_KEY/);
  assert.match(backend,/result.reply=response.text.slice/);
+ assert.match(backend,/Any currency amount must come from the canonical guided menu/);
+ assert.match(backend,/if\(!\/R\\\$\\s\*\\d\/\.test\(response\.text\)\)/);
  assert.match(backend,/if\(result.shouldCreate\)/);
  assert.match(backend,/nex_wa_openai_fallback/);
 });
