@@ -2,7 +2,7 @@ import {useEffect,useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
-import {Clock3,Plus,X,CalendarClock,Save} from "lucide-react";
+import {Plus,X,CalendarClock,Save} from "lucide-react";
 import {emptyOpeningHours,normalizeOpeningHours,BUSINESS_TIMEZONES,DEFAULT_BUSINESS_TIMEZONE,isWithinOpeningHours} from "./openingHoursModel.mjs";
 import {useTenantPermissions} from "../users/useTenantPermissions.js";
 const dayNames=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
