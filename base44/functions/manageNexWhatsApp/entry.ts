@@ -1,5 +1,6 @@
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
+import {callbackFor,webhookConfiguration,matchedWebhook,verifiedWebhook,checkoutReady} from "./webhookModel.mjs";
 import {
  UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,encryptToken,decryptToken,
  providerState,providerNumber,pairingView,phoneInternational,publicConnection,remoteInstanceNamed
@@ -19,7 +20,7 @@ export default async function(req:Request):Promise<Response>{
   try{b=JSON.parse(raw);}catch{return fail("Dados inválidos.",400,"INVALID_JSON");}
   const org=clean(b.organization_id,120);
   const op=clean(b.operation,32);
-  if(!org||!["status","diagnose","provision","connect","refresh","disconnect"].includes(op))
+  if(!org||!["status","diagnose","provision","connect","refresh","disconnect","webhook_state","enable_test","enable_live","disable_auto"].includes(op))
     return fail("Empresa ou ação inválida.",400,"INVALID_OPERATION");
   if(!(await ownerAuthorized(b44,user,org)))
     return fail("Somente o proprietário desta empresa pode conectar e desconectar o WhatsApp.",403,"FORBIDDEN");
@@ -32,7 +33,10 @@ export default async function(req:Request):Promise<Response>{
   let conn=records[0]||null;
   const state=()=>({ok:true,provider:"uazapi",serverConfigured:cfg.serverConfigured,
     provisioningConfigured:cfg.provisioningConfigured,connection:publicConnection(conn),
-    agentRepliesEnabled:false});
+    agentRepliesEnabled:conn?.automation_mode==="live",webhookMode:conn?.automation_mode||"off",
+    webhookConfigured:Boolean(conn?.webhook_id),testPhoneLast4:clean(conn?.test_phone||"",20).slice(-4),
+    testReplySentAt:clean(conn?.test_reply_sent_at,50),lastInboundAt:clean(conn?.last_inbound_at,50),
+    lastOutboundAt:clean(conn?.last_outbound_at,50),lastAutomationError:clean(conn?.last_automation_error,80)});
   if(op==="diagnose"){
     // Read-only check: never creates, connects or disconnects a provider instance.
     const diagnostics:any={
@@ -87,6 +91,14 @@ export default async function(req:Request):Promise<Response>{
     }
     return Response.json({...state(),statusVerified:!conn});
   }
+  if(op==="disable_auto"){
+    if(conn){
+      const changed=await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true,updated_date:conn.updated_date},{$set:{automation_mode:"off",last_automation_error:""}});
+      if(changed.updated!==1)return fail("O estado da automação mudou. Atualize a página.",409,"VERSION_CONFLICT");
+      conn={...conn,automation_mode:"off"};
+    }
+    return Response.json({...state(),automationPaused:true});
+  }
   if(!cfg.serverConfigured)return fail("Configure o servidor UAZAPI nas configurações seguras da plataforma.",503,"SERVER_NOT_CONFIGURED");
   if(cfg.encryptionKey.length<32||!cfg.keyDistinct)return fail("A chave de criptografia deve ter pelo menos 32 caracteres e ser diferente do Admin Token.",503,"KEY_NOT_CONFIGURED");
   if(op==="provision"){
@@ -123,6 +135,53 @@ export default async function(req:Request):Promise<Response>{
     if(changed.updated!==1)throw new UazapiFailure(409,"A conexão mudou em outra sessão. Atualize o status.","VERSION_CONFLICT");
     conn={...conn,...patch,updated_date:now};
   };
+  if(op==="webhook_state"||op==="enable_test"||op==="enable_live"){
+    if(conn.status!=="connected")return fail("Conecte o número antes de configurar o atendimento.",409,"WHATSAPP_NOT_CONNECTED");
+    const callback=await callbackFor(cfg.encryptionKey,conn,org);
+    const existingList=await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token});
+    let matched=matchedWebhook(existingList,callback);
+    const [pRows,sRows]=await Promise.all([
+      svc.NexProfile.filter({organization_id:org},{limit:2}),
+      svc.StoreProfile.filter({organization_id:org},{limit:2})
+    ]);
+    const profile=items(pRows)[0]||null,store=items(sRows)[0]||null;
+    const activeZones=store?.delivery_fee_mode==="zone"
+      ?items(await svc.DeliveryZone.filter({organization_id:org,active:true},{limit:1})).length>0:false;
+    const readiness=checkoutReady(store?{...store,has_active_zones:activeZones}:null);
+    const profileReady=profile?.setup_completed===true;
+    const tested=Boolean(conn.test_reply_sent_at);
+    const webhookReady=verifiedWebhook(matched);
+    if(op==="webhook_state")return Response.json({...state(),webhook:{
+      ready:webhookReady,profileReady,paymentsReady:readiness.payments,deliveryReady:readiness.delivery,
+      tested,canGoLive:webhookReady&&profileReady&&readiness.ready&&tested,
+      warning:!profileReady?"Configure o nome do atendente em Nex IA.":
+        !readiness.payments?"Cadastre formas de pagamento em Configurações.":
+        !readiness.delivery?"Configure taxas de entrega em Configurações.":""
+    }});
+    if(!profileReady)return fail("Configure e salve a personalidade do atendente na aba Nex IA antes de ativar.",409,"NEX_PROFILE_REQUIRED");
+    if(op==="enable_live"){
+      if(!webhookReady||!tested||!readiness.ready)
+        return fail("Conclua um atendimento de teste, configure pagamentos e taxas e confira o webhook antes de liberar todos os clientes.",409,"LIVE_NOT_READY");
+      if(b.confirm_live!==true)return fail("Confirmação explícita necessária para atendimento em produção.",400,"LIVE_CONFIRM_REQUIRED");
+      await update({automation_mode:"live"});
+      return Response.json({...state(),activated:true});
+    }
+    const testPhone=phoneInternational(b.test_phone);
+    if(!testPhone||testPhone===phoneInternational(conn.numero_conectado))
+      return fail("Informe o telefone de teste com DDI e DDD, diferente do número da loja.",400,"TEST_PHONE_REQUIRED");
+    if(!webhookReady){
+      // Action add/update affects only THIS instance's webhook. Never touch
+      // UAZAPI global webhook or another app's existing webhook.
+      const payload=webhookConfiguration(callback,matched);
+      await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"POST",token,body:payload});
+      const after=await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token});
+      matched=matchedWebhook(after,callback);
+      if(!verifiedWebhook(matched))return fail("A UAZAPI não confirmou o webhook. A automação segue desligada.",502,"WEBHOOK_NOT_VERIFIED");
+    }
+    await update({automation_mode:"test",test_phone:testPhone,webhook_id:String(matched.id||"").slice(0,120),
+      webhook_enabled_at:now,last_automation_error:""});
+    return Response.json({...state(),activated:true,webhook:{ready:true,profileReady:true,tested}});
+  }
   if(op==="refresh"){
     try{
       const provider=await providerJson(fetch,cfg.baseUrl,"/instance/status",{method:"GET",token});
