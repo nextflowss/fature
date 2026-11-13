@@ -161,12 +161,15 @@ export default async function(req:Request):Promise<Response>{
       ?items(await svc.DeliveryZone.filter({organization_id:org,active:true},{limit:1})).length>0:false;
     const readiness=checkoutReady(store?{...store,has_active_zones:activeZones}:null);
     const profileReady=profile?.setup_completed===true;
-    const tested=Boolean(conn.test_reply_sent_at&&conn.test_order_completed_at);
+    const serviceMode=store?.business_vertical==="services";
+    const tested=Boolean(conn.test_reply_sent_at&&(serviceMode||conn.test_order_completed_at));
     const webhookReady=verifiedWebhook(matched);
     if(op==="webhook_state")return Response.json({...state(),webhook:{
       ready:webhookReady,profileReady,paymentsReady:readiness.payments,deliveryReady:readiness.delivery,
+      serviceMode,
       tested,canGoLive:webhookReady&&profileReady&&readiness.ready&&tested,
       warning:!profileReady?"Configure o nome do atendente em Nex IA.":
+        serviceMode&&!readiness.ready?"Habilite solicitações de agendamento nas configurações do serviço.":
         !readiness.payments?"Cadastre formas de pagamento em Configurações.":
         !readiness.delivery?"Configure taxas de entrega em Configurações.":""
     }});
