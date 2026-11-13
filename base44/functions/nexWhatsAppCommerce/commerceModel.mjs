@@ -62,7 +62,7 @@ export function presentProducts(products,profile={},store={}){
  const type=store.business_vertical==="services"?"services":store.business_vertical==="retail"?"retail":"food";
  const noun=type==="services"?"serviços":type==="retail"?"produtos":"cardápio";
  if(!products.length)return greet+"\nO catálogo de "+noun+" ainda não está disponível. Consulte a equipe para saber mais.";
- return line([greet,type==="services"?"Veja alguns serviços disponíveis:":"Confira algumas opções do "+noun+":",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
+ return line([greet,type==="services"?"Veja alguns serviços disponíveis:":type==="retail"?"Confira alguns produtos do catálogo:":"Confira algumas opções do cardápio:",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
  type==="services"?"Me diga o número ou nome do serviço para consultar e solicitar agendamento.":"Me diga o número ou nome do produto que você quer."]);
 }
 function parseQuantity(text){
@@ -206,8 +206,11 @@ function productOrFeeQuestion(input,ctx){
  }
  if(askingHours){
   const hours=Array.isArray(ctx.store.opening_hours)?ctx.store.opening_hours:[];
-  if(!hours.length)return "O horário de funcionamento ainda não está preenchido no sistema. Consulte a equipe da loja.";
-  return "Consulte os horários atualizados no cardápio. Não vou afirmar um horário sem conferência.";
+  const days=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  const configured=hours.filter(d=>d.enabled&&Array.isArray(d.periods)&&d.periods.length);
+  if(!configured.length)return "O horário de funcionamento ainda não está preenchido no sistema. Consulte a equipe da loja.";
+  return "Horários cadastrados:\n"+configured.sort((a,b)=>a.weekday-b.weekday).map(d=>days[d.weekday]+": "+d.periods.map(p=>p.start+"–"+p.end).join(" e ")).join("\n")+
+    (ctx.store.enforce_opening_hours===true?(effectiveChannels(ctx.store).outsideHours?"\nNo momento estamos fora do horário de pedidos.":"\nNo momento estamos dentro do expediente."):"\nOs horários ainda não restringem automaticamente os pedidos online.");
  }
  return "";
 }
