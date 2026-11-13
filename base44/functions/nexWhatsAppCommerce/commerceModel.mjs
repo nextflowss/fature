@@ -145,6 +145,43 @@ function pickPayment(text,methods){
  if(/^(3|cartao|cartao de credito|cartao de debito|credito|debito)$/.test(t))method="Cartão";
  return methods.includes(method)?method:"";
 }
+function productOrFeeQuestion(input,ctx){
+ const txt=normalizeText(input);
+ if(!txt||txt.length>320)return "";
+ const askingPrice=/\\b(quanto custa|qual o preco|preco do|preco da|valor do|valor da|qual valor|preco de|valor de)\\b/.test(txt);
+ const askingFee=/\\b(taxa|frete|entrega pro|entrega para|quanto e a entrega|quanto custa a entrega)\\b/.test(txt);
+ const askingPay=/\\b(formas? de pagamento|aceita pix|aceita dinheiro|aceita cartao|pagar no pix|pagar no cartao)\\b/.test(txt);
+ const askingHours=/\\b(horarios?|abre|fecha|funcionamento)\\b/.test(txt);
+ if(askingPrice){
+  const product=findProduct(input,ctx.products);
+  if(!product)return "Me diga o nome do produto que deseja consultar; vou conferir no cardápio.";
+  return product.name+" custa "+money(product.price)+". Quer que eu adicione ao pedido?";
+ }
+ if(askingFee){
+  if(ctx.store.delivery_fee_mode==="zone"){
+   const matches=ctx.zones.filter(z=>txt.includes(normalizeText(z.name)));
+   if(matches.length===1&&Number.isFinite(Number(matches[0].fee)))
+    return "A entrega para "+matches[0].name+" custa "+money(matches[0].fee)+".";
+   return "A taxa varia conforme o bairro. Bairros cadastrados:\n"+
+    ctx.zones.slice(0,15).map(z=>z.name+" — "+money(z.fee)).join("\n");
+  }
+  const fee=ctx.store.delivery_fee_default;
+  if(fee===null||fee===undefined||fee===""||!validMoney(fee))
+   return "A taxa de entrega ainda precisa ser confirmada pela loja. Não vou informar um valor sem cadastro.";
+  return "A taxa de entrega cadastrada é "+money(fee)+".";
+ }
+ if(askingPay){
+  const configured=paymentMethods(ctx.store);
+  if(!configured.length)return "As formas de pagamento ainda não foram cadastradas no sistema. A loja precisa confirmar.";
+  return "Formas de pagamento cadastradas: "+configured.join(", ")+".";
+ }
+ if(askingHours){
+  const hours=Array.isArray(ctx.store.opening_hours)?ctx.store.opening_hours:[];
+  if(!hours.length)return "O horário de funcionamento ainda não está preenchido no sistema. Consulte a equipe da loja.";
+  return "Consulte os horários atualizados no cardápio. Não vou afirmar um horário sem conferência.";
+ }
+ return "";
+}
 function parseAddress(text){
  const parts=clean(text,360).split(/\s*,\s*/).filter(Boolean);
  if(parts.length<2)return null;
@@ -182,6 +219,8 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
  }
  if(stage==="product"){
+  const information=productOrFeeQuestion(original,ctx);
+  if(information)return commit(information,"product");
   if(/^(oi|ola|cardapio|menu|ver produtos)$/.test(msg))
    return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
   const selected=findProduct(original,ctx.products);
@@ -209,6 +248,8 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   return commit("Adicionado "+product?.name+" com os complementos selecionados.\n"+cartText(d,ctx)+"\nQuer *adicionar* outro produto ou *finalizar*?","cart");
  }
  if(stage==="cart"){
+  const information=productOrFeeQuestion(original,ctx);
+  if(information)return commit(information,"cart");
   if(/\b(finalizar|fechar|concluir|pronto|seguir|continuar|checkout)\b/.test(msg)){
    if(!d.cart.length)return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
    const upsell=!d.upsell_shown?suggestUpsell(d,ctx):null;
