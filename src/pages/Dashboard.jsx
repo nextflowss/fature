@@ -513,6 +513,14 @@ export default function Dashboard() {
     if (section !== "orders" && ordersLegacyVisible) setOrdersLegacyVisible(false);
   }, [section, ordersLegacyVisible]);
   useEffect(() => () => window.clearTimeout(navWarmTimer.current), []);
+  useEffect(() => {
+    if (!selectedOrganization) return;
+    // Do not keep analytic snapshots from another company in memory.
+    analyticsCacheRef.current.clear();
+    analyticsLoadedRef.current = { products: { key: "", at: 0 }, customers: { key: "", at: 0 } };
+    setAnalyticsData({ products: null, customers: null, decisions: null });
+    setSelectedProduct(null);
+  }, [selectedOrganization]);
 
   const serverRange = useMemo(/** @returns {{ start?: string, end?: string, all_history?: boolean }} */ () => {
     const rangeFor = (period, start, end) => {
