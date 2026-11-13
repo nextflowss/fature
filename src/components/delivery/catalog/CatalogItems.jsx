@@ -6,7 +6,8 @@ import { currency, field, productState, recipeCapacity, normalizedRecipe } from 
 
 import {startingPrice} from "./catalogDisplayPrice.mjs";
 
-const formFor = (product,selectedGroup="")=>({
+const formFor = (product,selectedGroup="",isService=false)=>({
+  item_kind:isService?"service":"product",service_duration_minutes:product?.service_duration_minutes||30,
   name:product?.name||"",description:product?.description||"",
   price:product?.price??"",cost:product?.cost??"",
   category_id:product?.category_id||selectedGroup,image_url:product?.image_url||"",
@@ -16,7 +17,7 @@ const formFor = (product,selectedGroup="")=>({
   min_stock_alert:Number(product?.min_stock_alert||0),recipe_ingredients:product?.recipe_ingredients||[],
   id:product?.id||null,
 });
-export default function CatalogItems({organizationId,products=[],groups=[],ingredients=[],complements=[],selectedGroup,setSelectedGroup,canEdit,onChanged,onPause,onOpenComplements,onOpenStock}) {
+export default function CatalogItems({organizationId,products=[],groups=[],ingredients=[],complements=[],selectedGroup,setSelectedGroup,canEdit,onChanged,onPause,onOpenComplements,onOpenStock,isService=false}) {
   const [search,setSearch]=useState("");
   const [view,setView]=useState("all");
   const [draft,setDraft]=useState(null);
@@ -24,6 +25,7 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
   const [uploading,setUploading]=useState(false);
   const categories=new Map(groups.map(g=>[g.id,g]));
   const shown=products.filter(p=>{
+    if(isService?p.item_kind!=="service":p.item_kind==="service")return false;
     if(selectedGroup!=="all"&&p.category_id!==selectedGroup)return false;
     if(search&&!String(p.name||"").toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))return false;
     const state=productState(p,categories.get(p.category_id));
@@ -46,11 +48,14 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
       recipe=normalizedRecipe(draft.recipe_ingredients);
       if(recipe.some(row=>!ingredients.some(x=>x.id===row.ingredient_id)))throw new Error("A ficha técnica contém uma matéria-prima não cadastrada.");
     }catch(err){toast.error(err.message);return;}
+    const serviceMinutes=Number(draft.service_duration_minutes||30);
+    if(isService&&(!Number.isInteger(serviceMinutes)||serviceMinutes<10||serviceMinutes>480)){toast.error("Informe uma duração de 10 a 480 minutos.");return;}
     const data={name,description:String(draft.description||"").trim().slice(0,2000),price,cost,
+      item_kind:isService?"service":"product",service_duration_minutes:isService?serviceMinutes:30,
       category_id:draft.category_id||"",image_url:String(draft.image_url||""),
       active:draft.active!==false,available:draft.available!==false,featured:draft.featured===true,
-      sort_order:Math.round(Number(draft.sort_order)||0),stock_enabled:draft.stock_enabled===true,
-      min_stock_alert:Number(draft.min_stock_alert||0),recipe_ingredients:recipe};
+      sort_order:Math.round(Number(draft.sort_order)||0),stock_enabled:!isService&&draft.stock_enabled===true,
+      min_stock_alert:isService?0:Number(draft.min_stock_alert||0),recipe_ingredients:isService?[]:recipe};
     if(!Number.isFinite(data.min_stock_alert)||data.min_stock_alert<0){toast.error("Alerta de estoque inválido.");return;}
     if(!draft.id)data.stock_quantity=0; // Stock movements must go through auditable endpoint.
     setSaving(true);
@@ -89,8 +94,8 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
   const recipeRows=draft?recipeCapacity(draft.recipe_ingredients,ingredients):null;
   return <section className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-white/10 bg-[#151923] p-4">
-      <div><h3 className="flex items-center gap-2 font-bold text-white"><Package className="h-5 w-5 text-cyan-300"/>Itens do cardápio</h3><p className="mt-1 text-xs text-slate-400">Cadastre preços, fotos, estoque e a ficha técnica de cada produto.</p><p className="mt-2 text-xs text-slate-500">{shown.length} item(ns) nos filtros atuais</p></div>
-      {canEdit&&<button onClick={()=>setDraft(formFor(null,selectedGroup==="all"?"":selectedGroup))} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-slate-950"><Plus className="h-4 w-4"/>Novo item</button>}
+      <div><h3 className="flex items-center gap-2 font-bold text-white"><Package className="h-5 w-5 text-cyan-300"/>{isService?"Serviços disponíveis":"Itens do catálogo"}</h3><p className="mt-1 text-xs text-slate-400">{isService?"Cadastre duração, preço e descrição de cada serviço.":"Cadastre preços, fotos, estoque e a ficha técnica de cada produto."}</p><p className="mt-2 text-xs text-slate-500">{shown.length} item(ns) nos filtros atuais</p></div>
+      {canEdit&&<button onClick={()=>setDraft(formFor(null,selectedGroup==="all"?"":selectedGroup,isService))} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-slate-950"><Plus className="h-4 w-4"/>Novo item</button>}
     </div>
     <div className="grid gap-2 rounded-2xl border border-white/10 bg-[#151923] p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
       <label className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-500"/><input aria-label="Buscar itens" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pesquisar item..." className={field+" pl-10"}/></label>
@@ -117,7 +122,7 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
             {product.stock_enabled&&<span>Estoque {Number(product.stock_quantity||0)} un.</span>}
           </div>
           <div className="mt-auto flex flex-wrap gap-2 border-t border-white/10 pt-3">
-            {canEdit&&<button onClick={()=>setDraft(formFor(product))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-slate-200"><Pencil className="h-3.5 w-3.5"/>Editar</button>}
+            {canEdit&&<button onClick={()=>setDraft(formFor(product,"",isService))} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-slate-200"><Pencil className="h-3.5 w-3.5"/>Editar</button>}
             {canEdit&&<button onClick={()=>onPause("product",product,state.label==="Pausado"?"resume":"indefinite")} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-400/15 px-3 text-xs text-amber-200"><EyeOff className="h-3.5 w-3.5"/>{state.label==="Pausado"?"Reativar":"Pausar"}</button>}
             <button onClick={()=>onOpenComplements(product.id)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs text-slate-300">Complementos <ArrowRight className="h-3.5 w-3.5"/></button>
             {canEdit&&<button onClick={()=>archive(product)} className="ml-auto rounded-lg p-2 text-slate-500 hover:text-rose-300" title={product.active===false?"Reativar item arquivado":"Arquivar item"}><ArchiveRestore className="h-3.5 w-3.5"/></button>}
@@ -130,7 +135,7 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
         <div className="flex shrink-0 items-center justify-between border-b border-white/10 p-4"><h3 className="font-bold text-white">{draft.id?"Editar item":"Novo item"}</h3><button aria-label="Fechar" onClick={()=>setDraft(null)} className="p-2 text-slate-400"><X className="h-5 w-5"/></button></div>
         <form onSubmit={submit} className="space-y-4 overflow-y-auto p-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs text-slate-400 sm:col-span-2">Nome *<input autoFocus required maxLength={180} value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))} placeholder="Ex.: Hambúrguer artesanal" className={field+" mt-1"}/></label>
+            <label className="block text-xs text-slate-400 sm:col-span-2">Nome *<input autoFocus required maxLength={180} value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))} placeholder={isService?"Ex.: Corte masculino":"Ex.: Hambúrguer artesanal"} className={field+" mt-1"}/></label>
             <label className="block text-xs text-slate-400 sm:col-span-2">Descrição<textarea rows={2} maxLength={2000} value={draft.description} onChange={e=>setDraft(d=>({...d,description:e.target.value}))} placeholder="Ingredientes e descrição..." className={field+" mt-1 resize-none"}/></label>
             <label className="block text-xs text-slate-400">Preço-base (R$) *<input required type="number" step="0.01" min="0" value={draft.price} onChange={e=>setDraft(d=>({...d,price:e.target.value}))} className={field+" mt-1"}/></label>
             <label className="block text-xs text-slate-400">Custo adicional por unidade (R$)<input type="number" step="0.01" min="0" value={draft.cost} onChange={e=>setDraft(d=>({...d,cost:e.target.value}))} className={field+" mt-1"}/></label>
