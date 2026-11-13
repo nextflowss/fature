@@ -1,0 +1,207 @@
+// Authenticated preview + verified UAZAPI inbound receiver.
+// NO untrusted request may select a tenant and invoke service-role operations.
+import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
+import {nextCommerceTurn,freshDraft,publicCatalog} from "./commerceModel.mjs";
+import {decryptToken,providerJson,serverConfig} from "../manageNexWhatsApp/uazapi-connection.mjs";
+import {ownerAuthorized,items} from "../manageNexWhatsApp/tenantAuth.mjs";
+
+const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
+const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
+const ok=(payload)=>Response.json({ok:true,...payload},{headers:{"cache-control":"no-store"}});
+const comparable=(v)=>String(v||"");
+const equal=(left,right)=>{
+ if(typeof left!=="string"||typeof right!=="string"||!left||!right||left.length!==right.length)return false;
+ let value=0;for(let i=0;i<left.length;i++)value|=left.charCodeAt(i)^right.charCodeAt(i);
+ return value===0;
+};
+const number=(v)=>String(v??"").replace(/\D/g,"").slice(0,15);
+const phoneFromMessage=(message)=>{
+ const candidates=[message?.sender_pn,message?.chatid,message?.sender,message?.senderPhone];
+ for(const entry of candidates){
+  if(typeof entry!=="string")continue;
+  if(entry.includes("@lid")||entry.includes("@g.us")||entry.includes("@newsletter"))continue;
+  const digits=number(entry);
+  if(digits.length===12||digits.length===13)return digits;
+  if(digits.length===10||digits.length===11)return "55"+digits;
+ }
+ return "";
+};
+const freshText=(message,now=Date.now())=>{
+ const ts=Number(message?.messageTimestamp||0);
+ // Do not replay pre-activation history. Timestamp in the UAZAPI webhook uses milliseconds.
+ return !ts || (Number.isFinite(ts) && Math.abs(now-ts)<12*60*1000);
+};
+const validJid=(value)=>{
+ const text=String(value||"");
+ return text.length>=14&&text.length<160&&/^[0-9]{10,15}@(s\.whatsapp\.net|lid)$/.test(text);
+};
+const isIgnored=(envelope)=>{
+ const msg=envelope?.message;
+ if(envelope?.EventType!=="messages"||!msg||msg.fromMe===true||msg.wasSentByApi===true||msg.isGroup===true||msg.isNewsletter===true)return true;
+ if(typeof msg.text!=="string"||!msg.text.trim()||msg.text.length>1200)return true;
+ if(!validJid(msg.chatid)||!freshText(msg))return true;
+ return false;
+};
+export async function webhookKey(secret,conn,organization){
+ const encoder=new TextEncoder();
+ const key=await crypto.subtle.importKey("raw",encoder.encode(secret),"HMAC",false,["sign"]);
+ const signature=await crypto.subtle.sign("HMAC",key,encoder.encode("nextdelivery:nex:wa:v1:"+organization+":"+conn.id));
+ return Array.from(new Uint8Array(signature)).map(n=>n.toString(16).padStart(2,"0")).join("");
+}
+const profileFallback={display_name:"Lia",tone:"natural",short_replies:true,use_emojis:true};
+const unique=async(entity,query)=>{
+ const rows=items(await entity.filter(query,{limit:3}));
+ if(rows.length>1)throw new Error("DUPLICATE_TENANT_RECORD");
+ return rows[0]||null;
+};
+async function loadContext(svc,org,phone){
+ const [store,profile,products,groups,categories,zones]=await Promise.all([
+  unique(svc.StoreProfile,{organization_id:org}),
+  unique(svc.NexProfile,{organization_id:org}),
+  svc.Product.filter({organization_id:org},{limit:500}),
+  svc.ComplementGroup.filter({organization_id:org},{limit:200}),
+  svc.ProductCategory.filter({organization_id:org},{limit:200}),
+  svc.DeliveryZone.filter({organization_id:org,active:true},{limit:200}),
+ ]);
+ if(!store)throw new Error("STORE_NOT_CONFIGURED");
+ return {store,profile:profile||profileFallback,products:items(products),groups:items(groups),
+  categories:items(categories),zones:items(zones),phone};
+}
+async function persistSession(svc,org,channel,contact,previous,result,requestId,customerLabel){
+ const patch={stage:result.stage,draft:result.draft||freshDraft(),
+  last_incoming_id:requestId,last_reply:cleaned(result.reply,2600),last_message_at:new Date().toISOString(),last_error:""};
+ if(previous){
+  const changed=await svc.NexCommerceSession.updateMany(
+   {id:previous.id,organization_id:org,channel,contact_key:contact,status:"open",updated_date:previous.updated_date},
+   {$set:patch});
+  if(changed?.updated!==1)throw new Error("SESSION_VERSION_CONFLICT");
+  return previous.id;
+ }
+ const again=items(await svc.NexCommerceSession.filter({organization_id:org,channel,contact_key:contact,status:"open"},{limit:2}));
+ if(again.length)throw new Error("SESSION_VERSION_CONFLICT");
+ const created=await svc.NexCommerceSession.create({
+  organization_id:org,channel,contact_key:contact,customer_label:cleaned(customerLabel,80),
+  status:"open",...patch});
+ return created.id;
+}
+async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLabel,mode,phone){
+ const conversation=await unique(svc.NexCommerceSession,{organization_id:org,channel,contact_key:contact,status:"open"});
+ if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||""};
+ const ctx=await loadContext(svc,org,phone);
+ const result=nextCommerceTurn({stage:conversation?.stage||"start",draft:conversation?.draft||freshDraft()},message,ctx,mode);
+ if(result.shouldCreate){
+  // Idempotency is delegated to the canonical public checkout. Revalidate all
+  // prices, channels, availability and delivery fees there (never trust model state).
+  try{
+   if(!result.request?.client_request_id)throw new Error("ORDER_KEY_MISSING");
+   const processed=await b44.asServiceRole.functions.invoke("createNativeOrder",result.request);
+   const response=processed?.data||processed;
+   if(!response?.ok||!response.order_id)throw new Error(response?.error||"ORDER_NOT_CONFIRMED");
+   result.stage="done";result.draft=freshDraft();
+   result.reply="✅ *Pedido recebido!*\nNúmero #"+String(response.order_number||response.order_id).slice(-10)+
+    "\nValor: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
+    "\nPagamento pendente. A loja vai acompanhar o preparo pelo Next Delivery.";
+  }catch(failure){
+   result.stage="review";
+   result.reply="Não consegui confirmar o pedido no sistema agora. Não considere a compra registrada.\n"+
+    "Envie *CONFIRMAR* para tentar novamente ou solicite atendimento humano.";
+   console.warn("nex_commerce_checkout_failed",failure?.name||"unknown");
+  }
+ }
+ await persistSession(svc,org,channel,contact,conversation,result,requestId,customerLabel);
+ return {duplicate:false,reply:result.reply,stage:result.stage};
+}
+async function handlePreview(req,body,b44){
+ const user=await b44.auth.me().catch(()=>null);
+ const org=cleaned(body?.organization_id,120);
+ if(!user||!org)return error("LOGIN_REQUIRED",401);
+ if(!(await ownerAuthorized(b44,user,org)))return error("FORBIDDEN",403);
+ const svc=b44.asServiceRole.entities;
+ const contact="preview:"+cleaned(user.email,180).toLowerCase();
+ if(body.action==="reset_preview"){
+  const existing=await unique(svc.NexCommerceSession,{organization_id:org,channel:"preview",contact_key:contact,status:"open"});
+  if(existing){
+   await svc.NexCommerceSession.updateMany({id:existing.id,organization_id:org,status:"open",updated_date:existing.updated_date},{$set:{status:"closed"}});
+  }
+  return ok({reset:true});
+ }
+ if(body.action==="preview_history"){
+  const existing=await unique(svc.NexCommerceSession,{organization_id:org,channel:"preview",contact_key:contact,status:"open"});
+  return ok({stage:existing?.stage||"start",lastReply:existing?.last_reply||"",hasDraft:Boolean(existing)});
+ }
+ if(body.action!=="preview")return error("INVALID_ACTION");
+ const message=cleaned(body.message,1200);
+ if(!message)return error("MESSAGE_REQUIRED");
+ const result=await runTurn(svc,b44,org,contact,"preview",cleaned(body.request_id,150)||crypto.randomUUID(),message,"Simulação","test","");
+ return ok({reply:result.reply,stage:result.stage,duplicate:result.duplicate,simulated:true});
+}
+async function handleWebhook(req,envelope,b44){
+ // Reject without disclosing whether an instance/tenant exists.
+ const uri=new URL(req.url);
+ const org=cleaned(uri.searchParams.get("org"),120);
+ const key=cleaned(uri.searchParams.get("key"),100);
+ if(!org||!/^[a-zA-Z0-9_-]{2,120}$/.test(org)||!key)return error("UNAUTHORIZED",401);
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.encryptionKey||cfg.encryptionKey.length<32||!cfg.serverConfigured)return error("UNAVAILABLE",503);
+ const svc=b44.asServiceRole.entities;
+ const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
+ if(!conn||conn.status!=="connected"||!["test","live"].includes(conn.automation_mode))return error("UNAUTHORIZED",401);
+ const expected=await webhookKey(cfg.encryptionKey,conn,org);
+ if(!equal(key,expected))return error("UNAUTHORIZED",401);
+ const instanceToken=await decryptToken(conn,cfg.encryptionKey);
+ if(!equal(String(envelope?.token||""),instanceToken)||!equal(String(envelope?.instanceName||""),String(conn.instance_name||"")))
+  return error("UNAUTHORIZED",401);
+ if(isIgnored(envelope))return ok({ignored:true});
+ const message=envelope.message;
+ const senderPhone=phoneFromMessage(message);
+ if(!senderPhone)return ok({ignored:true,reason:"SENDER_UNRESOLVED"});
+ if(conn.automation_mode==="test"&&senderPhone!==number(conn.test_phone))
+  return ok({ignored:true,reason:"OUTSIDE_TEST_PHONE"});
+ const id=cleaned(message.messageid||message.id,200);
+ if(!id)return ok({ignored:true,reason:"MISSING_ID"});
+ const contact=cleaned(message.chatid,170);
+ const reply=await runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",conn.automation_mode==="live"?"live":"test",senderPhone);
+ if(reply.duplicate)return ok({duplicate:true});
+ // Always reply to the exact incoming one-to-one chat, never to groups or broadcast.
+ try{
+  await providerJson(fetch,cfg.baseUrl,"/send/text",{
+   method:"POST",token:instanceToken,
+   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
+  });
+  const now=new Date().toISOString();
+  await svc.NexWhatsAppConnection.updateMany(
+   {id:conn.id,organization_id:org,active:true},
+   {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
+    ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now}:{})}}
+  ).catch(()=>undefined);
+  return ok({delivered:true});
+ }catch(sendError){
+  const code=sendError?.code||"SEND_FAILED";
+  await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
+   {$set:{last_automation_error:cleaned(code,60),last_inbound_at:new Date().toISOString()}}).catch(()=>undefined);
+  console.warn("nex_commerce_send_failed",cleaned(code,60));
+  return error("SEND_FAILED",502);
+ }
+}
+export default async function(req:Request):Promise<Response>{
+ if(req.method!=="POST")return error("METHOD_NOT_ALLOWED",405);
+ const length=Number(req.headers.get("content-length")||0);
+ if(Number.isFinite(length)&&length>18000)return error("PAYLOAD_TOO_LARGE",413);
+ let body;
+ try{
+  const raw=await req.text();
+  if(!raw||raw.length>18000)return error("PAYLOAD_TOO_LARGE",413);
+  body=JSON.parse(raw);
+ }catch{return error("INVALID_BODY",400);}
+ if(!body||typeof body!=="object"||Array.isArray(body))return error("INVALID_BODY",400);
+ try{
+  const b44=createClientFromRequest(req);
+  if(body.EventType)return await handleWebhook(req,body,b44);
+  return await handlePreview(req,body,b44);
+ }catch(failure){
+  const code=cleaned(failure?.message||"",90);
+  // Never log payloads, phone numbers or provider tokens.
+  console.warn("nex_commerce_handler_failed",["DUPLICATE_TENANT_RECORD","SESSION_VERSION_CONFLICT","STORE_NOT_CONFIGURED"].includes(code)?code:"INTERNAL_ERROR");
+  return error(code==="SESSION_VERSION_CONFLICT"?"CONCURRENT_MESSAGE":code==="STORE_NOT_CONFIGURED"?"STORE_NOT_CONFIGURED":"SERVICE_UNAVAILABLE",code==="SESSION_VERSION_CONFLICT"?409:503);
+ }
+}
