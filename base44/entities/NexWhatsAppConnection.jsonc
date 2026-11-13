@@ -89,6 +89,10 @@
       "type": "string",
       "format": "date-time"
     },
+    "test_order_completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "last_inbound_at": {
       "type": "string",
       "format": "date-time"
