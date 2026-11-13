@@ -1,0 +1,82 @@
+{
+  "name": "NexCommerceSession",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "preview",
+        "whatsapp"
+      ]
+    },
+    "contact_key": {
+      "type": "string"
+    },
+    "stage": {
+      "type": "string",
+      "default": "start"
+    },
+    "draft": {
+      "type": "object",
+      "default": {}
+    },
+    "customer_label": {
+      "type": "string"
+    },
+    "last_incoming_id": {
+      "type": "string"
+    },
+    "last_reply": {
+      "type": "string"
+    },
+    "last_message_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_sent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed"
+      ],
+      "default": "open"
+    }
+  },
+  "required": [
+    "organization_id",
+    "channel",
+    "contact_key"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
