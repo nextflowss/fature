@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { CircleDollarSign, ShoppingBag, Store, Utensils, Wallet, TrendingUp, Clock, Receipt, FileDown, BarChart3 } from "lucide-react";
-import { jsPDF } from "jspdf";
+import {toast} from "sonner";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -26,6 +26,8 @@ const PAYMENT_COLORS = {
 };
 
 export default function PosReportPanel({ selectedOrganization }) {
+  const client = useQueryClient();
+  const [exportingPDF, setExportingPDF] = useState(false);
   const defaultDate = dayKey(new Date());
   const [period, setPeriod] = useState("today");
   const [start, setStart] = useState(defaultDate);
@@ -43,7 +45,9 @@ export default function PosReportPanel({ selectedOrganization }) {
   }, [period]);
 
   const salesQuery = useQuery({
-    queryKey: ["pos-sales-report", selectedOrganization, range?.start, range?.end],
+    // Range is filtered locally; changing 7d/30d must not download the same
+    // 1000 invoices again every time a filter is touched.
+    queryKey: ["pos-sales-report", selectedOrganization],
     enabled: Boolean(selectedOrganization),
     queryFn: async () => {
       const query = { organization_id: selectedOrganization, status: "completed" };
@@ -55,9 +59,15 @@ export default function PosReportPanel({ selectedOrganization }) {
   });
 
   useEffect(() => {
-    const unsub = base44.entities.PosSale.subscribe(() => salesQuery.refetch());
-    return unsub;
-  }, []);
+    if (!selectedOrganization) return;
+    let timer;
+    const unsub = base44.entities.PosSale.subscribe((event) => {
+      if (event?.data?.organization_id && event.data.organization_id !== selectedOrganization) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => client.invalidateQueries({queryKey:["pos-sales-report",selectedOrganization]}),350);
+    });
+    return () => {clearTimeout(timer);unsub?.();};
+  }, [selectedOrganization, client]);
 
   const filteredSales = useMemo(() => {
     if (!salesQuery.data) return [];
@@ -121,7 +131,12 @@ export default function PosReportPanel({ selectedOrganization }) {
 
   const chartHeight = Math.max(200, Math.min(400, chartData.length * 32));
 
-  const exportPDF = () => {
+  const exportPDF = async () => {
+    if (exportingPDF) return;
+    setExportingPDF(true);
+    try {
+    // PDF generation is a heavy dependency: load only after the user requests export.
+    const { jsPDF } = await import("jspdf");
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     const pageW = doc.internal.pageSize.getWidth();
     const margin = 14;
@@ -219,6 +234,12 @@ export default function PosReportPanel({ selectedOrganization }) {
     });
 
     doc.save(`relatorio-pdv-${dayKey(new Date())}.pdf`);
+    } catch (error) {
+      console.error("pos_report_pdf_failed", error);
+      toast.error("Não foi possível gerar o PDF. Tente novamente.");
+    } finally {
+      setExportingPDF(false);
+    }
   };
 
   return (
@@ -234,8 +255,8 @@ export default function PosReportPanel({ selectedOrganization }) {
             <select aria-label="Período" value={period} onChange={(e) => setPeriod(e.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-black px-3 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400/40">
               {PERIOD_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <button onClick={exportPDF} disabled={filteredSales.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/20 disabled:opacity-40">
-              <FileDown className="h-3.5 w-3.5" /> PDF
+            <button onClick={exportPDF} disabled={filteredSales.length === 0 || exportingPDF} className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/20 disabled:opacity-40">
+              <FileDown className="h-3.5 w-3.5" /> {exportingPDF?"Gerando...":"PDF"}
             </button>
           </div>
         </div>
