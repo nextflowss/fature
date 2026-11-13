@@ -274,13 +274,15 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  if(stage==="name"){
   if(original.length<2||original.length>180||/^\d+$/.test(msg))return commit("Pode me informar seu nome para identificar o pedido?","name");
   d.name=clean(original,180);
-  const options=paymentMethods(ctx.store);
+  const realOptions=paymentMethods(ctx.store);
+  const options=mode==="live"?realOptions:(realOptions.length?realOptions:["PIX","Dinheiro","Cartão"]);
   if(!options.length)return commit("As formas de pagamento da loja ainda não foram configuradas. Vou precisar que a equipe confirme antes de fechar o pedido.","payment");
   return commit("Obrigado, "+d.name+"! Como prefere pagar?\n"+
-    options.map((x,i)=>x).join(" · ")+"\nResponda *PIX*, *Dinheiro* ou *Cartão*, conforme as opções acima.","payment");
+    options.join(" · ")+(realOptions.length?"":"\n*Somente na simulação*: a loja ainda precisa configurar os métodos aceitos.")+"\nResponda com uma das opções.","payment");
  }
  if(stage==="payment"){
-  const available=paymentMethods(ctx.store);
+  const actual=paymentMethods(ctx.store);
+  const available=mode==="live"?actual:(actual.length?actual:["PIX","Dinheiro","Cartão"]);
   if(!available.length)return commit("As formas de pagamento precisam ser cadastradas pelo responsável da loja antes da finalização.","payment");
   const method=pickPayment(msg,available);
   if(!method)return commit("Esta forma de pagamento não consta nas configurações da loja. Opções: "+available.join(", ")+".","payment");
@@ -306,11 +308,11 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   if(!availability[d.channel])return commit("O atendimento deste canal foi encerrado. Seu pedido não foi enviado.","review");
   let priced;
   try{priced=quote(d,ctx);}catch(e){return commit("O preço ou a disponibilidade mudou: "+String(e.message||"erro")+". Recomece para conferir.","review");}
-  if(priced.total===null)return commit("A taxa de entrega ainda está sem configuração. Preciso que a loja confirme antes de registrar um pedido.","review");
+  if(priced.total===null&&mode==="live")return commit("A taxa de entrega ainda está sem configuração. Preciso que a loja confirme antes de registrar um pedido.","review");
   const available=paymentMethods(ctx.store);
-  if(!available.includes(d.payment))return commit("A forma de pagamento foi alterada; escolha outra antes de prosseguir.","payment");
+  if(mode==="live"&&!available.includes(d.payment))return commit("A forma de pagamento foi alterada; escolha outra antes de prosseguir.","payment");
   if(d.payment==="Dinheiro"&&d.change_for>0&&d.change_for<priced.total)return commit("O valor para troco não cobre o total atualizado.","change");
-  if(mode!=="live")return {stage:"done",draft:freshDraft(),shouldCreate:false,reply:"✅ *Teste concluído.*\nEste foi apenas um *pedido simulado*, sem venda ou cobrança real.\nTotal calculado: "+money(priced.total)+".\nPode enviar *oi* para testar outro pedido."};
+  if(mode!=="live")return {stage:"done",draft:freshDraft(),shouldCreate:false,reply:"✅ *Teste concluído.*\nEste foi apenas um *pedido simulado*, sem venda ou cobrança real.\nSubtotal: "+money(priced.subtotal)+".\n"+(priced.total===null?"Taxa e total: aguardam configuração da loja.":"Total calculado: "+money(priced.total)+".")+"\nPode enviar *oi* para testar outro pedido."};
   if(!d.request_id)d.request_id=crypto.randomUUID();
   return {stage:"submitting",draft:d,shouldCreate:true,reply:"Registrando seu pedido... Confirmação pendente.",request:{
    slug:ctx.store.public_slug||ctx.store.slug,customer_name:d.name,customer_phone:clean(rawContext.phone,15),
