@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import { queryClientInstance } from '@/lib/query-client';
 const AuthContext = createContext(/** @type {any} */ (null));
 
 export const AuthProvider = ({ children }) => {
@@ -104,6 +105,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = (shouldRedirect = true) => {
+    // Drop memory-only tenant data when a session ends (shared devices).
+    // Never persist customer/order query caches across accounts.
+    queryClientInstance.clear();
     setUser(null);
     setIsAuthenticated(false);
     
