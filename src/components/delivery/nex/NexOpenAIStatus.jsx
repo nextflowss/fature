@@ -61,16 +61,13 @@ export default function NexOpenAIStatus({organizationId,compact=false}){
   </p>}
   {(!configured||!compact)&&<div className="mt-3 text-[11px] leading-5 text-slate-300">
    {configured
-    ?"A chave fica exclusivamente nos Segredos da Base44. O teste faz uma chamada à API e pode consumir uma pequena quantidade de créditos."
-    :<><p>Cadastre a chave em <strong>Base44 → Segredos do aplicativo</strong>, com o nome exato:</p>
+    ?"A chave fica protegida no servidor do Next Delivery. O teste faz uma chamada à API e pode consumir uma pequena quantidade de créditos."
+    :<><p>O administrador deve cadastrar a chave na área de configurações seguras do sistema, com o nome exato:</p>
       <code className="mt-1 inline-block max-w-full select-all break-all rounded-md border border-white/10 bg-black/25 px-2 py-1 font-mono text-xs text-cyan-200">NEXTDELIVERY_OPENAI_API_KEY</code>
       <p className="mt-1">Não coloque a chave no chat, no código ou no campo de personalidade.</p></>}
-   {!compact&&<div className="mt-2 flex flex-wrap gap-3">
+   {!compact&&!configured&&<div className="mt-2 flex flex-wrap gap-3">
     <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 text-cyan-200 underline underline-offset-2">
      Criar chave da API <ExternalLink className="h-3 w-3"/>
-    </a>
-    <a href="https://app.base44.com/apps/6a98364ab4ca69fd47ed8b20/editor" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 text-slate-200 underline underline-offset-2">
-     Abrir Base44 <ExternalLink className="h-3 w-3"/>
     </a>
    </div>}
   </div>}
