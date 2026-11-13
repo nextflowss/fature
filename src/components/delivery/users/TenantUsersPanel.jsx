@@ -108,7 +108,7 @@ export default function TenantUsersPanel({organizationId,currentUser}){
         </>:<span className="flex items-center gap-1 text-[11px] text-slate-500"><ShieldCheck className="h-4 w-4"/>Protegido</span>}</div></td>
       </tr>)}</tbody></table>
     </div>}
-    <p className="text-[11px] leading-5 text-slate-500">Inativar bloqueia as ações da empresa, sem apagar pedidos ou histórico. O acesso à conta e a senha são gerenciados pela plataforma Base44.</p>
+    <p className="text-[11px] leading-5 text-slate-500">Inativar bloqueia as ações da empresa, sem apagar pedidos ou histórico. O acesso à conta e a senha são gerenciados pelo sistema de autenticação.</p>
     {modal&&<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/80 p-2 sm:items-center sm:p-4" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setModal(null);}}>
       <div role="dialog" aria-modal="true" aria-label={modal.type==="create"?"Convidar usuário":"Editar permissões"} className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#151a24] shadow-2xl">
         <header className="flex shrink-0 items-center justify-between border-b border-white/10 p-4"><div><h3 className="text-base font-bold text-white">{modal.type==="create"?"Convidar colaborador":"Editar usuário"}</h3><p className="mt-1 text-xs text-slate-400">Defina a função e as permissões.</p></div><button aria-label="Fechar" onClick={()=>setModal(null)} disabled={busy} className="rounded-lg p-2 text-slate-300"><X className="h-5 w-5"/></button></header>
