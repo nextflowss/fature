@@ -86,8 +86,12 @@ test("pré-carregamento falho não bloqueia abertura da página nem mantém dado
 test("rotas, Nex, PDV e cardápio têm divisão de código e loading visível",()=>{
  const app=read("src/App.jsx");
  assert.match(app,/const StoreMenu = lazy\(\(\) => import\("@\/pages\/StoreMenu"\)\)/);
- assert.match(app,/const Dashboard = lazy\(\(\) => import\("@\/pages\/Dashboard"\)\)/);
+ assert.match(app,/const ProtectedApp = lazy\(\(\) => import\("@\/components\/delivery\/ProtectedApp"\)\)/);
  assert.match(app,/<Suspense fallback=/);
+ const auth=read("src/components/delivery/ProtectedApp.jsx");
+ assert.match(auth,/const Dashboard = lazy\(\(\) => import\("@\/pages\/Dashboard"\)\)/);
+ assert.match(auth,/const Login = lazy\(\(\) => import\("@\/pages\/Login"\)\)/);
+ assert.match(auth,/<AuthProvider>/);
  const dash=read("src/pages/Dashboard.jsx");
  for(const page of ["PosPanel","ProductsPanel","StorePanel","NexPanel","OrdersWorkspace"])
    assert.match(dash,new RegExp("const "+page+" = lazy\\("));
