@@ -32,6 +32,9 @@
     "last_reply": {
       "type": "string"
     },
+    "last_sent_incoming_id": {
+      "type": "string"
+    },
     "last_message_at": {
       "type": "string",
       "format": "date-time"
