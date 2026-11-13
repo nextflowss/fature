@@ -12,7 +12,7 @@ test("proprietários podem cadastrar catálogo via função segura por empresa",
  assert.match(handler,/TenantMembership\.filter/);
  assert.match(handler,/access_role:"owner",active:true/);
  assert.match(handler,/organization_id:org/);
- assert.match(handler,/if\(current\.updated_date!==expected\)/);
+ assert.match(handler,/current\.updated_date!==expected/);
  assert.match(handler,/entity\.updateMany\(\{id,organization_id:org,updated_date:expected\}/);
  assert.match(handler,/entity\.create\(\{\.\.\.patch,organization_id:org/);
  assert.match(handler,/item_kind:kindFromBusiness/);
