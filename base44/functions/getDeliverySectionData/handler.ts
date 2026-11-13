@@ -57,14 +57,16 @@ export async function handleRequest(req: Request) {
     const range = normalizeRange(body, section);
     const orderQuery: any = { organization_id: organizationId };
     if (!body?.all_history) orderQuery.sold_at = { $gte: startIso(range.start), $lte: endIso(range.end) };
+    // A lightweight store lookup is independent of order history. Start it in
+    // parallel so a slow store request cannot delay all related order reads.
+    const storesPromise = entities.Store.filter({ organization_id: organizationId }, "-last_webhook_at", 10).catch(() => []);
     // A failed main query is NOT equivalent to an empty store. Return a real
     // error so the client can use its tenant-scoped fallback without showing
     // an incorrect zero-revenue dashboard.
     const orders = await entities.InstaOrder.filter(orderQuery, "-sold_at", 5000);
     const orderIds = (Array.isArray(orders) ? orders : []).map((row: any) => clean(row.order_id, 120)).filter(Boolean);
-    const storesPromise = entities.Store.filter({ organization_id: organizationId }, "-last_webhook_at", 10).catch(() => []);
 
-    const result: any = { stores: await storesPromise, orders: Array.isArray(orders) ? orders : [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [], range };
+    const result: any = { stores: [], orders: Array.isArray(orders) ? orders : [], customers: [], items: [], payments: [], events: [], history: [], snapshots: [], payables: [], goals: [], credentials: [], range };
 
     if (section === "overview") {
       [result.snapshots, result.history, result.goals] = await Promise.all([
@@ -92,6 +94,7 @@ export async function handleRequest(req: Request) {
       ]);
     }
 
+    result.stores = await storesPromise;
     return json({ ok: true, organization_id: organizationId, ...result });
   } catch (error) {
     const message = error instanceof Error ? error.message : "DELIVERY_DATA_FAILED";
