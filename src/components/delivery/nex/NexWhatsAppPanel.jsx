@@ -130,8 +130,8 @@ export default function NexWhatsAppPanel({organizationId}){
      const result=await call("connect",{mode:"qr"});
      setData(result);setPairing(result.pairing||null);setShowPhone(false);
      toast.success("Instância preparada. Faça o pareamento.");
-   }catch(e){toast.error(errorText(e));await load(true);}
-   finally{fetching.current=false;setBusy("");}
+   }catch(e){toast.error(errorText(e));}
+   finally{fetching.current=false;setBusy("");void load(true);}
  };
  const startPairing=()=>{
    if(!phone.trim())return toast.error("Informe um número com DDD.");
@@ -192,7 +192,7 @@ export default function NexWhatsAppPanel({organizationId}){
      <p className="mt-1 text-slate-200">{diagnostics.message}</p>
      <div className="mt-2 grid grid-cols-1 gap-1 text-[11px] text-slate-300 sm:grid-cols-2">
        <span>Servidor: {diagnostics.baseUrlValid&&diagnostics.targetMatchesPanel?"correto":"verificar URL"}</span>
-       <span>Admin Token: {diagnostics.adminAuthenticated?"autenticado":diagnostics.adminTokenPresent?"ainda não validado":"não configurado"}</span>
+       <span>Admin Token: {diagnostics.adminAuthenticated?"autenticado":diagnostics.code==="AUTH_REJECTED"?"recusado pela UAZAPI":diagnostics.adminTokenPresent?"ainda não validado":"não configurado"}</span>
        <span>Chave criptográfica: {diagnostics.encryptionKeyValid&&diagnostics.encryptionKeyDistinct?"independente e válida":"corrigir"}</span>
        <span>Comunicação: {diagnostics.providerReachable?"alcançável":"não confirmada"}</span>
      </div>
