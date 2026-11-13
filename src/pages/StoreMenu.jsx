@@ -5,6 +5,8 @@ import { Search, ShoppingCart, Plus, Minus, X, MapPin, Phone, Clock, MessageCirc
 import { CheckoutFlow } from "@/components/delivery/CheckoutFlow";
 import ProductCustomizer from "@/components/delivery/ProductCustomizer";
 import StorefrontProductCard from "@/components/delivery/store/StorefrontProductCard";
+import ServiceRequestDialog from "@/components/delivery/store/ServiceRequestDialog";
+import {businessVertical,catalogLabels} from "@/components/delivery/store/businessModel.mjs";
 import {contrastText,effectiveStorefrontDesign} from "@/components/delivery/store/storefrontDesignModel.mjs";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -25,6 +27,7 @@ export default function StoreMenu({mode="online"}) {
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedService, setSelectedService] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   useEffect(() => {
@@ -55,7 +58,10 @@ export default function StoreMenu({mode="online"}) {
   });
 
   const featuredProducts = products.filter((p) => p.featured && p.available);
-  const modeAvailable=isTable?store?.accept_dine_in:Boolean(store?.accept_delivery||store?.accept_pickup);
+  const vertical=businessVertical(store?.business_vertical);
+  const isService=vertical==="services";
+  const labels=catalogLabels(vertical);
+  const modeAvailable=isService?Boolean(store?.is_open&&store?.service_booking_enabled):isTable?store?.accept_dine_in:Boolean(store?.accept_delivery||store?.accept_pickup);
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -73,7 +79,9 @@ export default function StoreMenu({mode="online"}) {
 
   // Always open the product details: this is where required complements must be
   // answered in the configured order before the item can enter the cart.
-  const startOrder = product => { if (modeAvailable && product.available!==false) setSelectedProduct(product); };
+  const startOrder = product => { if (modeAvailable && product.available!==false) {
+    if(isService)setSelectedService(product); else setSelectedProduct(product);
+  } };
 
   const updateQty = (id, delta) => {
     setCart((prev) => prev.map((item) => item.id === id ? { ...item, quantity: Math.max(0, item.quantity + delta) } : item).filter((item) => item.quantity > 0));
@@ -119,7 +127,7 @@ export default function StoreMenu({mode="online"}) {
               <h1 className="truncate text-xl font-black sm:text-2xl" style={{color:design.header_text_color}}>{store?.display_name}</h1>
               <div className="flex items-center gap-2 mt-1">
                 <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${modeAvailable ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"}`}>
-                  {modeAvailable ? (isTable?"Mesa disponível":"Aceitando pedidos") : "Fechado para pedidos"}
+                  {modeAvailable ? (isService?"Aceitando agendamentos":isTable?"Mesa disponível":"Aceitando pedidos") : "Indisponível no momento"}
                 </span>
                 {!isTable&&store?.accept_delivery && <span className="hidden text-xs sm:inline" style={{color:design.header_text_color}}>Delivery</span>}
                 {!isTable&&store?.accept_pickup && <span className="hidden text-xs sm:inline" style={{color:design.header_text_color}}>Retirada</span>}
@@ -132,7 +140,7 @@ export default function StoreMenu({mode="online"}) {
 
       <div className="relative mx-auto max-w-5xl px-4 py-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">{isTable?<><UtensilsCrossed className="h-3.5 w-3.5"/>Cardápio da mesa</>:<><ShoppingBag className="h-3.5 w-3.5"/>Delivery e retirada</>}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">{isTable?<><UtensilsCrossed className="h-3.5 w-3.5"/>Cardápio da mesa</>:<><ShoppingBag className="h-3.5 w-3.5"/>{isService?"Catálogo de serviços":vertical==="retail"?"Catálogo de produtos":"Delivery e retirada"}</>}</span>
           {isTable?<Link to={"/"+store?.slug} className="text-xs font-bold" style={{color:design.accent_color}}>Ir para entrega/retirada</Link>:store?.accept_dine_in&&<Link to={"/"+store?.slug+"/mesa"} className="text-xs font-bold" style={{color:design.accent_color}}>Pedir na mesa</Link>}
         </div>
         {isTable&&<div className="mb-4 rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-xs leading-5 text-slate-700">
@@ -159,7 +167,7 @@ export default function StoreMenu({mode="online"}) {
         {/* Search */}
         <div className="relative mb-4">
           <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar no cardápio..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-cyan-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={labels.search} className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-cyan-400" />
         </div>
 
         {/* Category chips */}
