@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, ChevronRight, Clock3, Database, Instagram, LayoutDashboard, Menu,
   MessageCircle, Package, PlugZap, RefreshCw, ShoppingBag, Store, Truck,
@@ -13,19 +13,19 @@ import { createAnalyticsPanels } from "@/components/delivery/AnalyticsPanels";
 import { createOrdersPanel } from "@/components/delivery/OrdersPanel";
 import { createGoalsPanel } from "@/components/delivery/GoalsPanel";
 import QuickNavSearch from "@/components/delivery/QuickNavSearch";
-import OrdersWorkspace from "@/components/delivery/OrdersWorkspace";
+const OrdersWorkspace = lazy(() => import("@/components/delivery/OrdersWorkspace"));
 import { createOverviewPanel } from "@/components/delivery/OverviewPanel";
 import { createIntegrationPanel } from "@/components/delivery/IntegrationPanel";
 import { createFinancePanel } from "@/components/delivery/FinancePanel";
-import ProductsPanel from "@/components/delivery/ProductsPanel";
-import StorePanel from "@/components/delivery/StorePanel";
+const ProductsPanel = lazy(() => import("@/components/delivery/ProductsPanel"));
+const StorePanel = lazy(() => import("@/components/delivery/StorePanel"));
 import SettingsErrorBoundary from "@/components/delivery/store/SettingsErrorBoundary";
-import NexPanel from "@/components/delivery/nex/NexPanel";
-import IntegrationsWorkspace from "@/components/delivery/IntegrationsWorkspace";
-import NativeOrdersPanel from "@/components/delivery/NativeOrdersPanel";
-import PosPanel from "@/components/delivery/PosPanel";
-import PosReportPanel from "@/components/delivery/PosReportPanel";
-import KitchenPanel from "@/components/delivery/kitchen/KitchenPanel";
+const NexPanel = lazy(() => import("@/components/delivery/nex/NexPanel"));
+const IntegrationsWorkspace = lazy(() => import("@/components/delivery/IntegrationsWorkspace"));
+const NativeOrdersPanel = lazy(() => import("@/components/delivery/NativeOrdersPanel"));
+const PosPanel = lazy(() => import("@/components/delivery/PosPanel"));
+const PosReportPanel = lazy(() => import("@/components/delivery/PosReportPanel"));
+const KitchenPanel = lazy(() => import("@/components/delivery/kitchen/KitchenPanel"));
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
@@ -1778,7 +1778,9 @@ export default function Dashboard() {
           </div>
         </header>
         <div className="nd-page mx-auto max-w-[1500px] p-3 sm:p-5 lg:p-6">
-          {dataQuery.isLoading && !dataQuery.data ? <Loading /> : dataQuery.isError && !dataQuery.data ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." /> : sections[section]()}
+          <Suspense fallback={<Loading />}>
+            {dataQuery.isLoading && !dataQuery.data ? <Loading /> : dataQuery.isError && !dataQuery.data ? <Empty title="Não foi possível carregar os dados" detail="Confira as permissões das entidades e tente novamente." /> : sections[section]()}
+          </Suspense>
         </div>
         <footer className="nd-mobile-safe-bottom mx-auto max-w-[1500px] px-3 sm:px-5 sm:pb-8 lg:px-6">
           <div className="flex flex-col gap-3 border-t border-white/8 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
