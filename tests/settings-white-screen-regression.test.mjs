@@ -7,7 +7,8 @@ const read=path=>fs.readFileSync(path,"utf8");
 test("Configurações é componente React estável e não uma função com hooks chamada dentro do Dashboard",()=>{
   const dashboard=read("src/pages/Dashboard.jsx");
   const settings=read("src/components/delivery/StorePanel.jsx");
-  assert.match(dashboard,/import StorePanel from "\@\/components\/delivery\/StorePanel";/);
+  assert.match(dashboard,/const StorePanel = lazy\(\(\) => import\("@\/components\/delivery\/StorePanel"\)\)/);
+  assert.match(dashboard,/<Suspense fallback=\{<Loading \/>\}>/);
   assert.match(settings,/export default function StorePanel\(\{ selectedOrganization, currentUser \}\)/);
   assert.doesNotMatch(settings,/export function createStorePanel/);
   assert.doesNotMatch(dashboard,/createStorePanel/);
