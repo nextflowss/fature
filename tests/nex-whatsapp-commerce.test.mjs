@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {nextCommerceTurn,freshDraft,publicCatalog,activeGroups,parseOptionSelection,paymentOptions,quoteDraft} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
+import {nextCommerceTurn,freshDraft,publicCatalog,activeGroups,parseOptionSelection,paymentOptions,quoteDraft,shouldUseOpenAI} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
 import {callbackFor,webhookKey,matchedWebhook,verifiedWebhook,checkoutReady,webhookConfiguration} from "../base44/functions/manageNexWhatsApp/webhookModel.mjs";
 const read=p=>fs.readFileSync(p,"utf8");
 
@@ -60,6 +60,27 @@ test("Nex responde consultas de preços, taxas e formas sem adicionar produto ou
  const unknown=nextCommerceTurn(base,"quanto é o frete?",missing,"test");
  assert.match(unknown.reply,/precisa ser confirmada/);
  assert.doesNotMatch(unknown.reply,/R\$\s?0,00/);
+});
+test("OpenAI só atende perguntas livres; jamais determina checkout, complementos ou totais",()=>{
+ const ctx=fixture();
+ let s={stage:"start",draft:freshDraft()};
+ const question=nextCommerceTurn(s,"o que você recomenda para lanchar?",ctx,"test");
+ assert.equal(question.stage,"product");
+ assert.equal(shouldUseOpenAI("start",question,"o que você recomenda para lanchar?"),true);
+ assert.equal(question.shouldCreate,false);
+ const selection=nextCommerceTurn({stage:"product",draft:freshDraft()},"1",ctx,"test");
+ assert.equal(selection.stage,"complement");
+ assert.equal(shouldUseOpenAI("product",selection,"1"),false);
+ const before=play(messages.slice(0,-1),ctx,"live");
+ const final=nextCommerceTurn({stage:before.stage,draft:before.draft},"CONFIRMAR",ctx,"live");
+ assert.equal(final.shouldCreate,true);
+ assert.equal(shouldUseOpenAI("review",final,"CONFIRMAR"),false);
+ const backend=read("base44/functions/nexWhatsAppCommerce/entry.ts");
+ assert.match(backend,/shouldUseOpenAI\(stageBefore,result,message\)/);
+ assert.match(backend,/NEXTDELIVERY_OPENAI_API_KEY/);
+ assert.match(backend,/result.reply=response.text.slice/);
+ assert.match(backend,/if\(result.shouldCreate\)/);
+ assert.match(backend,/nex_wa_openai_fallback/);
 });
 test("nenhuma venda, baixa ou cobrança é criada em qualquer estágio do teste",()=>{
  const result=play(messages);
