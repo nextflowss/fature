@@ -29,6 +29,8 @@ export default async function(req: Request): Promise<Response> {
     if (!profile) return Response.json({ error: "Loja não encontrada" }, { status: 404 });
     const orgId = profile.organization_id;
     const channels=effectiveChannels(profile);
+    const type=["food","retail","services"].includes(profile.business_vertical)?profile.business_vertical:"food";
+    const serviceMode=type==="services";
     const zoneMode=profile.delivery_fee_mode==="zone";
 
     // The public menu only reads data from the resolved store organization.
@@ -39,7 +41,7 @@ export default async function(req: Request): Promise<Response> {
       ),
       base44.asServiceRole.entities.Product.filter(
         { organization_id: orgId, active: true },
-        { sort: "sort_order", limit: 500, fields: ["id", "name", "description", "price", "image_url", "category_id", "available", "featured", "sort_order", "variations", "additionals", "stock_enabled", "stock_quantity", "paused_until"] }
+        { sort: "sort_order", limit: 500, fields: ["id", "name", "description", "price", "image_url", "category_id", "available", "featured", "sort_order", "variations", "additionals", "stock_enabled", "stock_quantity", "paused_until", "item_kind", "service_duration_minutes"] }
       ),
       base44.asServiceRole.entities.ComplementGroup.filter(
         { organization_id: orgId, active: true },
@@ -76,10 +78,14 @@ export default async function(req: Request): Promise<Response> {
         address_district: profile.address_district,
         address_city: profile.address_city,
         whatsapp_number: profile.whatsapp_number,
-        is_open: channels.any,
-        accept_delivery: channels.delivery && (!zoneMode || (zonesResult.items||[]).some(z=>z.active!==false)),
-        accept_pickup: channels.pickup,
-        accept_dine_in: channels.table,
+        is_open:serviceMode?profile.is_open!==false&&profile.online_closure_mode!=="all":channels.any,
+        business_vertical:type,
+        service_booking_enabled:serviceMode&&profile.service_booking_enabled===true,
+        schedule_enabled:profile.enforce_opening_hours===true,
+        outside_hours:channels.outsideHours,
+        accept_delivery: !serviceMode&&channels.delivery && (!zoneMode || (zonesResult.items||[]).some(z=>z.active!==false)),
+        accept_pickup: !serviceMode&&channels.pickup,
+        accept_dine_in: type==="food"&&channels.table,
         closure_mode: channels.mode,
         scheduled_closure_at: channels.scheduledAt,
         closure_reason: channels.reason,
@@ -99,8 +105,9 @@ export default async function(req: Request): Promise<Response> {
         delivery_zones: (zoneMode?(zonesResult.items||[]):[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name).localeCompare(String(b.name),"pt-BR")).map(z=>({id:z.id,name:z.name,city:z.city||"",fee:Number(z.fee||0),estimated_minutes:Number(z.estimated_minutes||30)})),
       },
       categories: (categoriesResult.items || []).filter(isCategoryOpen),
-      products: (productsResult.items || []).filter(p=>!p.category_id||(categoriesResult.items||[]).some(c=>c.id===p.category_id&&isCategoryOpen(c))).map((p) => ({
+      products: (productsResult.items || []).filter(p=>(serviceMode?p.item_kind==="service":p.item_kind!=="service")&&(!p.category_id||(categoriesResult.items||[]).some(c=>c.id===p.category_id&&isCategoryOpen(c)))).map((p) => ({
         id: p.id, name: p.name, description: p.description, price: p.price,
+        item_kind:p.item_kind||"product",service_duration_minutes:Number(p.service_duration_minutes||30),
         category_id: p.category_id, image_url: p.image_url, featured: p.featured,
         sort_order: p.sort_order, available: p.available !== false && !isPaused(p) && (p.stock_enabled !== true || Number(p.stock_quantity || 0) > 0),
       })),
