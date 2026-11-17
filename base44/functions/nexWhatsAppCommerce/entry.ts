@@ -8,6 +8,8 @@ import {nexBusinessContext,instructionsForNex} from "./openaiPrompt.mjs";
 import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
+import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
+import {followupEligibility} from "./followUpPolicy.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -109,7 +111,8 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const lastActivity=Date.parse(String(conversation?.last_message_at||""));
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
- const result=nextCommerceTurn({stage:stageBefore,draft:expired?freshDraft():conversation?.draft||freshDraft()},message,ctx,mode);
+ const priorDraft=expired?{...freshDraft(),followup_opt_out:Boolean(conversation?.draft?.followup_opt_out)}:conversation?.draft||freshDraft();
+ const result=nextCommerceTurn({stage:stageBefore,draft:priorDraft},message,ctx,mode);
  // AI only assists with open-ended questions. A deterministic engine controls
  // product selection, complements, prices, addresses and order creation.
  if(shouldUseOpenAI(stageBefore,result,message)){
@@ -124,7 +127,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
       message,maxOutputTokens:Math.min(320,ctx.profile?.short_replies===false?320:220)});
     // A freeform model may recommend names but cannot set a financial quote.
     // Any currency amount must come from the canonical guided menu/checkout.
-    if(!/R\$\s*\d/.test(response.text))result.reply=response.text.slice(0,1200)+"\n\nSe quiser fazer o pedido, me diga o nome do produto.";
+    if(!/R\$\s*\d/.test(response.text))result.reply=response.text.slice(0,1200)+"\n\nSe preferir, posso te ajudar a montar o pedido por aqui. 😊";
    }catch(e){
     console.warn("nex_wa_openai_fallback",e?.code||"OPENAI_UNAVAILABLE");
     // The canonical guided response is always available if the model fails.
@@ -177,6 +180,10 @@ async function handlePreview(req,body,b44){
  if(!user||!org)return error("LOGIN_REQUIRED",401);
  if(!(await ownerAuthorized(b44,user,org)))return error("FORBIDDEN",403);
  const svc=b44.asServiceRole.entities;
+ if(body.action==="sales_brief"){
+  const ctx=await loadContext(svc,org,"");
+  return ok({brief:storeSalesBrief(ctx)});
+ }
  const contact="preview:"+cleaned(user.email,180).toLowerCase();
  if(body.action==="reset_preview"){
   const existing=await unique(svc.NexCommerceSession,{organization_id:org,channel:"preview",contact_key:contact,status:"open"});
@@ -229,7 +236,7 @@ async function handleWebhook(req,envelope,b44){
  try{
   await providerJson(fetch,cfg.baseUrl,"/send/text",{
    method:"POST",token:instanceToken,
-   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
+   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:String(reply.reply||"").includes(PUBLIC_ORIGIN+"/"),delay:400}
   });
   const now=new Date().toISOString();
   await svc.NexCommerceSession.updateMany(
@@ -251,6 +258,59 @@ async function handleWebhook(req,envelope,b44){
   return error("SEND_FAILED",502);
  }
 }
+async function handleFollowUp(body,b44){
+ // Workflow calls this function as an app admin. Do not expose service-role
+ // customer search or messaging to an anonymous HTTP caller.
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user)return error("LOGIN_REQUIRED",401);
+ if(user.role!=="admin")return error("FORBIDDEN",403);
+ const org=cleaned(body.organization_id,120);
+ const sessionId=cleaned(body.session_id,120);
+ const expected=cleaned(body.last_incoming_id,200);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!sessionId||!expected)return error("INVALID_FOLLOWUP",400);
+ const svc=b44.asServiceRole.entities;
+ const session=await svc.NexCommerceSession.get(sessionId).catch(()=>null);
+ if(!session||session.organization_id!==org)return error("NOT_FOUND",404);
+ const [conn,profile,store]=await Promise.all([
+  unique(svc.NexWhatsAppConnection,{organization_id:org,active:true}),
+  unique(svc.NexProfile,{organization_id:org}),
+  unique(svc.StoreProfile,{organization_id:org})
+ ]);
+ const verdict=followupEligibility({session,connection:conn,profile,store,expectedIncomingId:expected});
+ if(!verdict.eligible)return ok({skipped:true,reason:verdict.reason});
+ if(conn.automation_mode==="test"&&!matchesTestPhone(session.contact_key,conn.test_phone))
+  return ok({skipped:true,reason:"OUTSIDE_TEST_PHONE"});
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.encryptionKey||!cfg.serverConfigured)return error("FOLLOWUP_UNAVAILABLE",503);
+ // Claim a single reminder per session before sending. An external retry
+ // must not send more than one message; failure remains visible in logs.
+ const claimed=await svc.NexCommerceSession.updateMany({
+  id:session.id,organization_id:org,channel:"whatsapp",status:"open",
+  updated_date:session.updated_date,last_incoming_id:expected
+ },{$set:{draft:{...session.draft,followup_sent_for:expected}}});
+ if(claimed?.updated!==1)return ok({skipped:true,reason:"SESSION_CHANGED"});
+ const latest=await svc.NexCommerceSession.get(session.id);
+ if(latest.last_incoming_id!==expected||latest.status!=="open")
+  return ok({skipped:true,reason:"CUSTOMER_REPLIED"});
+ const text=politeFollowUp({store});
+ try{
+  const token=await decryptToken(conn,cfg.encryptionKey);
+  await providerJson(fetch,cfg.baseUrl,"/send/text",{
+   method:"POST",token,body:{number:session.contact_key,text,linkPreview:true,delay:400}
+  });
+  const sentAt=new Date().toISOString();
+  await svc.NexCommerceSession.updateMany({
+   id:session.id,organization_id:org,channel:"whatsapp",last_incoming_id:expected
+  },{$set:{last_reply:text,last_sent_at:sentAt}}).catch(()=>undefined);
+  await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
+   {$set:{last_outbound_at:sentAt}}).catch(()=>undefined);
+  return ok({sent:true});
+ }catch(e){
+  console.warn("nex_followup_send_failed",cleaned(e?.code||"PROVIDER_SEND_FAILED",55));
+  return error("FOLLOWUP_SEND_FAILED",502);
+ }
+}
+
 export default async function(req:Request):Promise<Response>{
  if(req.method!=="POST")return error("METHOD_NOT_ALLOWED",405);
  const length=Number(req.headers.get("content-length")||0);
@@ -265,6 +325,7 @@ export default async function(req:Request):Promise<Response>{
  try{
   const b44=createClientFromRequest(req);
   if(body.EventType)return await handleWebhook(req,body,b44);
+  if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);
  }catch(failure){
   const code=cleaned(failure?.message||"",90);

@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import ReactMarkdown from "react-markdown";
 import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
-import {Send,RotateCcw,FlaskConical} from "lucide-react";
+import {Send,RotateCcw,FlaskConical,Brain} from "lucide-react";
 import {whatsappToMarkdown} from "./whatsappMarkdown.mjs";
 
 const errorText=e=>e?.response?.data?.error||e?.message||"Não foi possível concluir a simulação.";
@@ -25,12 +25,16 @@ export default function NexCommercePreview({organizationId}){
  const [text,setText]=useState("");
  const [busy,setBusy]=useState(false);
  const [lastStage,setLastStage]=useState("start");
+ const [salesBrief,setSalesBrief]=useState(null);
  const scrollRef=useRef(null);
  useEffect(()=>{if(scrollRef.current)scrollRef.current.scrollTop=scrollRef.current.scrollHeight;},[history.length,busy]);
  useEffect(()=>{
   let cancelled=false;
   setHistory([]);
   setText("");
+  setSalesBrief(null);
+  base44.functions.invoke("nexWhatsAppCommerce",{action:"sales_brief",organization_id:organizationId})
+   .then(r=>{if(!cancelled&&r?.data?.ok&&r.data.brief)setSalesBrief(r.data.brief);}).catch(()=>null);
   base44.functions.invoke("nexWhatsAppCommerce",{action:"preview_history",organization_id:organizationId})
    .then(r=>{
     if(cancelled)return;
@@ -72,8 +76,17 @@ export default function NexCommercePreview({organizationId}){
        <p className="mt-1 text-xs leading-5 text-slate-400">Converse com a Lia como um cliente de verdade. <strong className="text-slate-200">É uma simulação: não cria pedidos nem cobranças.</strong></p></div>
      <button type="button" onClick={reset} disabled={busy} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs text-slate-200 disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5"/>Recomeçar</button>
    </div>
+   {salesBrief&&<details className="mt-3 rounded-xl border border-cyan-300/15 bg-cyan-300/5 p-3">
+     <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-cyan-100"><Brain className="h-4 w-4"/>Estratégia comercial da Lia — baseada nos dados da loja</summary>
+     <div className="mt-3 space-y-2 text-xs leading-5 text-slate-300">
+      <p><strong className="text-slate-100">Perfil de compra do nicho:</strong> {salesBrief.intent}</p>
+      {salesBrief.categories?.length>0&&<p><strong className="text-slate-100">Categorias conhecidas:</strong> {salesBrief.categories.join(" · ")}</p>}
+      {salesBrief.featured?.length>0&&<p><strong className="text-slate-100">Destaques cadastrados:</strong> {salesBrief.featured.map(x=>x.name).join(" · ")}</p>}
+      <p>O agente prioriza o cardápio online e consulta os preços e complementos cadastrados antes de oferecer produtos. Esta análise descreve o nicho, não dados pessoais de clientes.</p>
+     </div>
+   </details>}
    <div ref={scrollRef} role="log" aria-label="Mensagens da simulação" className="mt-3 flex max-h-[420px] min-h-44 flex-col gap-3 overflow-y-auto rounded-xl border border-white/10 bg-black/20 p-3">
-     {history.length===0&&<div className="rounded-xl bg-white/5 p-3 text-xs leading-6 text-slate-400">Comece com <strong className="text-cyan-200">Oi</strong>. Depois peça um produto pelo nome, selecione complementos e finalize com a palavra <strong className="text-white">CONFIRMAR</strong>.</div>}
+     {history.length===0&&<div className="rounded-xl bg-white/5 p-3 text-xs leading-6 text-slate-400">Diga <strong className="text-cyan-200">Oi</strong> para receber o link do cardápio ou peça normalmente pelo WhatsApp. Confirme apenas depois de conferir a comanda.</div>}
      {history.map((item,i)=><div key={i} className={"max-w-[94%] break-words rounded-2xl px-3.5 py-3 text-sm leading-6 sm:max-w-[82%] "+(item.role==="customer"?"self-end rounded-br-md bg-cyan-400/15 text-cyan-100":"self-start rounded-bl-md border border-white/10 bg-[#1b2430] text-slate-200")}>
        {item.role==="customer"?<span className="whitespace-pre-wrap">{item.text}</span>:<SalesMessage text={item.text}/>}
       </div>)}
@@ -81,7 +94,7 @@ export default function NexCommercePreview({organizationId}){
    </div>
    <form className="mt-3 flex min-w-0 gap-2" onSubmit={e=>{e.preventDefault();void send();}}>
      <input className={inputClass+" flex-1"} aria-label="Mensagem de teste" maxLength={1200} value={text} onChange={e=>setText(e.target.value)}
-       placeholder="Me conta seu pedido, meu bem... 💕" disabled={busy}/>
+       placeholder="Ex.: quero uma coxinha e um suco..." disabled={busy}/>
      <button type="submit" aria-label="Enviar mensagem de teste" disabled={busy||!text.trim()} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-300 text-black disabled:opacity-40"><Send className="h-4 w-4"/></button>
    </form>
    {lastStage==="done"&&<p className="mt-2 text-xs font-semibold text-emerald-300">Simulação concluída sem criar venda real.</p>}

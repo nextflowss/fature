@@ -94,7 +94,8 @@ test("a comanda WhatsApp informa o status real e nunca anuncia preparo antes de 
  const received=confirmedOrderMessage(last.draft,{...ctx,quote:quoteDraft},{...receiptData,status:"received"});
  assert.match(received,/aguardando aceite/i);
  assert.doesNotMatch(received,/aceito e em preparação/i);
- assert.match(received,/1x Sucos Naturais \(Acerola, Sem leite\)/);
+ assert.match(received,/1x Sucos Naturais/);
+ assert.match(received,/Acerola, Sem leite/);
  assert.match(received,/R\$\s?29,00/);
  const preparing=confirmedOrderMessage(last.draft,{...ctx,quote:quoteDraft},{...receiptData,status:"preparing"});
  assert.match(preparing,/aceito e em preparação/i);

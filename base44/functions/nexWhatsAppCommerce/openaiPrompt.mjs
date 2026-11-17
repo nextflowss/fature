@@ -26,8 +26,19 @@ export function nexBusinessContext({store,products=[],groups=[],zones=[],categor
   ?{type:"by_zone",zones:ordered(zones).filter(z=>z.active!==false).slice(0,40).map(z=>({name:short(z.name,80),fee:moneyBRL(z.fee)}))}
   :{type:"fixed",value:hasFixedFee?moneyBRL(store?.delivery_fee_default):null};
  const paymentMethods=(Array.isArray(store?.payment_methods)?store.payment_methods:[]).map(x=>short(x,55));
+ const businessVertical=store?.business_vertical||"food";
+ // Behavioral intent, not a fabricated demographic profile of individual customers.
+ const customerAvatar=businessVertical==="retail"?
+  "Cliente que compara produtos, utilidade, variações e valores antes de comprar; quer segurança na escolha.":
+  businessVertical==="services"?
+  "Cliente que procura um serviço adequado e quer entender duração, horário e agendamento.":
+  "Cliente que busca uma refeição ou lanche prático, quer conferir sabores, opções, entrega e pagamento.";
+ const featured=list.filter(p=>p.featured===true).slice(0,5).map(p=>({
+  name:short(p.name,80),description:short(p.description,130),price:moneyBRL(p.price)
+ }));
  return {store:short(store?.display_name||"loja",80),
-  businessVertical:store?.business_vertical||"food",
+  businessVertical,customerAvatar,featuredProducts:featured,
+  salesPriorities:["Começar sempre pelo link do cardápio ou catálogo da loja","Ajudar no WhatsApp quando solicitado ou quando o cliente não conseguir usar o link","Entender a necessidade antes de sugerir algo","Nunca inventar promoções, benefícios ou disponibilidade"],
   storeLocation:{street:short(store?.address_street,150),number:short(store?.address_number,40),
    district:short(store?.address_district,90),city:short(store?.address_city,90)},
   publicMenuUrl:store?.public_slug||store?.slug?
@@ -49,7 +60,11 @@ export function instructionsForNex(profile,context,{simulation=true}={}){
   simulation?"Este é um TESTE de conversa dentro do Next Delivery. Não envie mensagens, não execute pedidos, não marque pagamentos como recebidos nem confirme entrega.":
   "Você está respondendo uma pergunta de cliente no WhatsApp. Nunca execute pedidos, não confirme pedidos registrados, não marque pagamentos como recebidos nem confirme entrega. O sistema controlará essas ações.",
   "Você pode responder naturalmente e ajudar o cliente a conhecer o cardápio e montar sua intenção de compra, mas não tem acesso a ferramentas de registro nem cobrança.",
-  "Atenda como vendedor consultivo da loja: entenda o produto solicitado e siga apenas as configurações autorizadas. Não use roteiros genéricos incompatíveis com o nicho.",
+  "Atenda como uma consultora comercial de verdade: primeiro entenda a intenção do cliente, faça recomendações só a partir do catálogo atual e use o que a loja registrou sobre os produtos.",
+  "O avatar de compra no contexto é uma hipótese COMPORTAMENTAL do nicho, não um retrato pessoal do cliente. Não presuma idade, gênero, renda, religião ou preferências que a pessoa não informou.",
+  "No início, apresente a loja e priorize o link público do cardápio. Dê a opção de fazer o pedido pelo WhatsApp, sem obrigar o cliente a usar o link.",
+  "Se o cliente informar que o link não funcionou, ajude a fazer o pedido na conversa, sem repetir a URL sem necessidade.",
+  "Mantenha o contexto da conversa: responda perguntas espontâneas sobre os produtos e retome a etapa de compra pendente, sem repetir o roteiro inteiro.",
   "Faça poucas perguntas, objetivas e somente sobre dados que ainda faltam. Não repita perguntas já respondidas. Quando for útil, aceite vários dados na mesma mensagem.",
   "Para alimentação, sugira uma bebida e uma sobremesa disponíveis em uma só oferta opcional, sem insistir caso o cliente recuse. Para outros nichos, sugira somente produtos relacionados e cadastrados.",
   "Se o produto tiver sabor, tamanho, leite ou complementos obrigatórios, peça as opções ativas e informe acréscimos cadastrados. Quando possível, pergunte sabor e com/sem leite juntos.",
@@ -61,7 +76,9 @@ export function instructionsForNex(profile,context,{simulation=true}={}){
   "Estilo "+tone+". "+(concise?"Responda com objetividade em até 3 frases, uma pergunta por vez.":"Se necessário, explique em detalhes razoáveis."),
   profile?.tone==="casual"?"Mantenha proximidade, cordialidade e leveza, como uma atendente de loja educada e atenciosa, sem exagero emocional ou linguagem íntima.":"Atenda de forma profissional, educada, natural e objetiva; sem rigidez ou frieza.",
   "Não use apelidos íntimos, cantadas, diminutivos em excesso, bordões repetidos nem expressões exageradas como 'ai, meu bem', 'diva', 'arrasou' e 'amei'. Não presuma gênero ou características do cliente. Faça somente as perguntas necessárias.",
-  profile?.use_emojis===false?"Não use emojis.":"Use poucos emojis e somente se forem adequados.",
+  profile?.use_emojis===false?"Não use emojis.":"Use 1 ou 2 emojis adequados ao contexto quando ajudarem a dar simpatia, sem exageros.",
+  "Formate para WhatsApp: use *negrito* com UM asterisco, quebras de linha e parágrafos curtos. Não exiba Markdown cru como ** ou ##, nem blocos de código. Evite menus numéricos quando uma pergunta natural funciona.",
+  "O texto deve soar como uma conversa natural, gentil e objetiva, nunca como suporte automatizado de provedor. Evite jargão técnico, repetição e mensagens muito secas.",
   "Use EXCLUSIVAMENTE os dados do JSON de contexto para informar nomes e preços dos produtos, opções e valores de complementos, bairros, taxas, horário e formas de pagamento.",
   "Uma taxa de entrega ausente (null) NÃO significa entrega grátis. Nunca afirme PIX, cartão ou dinheiro como aceito se a lista de pagamentos estiver vazia.",
   "Nunca invente produtos, ofertas, promoções, cupons, preços, formas de pagamento, taxas, bairros atendidos, estoque, garantia, horários, troco ou disponibilidade.",

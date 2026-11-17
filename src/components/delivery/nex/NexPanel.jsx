@@ -150,6 +150,20 @@ function LearningPanel({organizationId,profile,data,refresh}){
    }catch(e){toast.error(errorMessage(e));}finally{setBusy(false);}
  };
  const rules=Array.isArray(profile?.rules)?profile.rules.filter(r=>r.active):[];
+ const followupEnabled=rules.some(r=>r.id==="nex_link_followup");
+ const toggleFollowup=async()=>{
+  if(busy||!profile?.updated_date)return;
+  setBusy(true);
+  try{
+   const res=await base44.functions.invoke("manageNex",{
+    action:"set_followup",organization_id:organizationId,
+    enabled:!followupEnabled,expected_updated_date:profile.updated_date
+   });
+   if(res.data?.ok!==true)throw new Error(res.data?.error||"Não foi possível atualizar o lembrete.");
+   toast.success(followupEnabled?"Lembrete pausado.":"Lembrete ativado para clientes que receberam o link.");
+   await refresh();
+  }catch(e){toast.error(errorMessage(e));}finally{setBusy(false);}
+ };
  return <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(240px,1fr)] xl:gap-4">
    <section className="flex min-h-[390px] min-w-0 flex-col rounded-xl border border-white/10 bg-[#111720] sm:min-h-[520px] sm:rounded-2xl">
      <header className="flex items-start gap-2 border-b border-white/10 p-4">
@@ -178,6 +192,14 @@ function LearningPanel({organizationId,profile,data,refresh}){
    <section className="min-w-0 space-y-3 rounded-xl border border-white/10 bg-[#151923] p-3 sm:rounded-2xl sm:p-4">
      <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-bold text-white"><ShieldCheck className="h-4 w-4 text-emerald-300"/>Memória permanente</h3><span className="rounded-full bg-white/10 px-2 py-1 text-xs text-slate-200">{rules.length}</span></div>
      <p className="text-xs leading-5 text-slate-400">Orientações que o Nex usa nos próximos atendimentos da sua empresa.</p>
+     <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3">
+      <p className="text-xs font-semibold text-slate-100">Retomar quem abriu o cardápio</p>
+      <p className="mt-1 text-[11px] leading-5 text-slate-300">Uma única mensagem após 15 minutos sem resposta. Somente no horário permitido, para conversas iniciadas pelo cliente e sem pedido em andamento.</p>
+      <button type="button" aria-pressed={followupEnabled} disabled={busy} onClick={toggleFollowup}
+       className={"mt-3 min-h-9 rounded-lg px-3 text-xs font-semibold disabled:opacity-50 "+(followupEnabled?"border border-amber-300/30 bg-amber-300/10 text-amber-100":"bg-cyan-300 text-slate-950")}>
+       {followupEnabled?"Pausar lembrete automático":"Ativar lembrete automático"}
+      </button>
+     </div>
      {rules.length===0&&<p className="rounded-xl border border-dashed border-white/10 p-4 text-xs text-slate-500">Ainda não existem regras ensinadas. Comece pelo chat ao lado.</p>}
      <div className="max-h-[460px] space-y-2 overflow-y-auto">
        {rules.map(rule=><article key={rule.id} className="space-y-2 rounded-xl border border-white/10 bg-black/20 p-3">
