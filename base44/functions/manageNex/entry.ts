@@ -31,7 +31,7 @@ export default async function(req:Request):Promise<Response>{
   const organization=trimmed(body?.organization_id,120);
   const action=trimmed(body?.action,40);
   const actor=String(user.email||"").trim().toLowerCase();
-  if(!organization||!["state","save_profile","admin_message","confirm","reject","disable_rule"].includes(action))return fail("Ação inválida.");
+  if(!organization||!["state","save_profile","admin_message","confirm","reject","disable_rule","set_followup"].includes(action))return fail("Ação inválida.");
   if(!(await ownerAuthorized(base44,user,organization)))return fail("Somente o proprietário desta empresa pode ensinar e configurar o Nex.",403);
   const svc=base44.asServiceRole.entities;
   const profile=await once(svc.NexProfile,organization);
@@ -62,6 +62,25 @@ export default async function(req:Request):Promise<Response>{
       updated_by_email:actor,revision:1,rules:[]
     });
     return Response.json({ok:true,saved:true,id:created.id});
+  }
+  if(action==="set_followup"){
+    if(!profile?.setup_completed)return fail("Configure a identidade antes de ativar os lembretes.",409);
+    if(String(body.expected_updated_date||"")!==String(profile.updated_date||""))
+      return fail("A configuração mudou. Atualize e tente novamente.",409);
+    if(typeof body.enabled!=="boolean")return fail("Informe se deseja ativar ou pausar o lembrete.");
+    const enabled=body.enabled===true;
+    const current=Array.isArray(profile.rules)?profile.rules:[];
+    const id="nex_link_followup";
+    const text="Após enviar o link do cardápio, oferecer ajuda pelo WhatsApp uma única vez depois de 15 minutos sem resposta; apenas dentro da janela e horário permitido e sem pedido em andamento.";
+    const existed=current.some(r=>r.id===id);
+    const rules=existed?current.map(r=>r.id===id?{...r,active:enabled,updated_by_email:actor,updated_at:new Date().toISOString()}:r):
+      [...current,{id,text,active:enabled,created_by_email:actor,created_at:new Date().toISOString()}];
+    const result=await svc.NexProfile.updateMany(
+      {id:profile.id,organization_id:organization,updated_date:profile.updated_date},
+      {$set:{rules,revision:Number(profile.revision||1)+1,updated_by_email:actor}}
+    );
+    if(result?.updated!==1)return fail("Esta configuração foi alterada em outra sessão.",409);
+    return Response.json({ok:true,followup_enabled:enabled});
   }
   if(!profile?.setup_completed)return fail("Configure o nome e o estilo do Nex antes de usar o chat.",409);
   if(action==="admin_message"){
