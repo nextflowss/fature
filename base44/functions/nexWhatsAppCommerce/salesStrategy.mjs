@@ -39,12 +39,19 @@ export function storeWelcome({store={},profile={},products=[],categories=[]}={})
  const intro=clip(profile.greeting,230)||"Olá! 😊 Eu sou a *"+agent+"*, assistente virtual da *"+brief.name+"*.";
  const catalogName=brief.vertical==="services"?"serviços":brief.vertical==="retail"?"catálogo":"cardápio";
  const lead=brief.menuUrl?"📲 *Veja nossas opções e faça seu pedido pelo "+catalogName+":*\n"+brief.menuUrl:"";
+ const teasers=products.filter(positive)
+  .filter(p=>Number.isFinite(Number(p.price))&&Number(p.price)>=0)
+  .sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||
+    Number(a.sort_order||0)-Number(b.sort_order||0))
+  .slice(0,3)
+  .map(p=>"• "+clip(p.name,72)+" — "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(p.price)));
+ const preview=teasers.length?"✨ *Algumas opções para você conhecer:*\\n"+teasers.join("\\n"):"";
  const question=brief.vertical==="services"?
   "Se quiser, também posso explicar os serviços por aqui. O que você procura?":
   brief.vertical==="retail"?
   "Se preferir, posso te ajudar a escolher pelo WhatsApp. O que está procurando?":
   "Se preferir, eu também posso montar o pedido com você aqui no WhatsApp. O que gostaria de pedir?";
- return [intro,lead,question].filter(Boolean).join("\n\n");
+ return [intro,lead,preview,question].filter(Boolean).join("\n\n");
 }
 export function politeFollowUp({store={}}={}){
  const link=storeMenuUrl(store);
