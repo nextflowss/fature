@@ -3,6 +3,7 @@
 import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "./catalogRules.mjs";
 import { effectiveChannels } from "./availabilityRules.mjs";
+import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair,flavorMilkPrompt,parseFlavorMilk} from "./salesPlaybook.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 export const normalizeText = value => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
@@ -38,7 +39,7 @@ export function catalogIntent(value,vertical="food"){
 }
 export function freshDraft(){
  return {cart:[],pending:null,complement_index:0,channel:"",zone_id:"",district:"",street:"",number:"",
-  reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",request_id:""};
+  reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",upsell_queue:[],upsell_return_to_checkout:false,request_id:""};
 }
 export function publicCatalog(products=[],categories=[]){
  const categoryMap=new Map(categories.map(c=>[String(c.id),c]));
@@ -46,7 +47,7 @@ export function publicCatalog(products=[],categories=[]){
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name||"").localeCompare(String(b.name||""),"pt-BR"));
 }
 export function activeGroups(groups,productId){
- return groups.filter(g=>isComplementAvailable(g)&&Array.isArray(g.product_ids)&&g.product_ids.map(String).includes(String(productId)))
+ return groups.filter(g=>isComplementAvailable(g)&&!/^upsell\b/i.test(String(g.name||""))&&Array.isArray(g.product_ids)&&g.product_ids.map(String).includes(String(productId)))
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0));
 }
 export function activeOptions(group){
@@ -54,15 +55,17 @@ export function activeOptions(group){
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0));
 }
 function offeredProducts(products){
- return products.slice(0,12);
+ return products.slice(0,6);
 }
 export function presentProducts(products,profile={},store={}){
  const display=clean(profile.display_name,40)||"Nex";
  const greet=clean(profile.greeting,230)||"Oi! Eu sou "+display+", assistente virtual da "+(store.display_name||"loja")+". 😊";
  const type=store.business_vertical==="services"?"services":store.business_vertical==="retail"?"retail":"food";
  const noun=type==="services"?"serviços":type==="retail"?"produtos":"cardápio";
+ const slug=clean(store.public_slug||store.slug,100);
+ const menu=slug?"Cardápio completo: https://nextdeliverycontrol.base44.app/"+encodeURIComponent(slug):"";
  if(!products.length)return greet+"\nO catálogo de "+noun+" ainda não está disponível. Consulte a equipe para saber mais.";
- return line([greet,type==="services"?"Veja alguns serviços disponíveis:":type==="retail"?"Confira alguns produtos do catálogo:":"Confira algumas opções do cardápio:",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
+ return line([greet,menu,type==="services"?"Alguns serviços:":type==="retail"?"Alguns produtos:":"Algumas opções:",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
  type==="services"?"Me diga o número ou nome do serviço para consultar e solicitar agendamento.":"Me diga o número ou nome do produto que você quer."]);
 }
 function parseQuantity(text){
@@ -99,7 +102,10 @@ export function parseOptionSelection(text,group){
  const min=Number(group.min_select??0);
  const max=Number(group.max_select??1);
  if(min===0&&(isNo(value)||value==="0"))return {ids:[]};
- const parts=value.split(/,|\s+e\s+|\s+/).filter(Boolean);
+ const exact=options.find(o=>normalizeText(o.name)===value);
+ if(exact)return {ids:[String(exact.id)]};
+ const parts=value.split(/,|\s+e\s+/).map(x=>x.trim()).filter(Boolean);
+ // Keep full multi-word option names (e.g., "Frango com Catupiry") intact.
  if(parts.length===0)return {error:"Escolha uma opção válida."};
  const ids=[];
  for(const part of parts){
@@ -116,9 +122,9 @@ export function parseOptionSelection(text,group){
 export function presentGroup(group){
  const opts=activeOptions(group);
  const min=Number(group.min_select??0),max=Number(group.max_select??1);
- return line(["Agora, escolha os complementos de *"+group.name+"* (mínimo "+min+", máximo "+max+"):",
+ return line(["*"+group.name+"* (escolha "+min+(max!==min?" a "+max:"")+"):",
   ...opts.map((o,i)=>(i+1)+". "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")),
-  min===0?"Responda com o número, vários separados por vírgula ou 0 para não adicionar.":"Responda com os números separados por vírgula."]);
+  min===0?"Responda pelo número ou nome; 0 para pular.":"Responda pelo número ou nome."]);
 }
 function quote(draft,ctx){
  const calculated=priceCart(draft.cart,ctx.products,ctx.groups);
@@ -137,17 +143,10 @@ function quote(draft,ctx){
 export function quoteDraft(draft,ctx){return quote(draft,ctx);}
 function cartText(draft,ctx){
  const q=quote(draft,ctx);
- return line([q.items.map(item=>item.quantity+"x "+item.name+" — "+money(item.total)+(item.selected_complements?.length?" (com complementos)":"")).join("\n"),
-  "Subtotal: "+money(q.subtotal)]);
-}
-function suggestUpsell(draft,ctx){
- const inCart=new Set(draft.cart.map(i=>String(i.product_id)));
- const eligible=ctx.products.filter(p=>!inCart.has(String(p.id))&&activeGroups(ctx.groups,p.id).every(g=>Number(g.min_select||0)===0));
- if(!eligible.length)return null;
- const categories=new Map((ctx.categories||[]).map(c=>[String(c.id),normalizeText(c.name)]));
- // Prefer products the manager featured; otherwise a small beverage or dessert.
- const supplementary=eligible.filter(p=>/bebidas|sucos|sobremesas|doces|refrigerantes/.test(categories.get(String(p.category_id))||""));
- return eligible.find(p=>p.featured===true)||supplementary.sort((a,b)=>Number(a.price)-Number(b.price))[0]||null;
+ return line([q.items.map(item=>{
+  const options=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
+  return item.quantity+"x "+item.name+(options.length?" ("+options.join(", ")+")":"")+" — "+money(item.total);
+ }).join("\n"),"Subtotal: "+money(q.subtotal)]);
 }
 function findZone(text,zones){
  const t=normalizeText(text);
@@ -230,23 +229,55 @@ function parseAddress(text){
 }
 export function presentReview(draft,ctx){
  const q=quote(draft,ctx);
- const address=draft.channel==="delivery"?"Entrega: "+draft.street+", "+draft.number+", "+draft.district+(draft.reference?" ("+draft.reference+")":""):"Retirada no balcão";
- const cart=cartText(draft,ctx);
- return line(["*Confere seu pedido?*",cart, address,"Taxa de entrega: "+(q.fee===null?"a confirmar":money(q.fee)),
-  "Total: "+(q.total===null?"a confirmar":money(q.total)),"Pagamento: "+(draft.payment||"a confirmar"),
+ const destination=draft.channel==="delivery"?
+  "Entrega: "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
+  "Retirada na loja";
+ return line(["*RESUMO DO PEDIDO*",cartText(draft,ctx),
+  "Entrega: "+(q.fee===null?"a confirmar":money(q.fee)),
+  "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*",
+  destination,"Cliente: "+draft.name,"Pagamento: "+(draft.payment||"a confirmar"),
   draft.payment==="Dinheiro"&&draft.change_for?"Troco para: "+money(draft.change_for)+" | Troco previsto: "+(q.total===null?"a confirmar":money(draft.change_for-q.total)):"",
-  q.total===null?"A taxa ainda precisa ser configurada pela loja. Não consigo confirmar o pedido automaticamente.":"Responda *CONFIRMAR* para finalizar, ou *CANCELAR* para recomeçar."]);
+  q.total===null?"O valor da entrega ainda precisa ser configurado pela loja; nenhum pedido será registrado.":"*Tudo certo?* Responda *CONFIRMAR* para enviar à loja ou *CANCELAR* para recomeçar."
+ ]);
 }
 
 export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="test"){
  const ctx={products:publicCatalog(rawContext.products||[],rawContext.categories||[]),
-  groups:rawContext.groups||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
+  groups:rawContext.groups||[],categories:rawContext.categories||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
   store:rawContext.store||{},profile:rawContext.profile||{}};
  const d={...freshDraft(),...(previous.draft||{})};
  let stage=previous.stage||"start";
  const original=clean(incoming,1200);
  const msg=normalizeText(original);
  const commit=(reply,newStage=stage,meta={})=>({reply,stage:newStage,draft:d,shouldCreate:false,...meta});
+ const askChannel=()=>"Entrega ou retirada? Responda *delivery* ou *retirada*.";
+ const finishUpsellQueue=()=>{
+  while(d.upsell_queue.length){
+   const id=d.upsell_queue.shift();
+   const selected=ctx.products.find(p=>String(p.id)===String(id));
+   if(!selected)continue; // It may have become unavailable.
+   d.pending={product_id:String(selected.id),quantity:1,selections:[]};
+   d.complement_index=0;
+   const groups=activeGroups(ctx.groups,selected.id);
+   if(groups.length)return commit("Para *"+selected.name+"*:\n"+
+     (flavorMilkPair(groups)?flavorMilkPrompt(groups):presentGroup(groups[0])),
+     flavorMilkPair(groups)?"complement_pair":"complement");
+   d.cart.push(d.pending);d.pending=null;
+  }
+  d.upsell_return_to_checkout=false;
+  return commit("Perfeito! "+askChannel(),"channel");
+ };
+ const finishPending=()=>{
+  const item=d.pending;
+  if(!item)return commit("Vamos escolher o item novamente.","product");
+  d.cart.push(item);d.pending=null;d.complement_index=0;
+  try{quote(d,ctx);}catch(e){
+   d.cart.pop();
+   return commit("Não consegui validar as opções desse item. Escolha novamente no cardápio.","product");
+  }
+  if(d.upsell_return_to_checkout)return finishUpsellQueue();
+  return commit("Adicionado: "+cartText(d,ctx)+"\nMais algum item? Diga o nome ou envie *finalizar*.","cart");
+ };
  if(!msg)return commit("Pode me enviar sua mensagem em texto? 😊");
  if(/^(cancelar|cancelar pedido|reiniciar|comecar de novo|recomecar|menu inicial)$/.test(msg)){
   return {reply:"Tudo bem, vamos recomeçar.\n"+presentProducts(ctx.products,ctx.profile,ctx.store),stage:"product",draft:freshDraft(),shouldCreate:false};
@@ -275,9 +306,10 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   d.pending={product_id:String(selected.id),quantity,selections:[]};
   d.complement_index=0;
   const associated=activeGroups(ctx.groups,selected.id);
-  if(associated.length)return commit(quantity+"x "+selected.name+"! 👍\n"+presentGroup(associated[0]),"complement");
-  d.cart.push(d.pending);d.pending=null;
-  return commit("Adicionado: "+quantity+"x "+selected.name+".\n"+cartText(d,ctx)+"\nQuer *adicionar* mais produtos ou *finalizar*?","cart");
+  if(associated.length)return commit(quantity+"x "+selected.name+"!\n"+
+    (flavorMilkPair(associated)?flavorMilkPrompt(associated):presentGroup(associated[0])),
+    flavorMilkPair(associated)?"complement_pair":"complement");
+  return finishPending();
  }
  if(stage==="complement"){
   const associated=activeGroups(ctx.groups,d.pending?.product_id);
@@ -288,23 +320,30 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   d.pending.selections.push({group_id:String(g.id),option_ids:parsed.ids});
   d.complement_index+=1;
   if(d.complement_index<associated.length)return commit(presentGroup(associated[d.complement_index]),"complement");
-  const product=ctx.products.find(p=>String(p.id)===d.pending.product_id);
-  d.cart.push(d.pending);d.pending=null;d.complement_index=0;
-  try{quote(d,ctx);}catch(e){d.cart.pop();return commit("Não consegui validar esses complementos: "+String(e.message||"erro")+"\nVamos recomeçar a escolha do produto.","product");}
-  return commit("Adicionado "+product?.name+" com os complementos selecionados.\n"+cartText(d,ctx)+"\nQuer *adicionar* outro produto ou *finalizar*?","cart");
+  return finishPending();
+ }
+ if(stage==="complement_pair"){
+  const associated=activeGroups(ctx.groups,d.pending?.product_id);
+  if(!d.pending||!flavorMilkPair(associated))return commit("Vamos escolher o item novamente.","product");
+  const parsed=parseFlavorMilk(original,associated);
+  if(parsed.error)return commit(parsed.error+"\n"+flavorMilkPrompt(associated),"complement_pair");
+  d.pending.selections.push(...parsed.selections);
+  return finishPending();
  }
  if(stage==="cart"){
   const information=productOrFeeQuestion(original,ctx);
   if(information)return commit(information,"cart");
   if(/\b(finalizar|fechar|concluir|pronto|seguir|continuar|checkout)\b/.test(msg)){
    if(!d.cart.length)return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
-   const upsell=!d.upsell_shown?suggestUpsell(d,ctx):null;
-   d.upsell_shown=true;
-   if(upsell){
-    d.upsell_id=String(upsell.id);
-    return commit("Uma sugestão para acompanhar: *"+upsell.name+"* por "+money(upsell.price)+". Quer adicionar 1 unidade? Responda *sim* ou *não*.","upsell");
+   if(!d.upsell_shown){
+    const offer=crossSellSuggestions(d,ctx);
+    d.upsell_shown=true;
+    if(offer.beverage||offer.dessert||offer.other){
+     d.upsell_offer={beverage_id:offer.beverage?.id||"",dessert_id:offer.dessert?.id||"",other_id:offer.other?.id||""};
+     return commit(crossSellPrompt(offer),"upsell");
+    }
    }
-   return commit("Você prefere *delivery* ou *retirada* no balcão?","channel");
+   return commit(askChannel(),"channel");
   }
   if(/\b(adicionar|mais|outro|comprar)\b/.test(msg)){
    return commit("Claro! Escolha mais um produto:\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
@@ -315,12 +354,17 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   return commit("Quer *adicionar* algum produto ou *finalizar* seu pedido?","cart");
  }
  if(stage==="upsell"){
-  if(isYes(msg)){
-   const product=ctx.products.find(p=>String(p.id)===d.upsell_id);
-   if(product&&activeGroups(ctx.groups,product.id).every(g=>Number(g.min_select||0)===0))
-    d.cart.push({product_id:String(product.id),quantity:1,selections:[]});
-  }else if(!isNo(msg))return commit("Responda *sim* para adicionar a sugestão ou *não* para continuar.","upsell");
-  return commit("Certo! Você prefere *delivery* ou *retirada* no balcão?","channel");
+  const saved=d.upsell_offer||{};
+  const offer={
+   beverage:ctx.products.find(p=>String(p.id)===String(saved.beverage_id))||null,
+   dessert:ctx.products.find(p=>String(p.id)===String(saved.dessert_id))||null,
+   other:ctx.products.find(p=>String(p.id)===String(saved.other_id))||null
+  };
+  const selected=selectCrossSell(original,offer);
+  if(selected===null)return commit("Escolha *1* bebida, *2* sobremesa, *3* os dois ou *0* seguir.","upsell");
+  d.upsell_queue=selected.map(p=>String(p.id));
+  d.upsell_return_to_checkout=true;
+  return finishUpsellQueue();
  }
  if(stage==="channel"){
   const availability=effectiveChannels(ctx.store);
@@ -335,7 +379,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   }
   if(/\b(retirada|retirar|buscar|balcao)\b/.test(msg)||msg==="2"){
    if(!availability.pickup)return commit("A retirada está fechada neste momento. Confira as outras opções.","channel");
-   d.channel="pickup";return commit("Perfeito! Qual seu nome para identificar o pedido?","name");
+   d.channel="pickup";return commit("Perfeito! Envie *nome; pagamento* (ex.: Ana Silva; PIX). Se for dinheiro, pode informar o troco: *Ana Silva; Dinheiro; 50*.","name");
   }
   return commit("Como quer receber o pedido?\n1. Delivery\n2. Retirada no balcão","channel");
  }
@@ -343,22 +387,42 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   const selected=findZone(original,ctx.zones);
   if(!selected)return commit("Esse bairro não está cadastrado. Escolha um dos bairros listados:\n"+ctx.zones.slice(0,20).map((z,i)=>(i+1)+". "+z.name+" — "+money(z.fee)).join("\n"),"zone");
   d.zone_id=String(selected.id);d.district=clean(selected.name,150);
-  return commit("A taxa de "+selected.name+" é "+money(selected.fee)+".\nInforme rua e número assim: *Rua Exemplo, 123* (pode acrescentar referência).","address");
+  return commit("Entrega em "+selected.name+" (taxa "+money(selected.fee)+").\nPara agilizar, envie *nome; rua, número; pagamento*.\nEx.: *Ana Silva; Rua Exemplo, 123; PIX*. Ou mande só a rua e número.","address");
  }
  if(stage==="district"){
   if(original.length<2)return commit("Me diga o bairro para entregar, por favor.","district");
   d.district=clean(original,150);
   const configured=ctx.store.delivery_fee_default!==null&&ctx.store.delivery_fee_default!==undefined&&ctx.store.delivery_fee_default!==""&&validMoney(ctx.store.delivery_fee_default);
   return commit((configured?"Taxa de entrega cadastrada: "+money(ctx.store.delivery_fee_default)+".\n":"A taxa deste delivery ainda precisa ser confirmada pela loja.\n")+
-   "Agora me diga rua e número, por exemplo: *Rua Exemplo, 123*.","address");
+   "Envie *nome; rua, número; pagamento* (ex.: *Ana; Rua Exemplo, 123; PIX*), ou apenas rua e número.","address");
  }
  if(stage==="address"){
+  // Optional fast-path: capture all shipping details in one WhatsApp reply.
+  // The old two-step address/name flow remains supported.
+  const parts=original.split(";").map(x=>x.trim());
+  if(parts.length>=2){
+   const address=parseAddress(parts[1]);
+   if(parts[0].length>=2&&address){
+    d.name=clean(parts[0],180);
+    d.street=address.street;d.number=address.number;d.reference=address.reference;
+    if(parts.length>=3)return nextCommerceTurn({stage:"name",draft:d},
+      d.name+";"+parts[2]+(parts[3]?";"+parts[3]:""),rawContext,mode);
+    return commit("Endereço anotado. Falta apenas o pagamento. PIX, dinheiro ou cartão?","payment");
+   }
+  }
   const address=parseAddress(original);
-  if(!address)return commit("Informe rua e número separados por vírgula, por exemplo: *Rua da Liberdade, 123*.","address");
+  if(!address)return commit("Informe rua e número: *Rua Exemplo, 123*. Se preferir, já envie *nome; rua, número; pagamento*.","address");
   d.street=address.street;d.number=address.number;d.reference=address.reference;
-  return commit("Anotei o endereço. Em nome de quem fica o pedido?","name");
+  return commit("Endereço anotado. Envie *nome; pagamento* (ex.: *Ana Silva; PIX*).","name");
  }
  if(stage==="name"){
+  const parts=original.split(";").map(x=>x.trim());
+  if(parts.length>=2&&parts[0].length>=2&&!/^\d+$/.test(parts[0])){
+   d.name=clean(parts[0],180);
+   const paymentTurn=nextCommerceTurn({stage:"payment",draft:d},parts[1],rawContext,mode);
+   if(paymentTurn.stage==="change"&&parts[2])return nextCommerceTurn({stage:"change",draft:paymentTurn.draft},parts[2],rawContext,mode);
+   return paymentTurn;
+  }
   if(original.length<2||original.length>180||/^\d+$/.test(msg))return commit("Pode me informar seu nome para identificar o pedido?","name");
   d.name=clean(original,180);
   const realOptions=paymentMethods(ctx.store);
@@ -399,11 +463,12 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   const available=paymentMethods(ctx.store);
   if(mode==="live"&&!available.includes(d.payment))return commit("A forma de pagamento foi alterada; escolha outra antes de prosseguir.","payment");
   if(d.payment==="Dinheiro"&&d.change_for>0&&d.change_for<priced.total)return commit("O valor para troco não cobre o total atualizado.","change");
-  if(mode!=="live")return {stage:"done",draft:freshDraft(),shouldCreate:false,reply:"✅ *Teste concluído.*\nEste foi apenas um *pedido simulado*, sem venda ou cobrança real.\nSubtotal: "+money(priced.subtotal)+".\n"+(priced.total===null?"Taxa e total: aguardam configuração da loja.":"Total calculado: "+money(priced.total)+".")+"\nPode enviar *oi* para testar outro pedido."};
+  if(mode!=="live")return {stage:"done",draft:freshDraft(),shouldCreate:false,reply:"✅ *Comanda simulada!*\n"+cartText(d,ctx)+"\nEntrega: "+(priced.fee===null?"a confirmar":money(priced.fee))+"\n*Total: "+(priced.total===null?"a confirmar":money(priced.total))+"*\n"+(d.channel==="delivery"?"Destino: "+d.street+", "+d.number+" — "+d.district:"Retirada no balcão")+"\nPagamento: "+d.payment+"\n*Teste simulado concluído, sem venda ou cobrança real.*"};
   if(!d.request_id)d.request_id=crypto.randomUUID();
   return {stage:"submitting",draft:d,shouldCreate:true,reply:"Registrando seu pedido... Confirmação pendente.",request:{
    slug:ctx.store.public_slug||ctx.store.slug,customer_name:d.name,customer_phone:clean(rawContext.phone,15),
    fulfillment_type:d.channel,items:d.cart,payment_method:d.payment,cash_change_for:d.change_for||undefined,
+   expected_total:priced.total,
    delivery_zone_id:d.zone_id,address_district:d.district,address_street:d.street,address_number:d.number,
    address_reference:d.reference,address_city:ctx.store.address_city||"",client_request_id:d.request_id
   }};

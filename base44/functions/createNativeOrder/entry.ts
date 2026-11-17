@@ -71,7 +71,7 @@ export default async function(req: Request): Promise<Response> {
       const existing = existingResult.items?.[0];
       if (existing) {
         if (existing.request_fingerprint !== requestFingerprint) return Response.json({ error: "Esta tentativa já foi usada para outro pedido. Reinicie a finalização." }, { status: 409 });
-        return Response.json({ ok: true, duplicate: true, order_id: existing.id, order_number: String(existing.id).slice(-6).toUpperCase(), total: existing.total, estimated_delivery_time: store.estimated_delivery_time || null });
+        return Response.json({ ok: true, duplicate: true, order_id: existing.id, order_number: String(existing.id).slice(-6).toUpperCase(), status: existing.status, total: existing.total, estimated_delivery_time: store.estimated_delivery_time || null });
       }
     }
     const open=effectiveChannels(store);
@@ -113,6 +113,11 @@ export default async function(req: Request): Promise<Response> {
     const deliveryFee=fulfillmentType==="delivery"
       ?toCents(zone?zone.fee:store.delivery_fee_default,"Taxa de entrega")/100:0;
     const total=Math.round((subtotal+deliveryFee)*100)/100;
+    // The customer must approve the exact total before the WhatsApp agent
+    // places the order. Reject stale quotes; never charge an unseen change.
+    if(body.expected_total!==undefined&&body.expected_total!==null&&
+       toCents(body.expected_total,"Total confirmado")!==Math.round(total*100))
+      return Response.json({error:"O valor do pedido foi atualizado. Confira o resumo e confirme novamente."},{status:409});
     let cashChangeFor=0;
     if(fulfillmentType!=="table"&&paymentMethod==="Dinheiro"&&body.cash_change_for!=null&&body.cash_change_for!==""){
       cashChangeFor=toCents(body.cash_change_for,"Valor para troco")/100;
@@ -170,6 +175,7 @@ export default async function(req: Request): Promise<Response> {
       ok: true,
       order_id: order.id,
       order_number: String(order.id).slice(-6).toUpperCase(),
+      status: order.status,
       total,
       estimated_delivery_time: store.estimated_delivery_time || null,
     });

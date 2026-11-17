@@ -100,7 +100,7 @@ export default async function(req:Request):Promise<Response>{
   const currentProducts=items(products).filter(p=>!p.category_id||(
     categoryMap.has(String(p.category_id))&&categoryMap.get(String(p.category_id)).active!==false
   ));
-  const context=nexBusinessContext({store,products:currentProducts,groups:items(groups),zones:items(zones),rules:profile.rules});
+  const context=nexBusinessContext({store,products:currentProducts,groups:items(groups),zones:items(zones),categories:items(categories),rules:profile.rules});
   let answer="";
   try{
     const reply=await requestOpenAI({
