@@ -229,12 +229,16 @@ function parseAddress(text){
 }
 export function presentReview(draft,ctx){
  const q=quote(draft,ctx);
- const address=draft.channel==="delivery"?"Entrega: "+draft.street+", "+draft.number+", "+draft.district+(draft.reference?" ("+draft.reference+")":""):"Retirada no balcão";
- const cart=cartText(draft,ctx);
- return line(["*Confere seu pedido?*",cart, address,"Taxa de entrega: "+(q.fee===null?"a confirmar":money(q.fee)),
-  "Total: "+(q.total===null?"a confirmar":money(q.total)),"Pagamento: "+(draft.payment||"a confirmar"),
-  draft.payment==="Dinheiro"&&draft.change_for?"Troco para: "+money(draft.change_for)+" | Troco previsto: "+(q.total===null?"a confirmar":money(draft.change_for-q.total)):"",
-  q.total===null?"A taxa ainda precisa ser configurada pela loja. Não consigo confirmar o pedido automaticamente.":"Responda *CONFIRMAR* para finalizar, ou *CANCELAR* para recomeçar."]);
+ const destination=draft.channel==="delivery"?
+  "Entrega: "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
+  "Retirada na loja";
+ return line(["*RESUMO DO PEDIDO*",cartText(draft,ctx),
+  "Entrega: "+(q.fee===null?"a confirmar":money(q.fee)),
+  "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*",
+  destination,"Cliente: "+draft.name,"Pagamento: "+(draft.payment||"a confirmar"),
+  draft.payment==="Dinheiro"&&draft.change_for?"Troco para: "+money(draft.change_for):"",
+  q.total===null?"O valor da entrega ainda precisa ser configurado pela loja; nenhum pedido será registrado.":"*Tudo certo?* Responda *CONFIRMAR* para enviar à loja ou *CANCELAR* para recomeçar."
+ ]);
 }
 
 export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="test"){
@@ -444,6 +448,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   return {stage:"submitting",draft:d,shouldCreate:true,reply:"Registrando seu pedido... Confirmação pendente.",request:{
    slug:ctx.store.public_slug||ctx.store.slug,customer_name:d.name,customer_phone:clean(rawContext.phone,15),
    fulfillment_type:d.channel,items:d.cart,payment_method:d.payment,cash_change_for:d.change_for||undefined,
+   expected_total:priced.total,
    delivery_zone_id:d.zone_id,address_district:d.district,address_street:d.street,address_number:d.number,
    address_reference:d.reference,address_city:ctx.store.address_city||"",client_request_id:d.request_id
   }};
