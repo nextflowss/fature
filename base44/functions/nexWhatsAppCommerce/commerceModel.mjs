@@ -179,8 +179,8 @@ function cartText(draft,ctx){
  const q=quote(draft,ctx);
  return line([q.items.map(item=>{
   const options=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
-  return item.quantity+"x "+item.name+(options.length?" ("+options.join(", ")+")":"")+" — "+money(item.total);
- }).join("\n"),"Subtotal: "+money(q.subtotal)]);
+  return "• *"+item.quantity+"x "+item.name+"*"+(options.length?" ("+options.join(", ")+")":"")+" — "+money(item.total);
+ }).join("\n"),"*Subtotal:* "+money(q.subtotal)]);
 }
 function findZone(text,zones){
  const t=normalizeText(text);
@@ -342,7 +342,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    const selected=ctx.products.find(p=>String(p.id)===String(next?.product_id));
    if(selected)return selectItem(selected,Number(next.quantity)||1,true,next.detail||"");
   }
-  return commit("Anotei seu pedido até aqui! 😊\n"+cartText(d,ctx)+"\n\nQuer incluir mais algo ou seguimos para finalizar?","cart");
+  return commit("Seu pedido está assim: 😊\n"+cartText(d,ctx)+"\n\nQuer acrescentar algo ou já podemos seguir?","cart");
  };
  const finishPending=()=>{
   const item=d.pending;
@@ -354,7 +354,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   }
   if(d.upsell_return_to_checkout)return finishUpsellQueue();
   if((d.queued_products||[]).length)return startNextQueued();
-  return commit("Ótimo! Anotei no seu pedido. 😊\n"+cartText(d,ctx)+"\n\nQuer acrescentar algo ou podemos finalizar?","cart");
+  return commit("Anotei! 😊\n"+cartText(d,ctx)+"\n\nQuer acrescentar algo ou já podemos seguir?","cart");
  };
  if(!msg)return commit("Pode enviar sua mensagem em texto, por favor?");
  if(/^(parar|pare|sair|nao me chame|nao envie mensagem|nao quero receber mensagens|sem lembretes)$/.test(msg)){
@@ -417,8 +417,9 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  if(stage==="cart"){
   const information=productOrFeeQuestion(original,ctx);
   if(information)return commit(information,"cart");
-  if(/\b(finalizar|fechar|concluir|pronto|seguir|continuar|checkout|pode fechar|s[oó] isso|so isso|nada mais)\b/.test(msg)){
+  if(finishCartIntent(msg)||declineExtraItems(msg)){
    if(!d.cart.length)return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
+   if(declineExtraItems(msg))return commit("Combinado, seguimos com o que você escolheu. 😊\n"+askChannel(),"channel");
    if(!d.upsell_shown){
     const offer=crossSellSuggestions(d,ctx);
     d.upsell_shown=true;
@@ -441,7 +442,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   // Support "mais 1 X" in same message without losing cart.
   const found=findProduct(original,ctx.products);
   if(found)return nextCommerceTurn({stage:"product",draft:d},original,ctx,mode);
-  return commit("Quer *adicionar* algum produto ou *finalizar* seu pedido?","cart");
+  return commit("Entendi! Só para confirmar: quer incluir mais algum item ou já podemos seguir para entrega ou retirada? 😊","cart");
  }
  if(stage==="upsell"){
   const saved=d.upsell_offer||{};
@@ -450,8 +451,8 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    dessert:ctx.products.find(p=>String(p.id)===String(saved.dessert_id))||null,
    other:ctx.products.find(p=>String(p.id)===String(saved.other_id))||null
   };
-  const selected=selectCrossSell(original,offer);
-  if(selected===null)return commit("Posso colocar só a *bebida*, só a *sobremesa*, *os dois* ou seguimos *sem adicionais*? 😊","upsell");
+  const selected=declineExtraItems(msg)?[]:selectCrossSell(original,offer);
+  if(selected===null)return commit("Sem problema! Prefere a bebida, a sobremesa ou seguimos com o pedido como está? 😊","upsell");
   d.upsell_queue=selected.map(p=>String(p.id));
   d.upsell_return_to_checkout=true;
   return finishUpsellQueue();
