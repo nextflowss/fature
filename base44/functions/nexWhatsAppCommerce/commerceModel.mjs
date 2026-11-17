@@ -64,13 +64,13 @@ export function presentProducts(products,profile={},store={}){
  const greet=clean(profile.greeting,230)||"Olá! Sou "+display+", assistente virtual da "+(store.display_name||"loja")+". Como posso ajudar com seu pedido?";
  if(expressiveStyle(profile)&&products.length){
   const slug=clean(store.public_slug||store.slug,100);
-  const url=slug?"https://nextdeliverycontrol.base44.app/"+encodeURIComponent(slug):"";
+  const url=slug?"https://next-delivery.base44.app/"+encodeURIComponent(slug):"";
   return ["Oi! Sou *"+display+"*, assistente virtual da *"+(store.display_name||"loja")+"*.","O que gostaria de pedir hoje?",url?"Você também pode consultar nosso cardápio: "+url:""].filter(Boolean).join("\n\n");
  }
  const type=store.business_vertical==="services"?"services":store.business_vertical==="retail"?"retail":"food";
  const noun=type==="services"?"serviços":type==="retail"?"produtos":"cardápio";
  const slug=clean(store.public_slug||store.slug,100);
- const menu=slug?"Cardápio completo: https://nextdeliverycontrol.base44.app/"+encodeURIComponent(slug):"";
+ const menu=slug?"Cardápio completo: https://next-delivery.base44.app/"+encodeURIComponent(slug):"";
  if(!products.length)return greet+"\nO catálogo de "+noun+" ainda não está disponível. Consulte a equipe para saber mais.";
  return line([greet,menu,type==="services"?"Alguns serviços:":type==="retail"?"Alguns produtos:":"Algumas opções:",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
  type==="services"?"Me diga o número ou nome do serviço para consultar e solicitar agendamento.":"Me diga o número ou nome do produto que você quer."]);
@@ -353,7 +353,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    const slug=clean(ctx.store.public_slug||ctx.store.slug,100);
    const available=ctx.store.service_booking_enabled===true&&ctx.store.is_open!==false;
    return commit(selected.name+" — "+money(selected.price)+".\n"+
-     (available?"Para solicitar um horário, escolha a data pelo catálogo: https://nextdeliverycontrol.base44.app/"+slug:
+     (available?"Para solicitar um horário, escolha a data pelo catálogo: https://next-delivery.base44.app/"+slug:
       "A empresa ainda não habilitou solicitações de agendamento.")+
      "\nO horário precisa ser confirmado pela equipe.","product");
   }

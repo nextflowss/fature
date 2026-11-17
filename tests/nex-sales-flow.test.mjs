@@ -105,7 +105,7 @@ test("memória comercial usa cadastro por loja, link do cardápio, regras e taxa
  const ctx=fixture();
  const memory=nexBusinessContext({...ctx,rules:[{active:true,text:"Atender com poucas perguntas."}]});
  assert.equal(memory.store,"Dgustar VG");
- assert.equal(memory.publicMenuUrl,"https://nextdeliverycontrol.base44.app/dgustar");
+ assert.equal(memory.publicMenuUrl,"https://next-delivery.base44.app/dgustar");
  assert.equal(memory.storeLocation.street,"Rua da Liberdade");
  assert.ok(memory.categories.includes("Bebidas"));
  assert.equal(memory.deliveryFee.type,"by_zone");

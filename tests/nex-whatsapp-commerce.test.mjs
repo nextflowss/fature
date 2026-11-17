@@ -157,7 +157,7 @@ test("token do webhook é HMAC por empresa/instância e configuração preserva 
  const secret="a".repeat(32);
  const a={id:"connection-a"},b={id:"connection-b"};
  const urlA=await callbackFor(secret,a,"tenant-a");
- assert.ok(urlA.startsWith("https://nextdeliverycontrol.base44.app/functions/nexWhatsAppCommerce?org=tenant-a&key="));
+ assert.ok(urlA.startsWith("https://next-delivery.base44.app/functions/nexWhatsAppCommerce?org=tenant-a&key="));
  assert.notEqual(await webhookKey(secret,a,"tenant-a"),await webhookKey(secret,b,"tenant-a"));
  assert.notEqual(await webhookKey(secret,a,"tenant-a"),await webhookKey(secret,a,"tenant-b"));
  const current=[{id:"legacy",url:"https://outra-app.com/webhook",enabled:true,events:["messages"]},{id:"own",url:urlA,enabled:true,events:["messages"],addUrlEvents:false,addUrlTypesMessages:false}];
