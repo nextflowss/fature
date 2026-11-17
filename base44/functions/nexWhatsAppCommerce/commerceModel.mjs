@@ -3,6 +3,8 @@
 import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "./catalogRules.mjs";
 import { effectiveChannels } from "./availabilityRules.mjs";
+import {findRequestedProducts} from "./conversationIntent.mjs";
+import {warmReply,expressiveStyle} from "./conversationVoice.mjs";
 import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair,flavorMilkPrompt,parseFlavorMilk} from "./salesPlaybook.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
@@ -39,7 +41,7 @@ export function catalogIntent(value,vertical="food"){
 }
 export function freshDraft(){
  return {cart:[],pending:null,complement_index:0,channel:"",zone_id:"",district:"",street:"",number:"",
-  reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",upsell_queue:[],upsell_return_to_checkout:false,request_id:""};
+  reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",upsell_queue:[],upsell_return_to_checkout:false,queued_products:[],request_id:""};
 }
 export function publicCatalog(products=[],categories=[]){
  const categoryMap=new Map(categories.map(c=>[String(c.id),c]));
@@ -60,6 +62,11 @@ function offeredProducts(products){
 export function presentProducts(products,profile={},store={}){
  const display=clean(profile.display_name,40)||"Nex";
  const greet=clean(profile.greeting,230)||"Oi! Eu sou "+display+", assistente virtual da "+(store.display_name||"loja")+". 😊";
+ if(expressiveStyle(profile)&&products.length){
+  const slug=clean(store.public_slug||store.slug,100);
+  const url=slug?"https://nextdeliverycontrol.base44.app/"+encodeURIComponent(slug):"";
+  return ["Oii, meu bem! 💖 Eu sou a *"+display+"*, da *"+(store.display_name||"nossa loja")+"*!","Me conta o que você tá com vontade de pedir. Eu te ajudo por aqui, com todo carinho! ✨",url?"Se preferir dar uma olhadinha, o cardápio está aqui: "+url:""].filter(Boolean).join("\n\n");
+ }
  const type=store.business_vertical==="services"?"services":store.business_vertical==="retail"?"retail":"food";
  const noun=type==="services"?"serviços":type==="retail"?"produtos":"cardápio";
  const slug=clean(store.public_slug||store.slug,100);
@@ -111,7 +118,11 @@ export function parseOptionSelection(text,group){
  for(const part of parts){
   let opt=null;
   if(/^\d{1,2}$/.test(part))opt=options[Number(part)-1];
-  else if(part.length>=3)opt=options.find(row=>normalizeText(row.name)===part);
+  else if(part.length>=3){
+   const exactOption=options.find(row=>normalizeText(row.name)===part);
+   const matches=options.filter(row=>normalizeText(row.name).includes(part));
+   opt=exactOption||(matches.length===1?matches[0]:null);
+  }
   if(!opt)return {error:"Escolha usando os números apresentados."};
   if(ids.includes(String(opt.id)))return {error:"Você selecionou o mesmo complemento duas vezes."};
   ids.push(String(opt.id));
@@ -119,9 +130,16 @@ export function parseOptionSelection(text,group){
  if(ids.length<min||ids.length>max)return {error:"Escolha entre "+min+" e "+max+" opções."};
  return {ids};
 }
-export function presentGroup(group){
+export function presentGroup(group,profile={}){
  const opts=activeOptions(group);
  const min=Number(group.min_select??0),max=Number(group.max_select??1);
+ if(expressiveStyle(profile)&&opts.length===2&&min===1&&max===1){
+  const option=o=>"*"+o.name+"*"+(Number(o.price)>0?" (+"+money(o.price)+")":"");
+  return "Qual desses sabores você prefere, meu bem? 💕\n"+option(opts[0])+" ou "+option(opts[1])+"?";
+ }
+ if(expressiveStyle(profile)&&opts.length>2){
+  return "Me conta qual opção te conquistou! 😍\n*"+group.name+"*\n"+opts.map(o=>"• "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join("\n")+(min===0?"\nPode falar *sem extras* se preferir.":"");
+ }
  return line(["*"+group.name+"* (escolha "+min+(max!==min?" a "+max:"")+"):",
   ...opts.map((o,i)=>(i+1)+". "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")),
   min===0?"Responda pelo número ou nome; 0 para pular.":"Responda pelo número ou nome."]);
@@ -151,7 +169,11 @@ function cartText(draft,ctx){
 function findZone(text,zones){
  const t=normalizeText(text);
  if(/^\d{1,2}$/.test(t))return zones[Number(t)-1]||null;
- return zones.find(z=>normalizeText(z.name)===t)||null;
+ const exact=zones.find(z=>normalizeText(z.name)===t);
+ if(exact)return exact;
+ if(t.length<4)return null;
+ const partial=zones.filter(z=>normalizeText(z.name).includes(t));
+ return partial.length===1?partial[0]:null;
 }
 function paymentMethods(store){
  const entries=Array.isArray(store.payment_methods)?store.payment_methods:[];
@@ -184,9 +206,17 @@ function productOrFeeQuestion(input,ctx){
  const txt=normalizeText(input);
  if(!txt||txt.length>320)return "";
  const askingPrice=/\b(quanto custa|qual o preco|preco do|preco da|valor do|valor da|qual valor|preco de|valor de)\b/.test(txt);
+ const askingAvailability=/^(tem|voces tem|voce tem|ainda tem|tem hoje|vende|voces vendem)\b/.test(txt);
  const askingFee=/\b(taxa|frete|entrega pro|entrega para|quanto e a entrega|quanto custa a entrega)\b/.test(txt);
  const askingPay=/\b(formas? de pagamento|aceita pix|aceita dinheiro|aceita cartao|pagar no pix|pagar no cartao)\b/.test(txt);
  const askingHours=/\b(horarios?|abre|fecha|funcionamento)\b/.test(txt);
+ if(askingAvailability){
+  const mentioned=findRequestedProducts(input,ctx.products);
+  const found=mentioned.length?ctx.products.find(p=>String(p.id)===mentioned[0].product_id):findProduct(input,ctx.products);
+  if(found)return (ctx.profile?.tone==="casual"?"Temos sim, meu bem! 💖 ":"Temos no cardápio: ")+
+   "*"+found.name+"* por "+money(found.price)+". Se quiser, me diga a quantidade que eu anoto pra você.";
+  return "Qual produto você quer consultar? Posso conferir no cardápio pra você.";
+ }
  if(askingPrice){
   const product=findProduct(input,ctx.products);
   if(!product)return "Me diga o nome do produto que deseja consultar; vou conferir no cardápio.";
@@ -249,7 +279,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  let stage=previous.stage||"start";
  const original=clean(incoming,1200);
  const msg=normalizeText(original);
- const commit=(reply,newStage=stage,meta={})=>({reply,stage:newStage,draft:d,shouldCreate:false,...meta});
+ const commit=(reply,newStage=stage,meta={})=>({reply:warmReply(reply,newStage,ctx.profile),stage:newStage,draft:d,shouldCreate:false,...meta});
  const askChannel=()=>"Entrega ou retirada? Responda *delivery* ou *retirada*.";
  const finishUpsellQueue=()=>{
   while(d.upsell_queue.length){
@@ -260,12 +290,32 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    d.complement_index=0;
    const groups=activeGroups(ctx.groups,selected.id);
    if(groups.length)return commit("Para *"+selected.name+"*:\n"+
-     (flavorMilkPair(groups)?flavorMilkPrompt(groups):presentGroup(groups[0])),
+     (flavorMilkPair(groups)?flavorMilkPrompt(groups,ctx.profile):presentGroup(groups[0],ctx.profile)),
      flavorMilkPair(groups)?"complement_pair":"complement");
    d.cart.push(d.pending);d.pending=null;
   }
   d.upsell_return_to_checkout=false;
   return commit("Perfeito! "+askChannel(),"channel");
+ };
+ const selectItem=(selected,quantity,fromQueue=false)=>{
+  d.pending={product_id:String(selected.id),quantity,selections:[]};
+  d.complement_index=0;
+  const associated=activeGroups(ctx.groups,selected.id);
+  if(associated.length){
+   const intro=fromQueue?"E o *"+selected.name+"* que você pediu, meu bem! 💕\n":quantity+"x "+selected.name+"!\n";
+   return commit(intro+(flavorMilkPair(associated)?
+    flavorMilkPrompt(associated,ctx.profile):presentGroup(associated[0],ctx.profile)),
+    flavorMilkPair(associated)?"complement_pair":"complement");
+  }
+  return finishPending();
+ };
+ const startNextQueued=()=>{
+  while((d.queued_products||[]).length){
+   const next=d.queued_products.shift();
+   const selected=ctx.products.find(p=>String(p.id)===String(next?.product_id));
+   if(selected)return selectItem(selected,Number(next.quantity)||1,true);
+  }
+  return commit("Anotadinho! 💕\n"+cartText(d,ctx)+"\nMais alguma coisinha ou já fechamos?","cart");
  };
  const finishPending=()=>{
   const item=d.pending;
@@ -276,6 +326,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    return commit("Não consegui validar as opções desse item. Escolha novamente no cardápio.","product");
   }
   if(d.upsell_return_to_checkout)return finishUpsellQueue();
+  if((d.queued_products||[]).length)return startNextQueued();
   return commit("Adicionado: "+cartText(d,ctx)+"\nMais algum item? Diga o nome ou envie *finalizar*.","cart");
  };
  if(!msg)return commit("Pode me enviar sua mensagem em texto? 😊");
@@ -293,57 +344,61 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   if(information)return commit(information,"product");
   if(greetingIntent(msg)||catalogIntent(msg,ctx.store.business_vertical)||msg==="ver produtos")
    return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
-  const selected=findProduct(original,ctx.products);
-  if(!selected)return commit("Não encontrei esse item entre os produtos disponíveis.\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
+  const mentioned=findRequestedProducts(original,ctx.products);
+  const selected=mentioned.length?ctx.products.find(p=>String(p.id)===mentioned[0].product_id):
+   findProduct(original,ctx.products);
+  if(!selected)return commit("Não encontrei esse item entre os produtos disponíveis.\n"+
+    presentProducts(ctx.products,ctx.profile,ctx.store),"product");
   if(ctx.store.business_vertical==="services"){
    const slug=clean(ctx.store.public_slug||ctx.store.slug,100);
    const available=ctx.store.service_booking_enabled===true&&ctx.store.is_open!==false;
    return commit(selected.name+" — "+money(selected.price)+".\n"+
-     (available?"Para solicitar um horário, escolha a data pelo catálogo: https://nextdeliverycontrol.base44.app/"+slug:"A empresa ainda não habilitou solicitações de agendamento.")+
+     (available?"Para solicitar um horário, escolha a data pelo catálogo: https://nextdeliverycontrol.base44.app/"+slug:
+      "A empresa ainda não habilitou solicitações de agendamento.")+
      "\nO horário precisa ser confirmado pela equipe.","product");
   }
-  const quantity=parseQuantity(original);
-  d.pending={product_id:String(selected.id),quantity,selections:[]};
-  d.complement_index=0;
-  const associated=activeGroups(ctx.groups,selected.id);
-  if(associated.length)return commit(quantity+"x "+selected.name+"!\n"+
-    (flavorMilkPair(associated)?flavorMilkPrompt(associated):presentGroup(associated[0])),
-    flavorMilkPair(associated)?"complement_pair":"complement");
-  return finishPending();
+  if(mentioned.length>1)d.queued_products=mentioned.slice(1);
+  return selectItem(selected,mentioned.length?mentioned[0].quantity:parseQuantity(original));
  }
  if(stage==="complement"){
   const associated=activeGroups(ctx.groups,d.pending?.product_id);
   const g=associated[d.complement_index];
   if(!d.pending||!g)return commit("Vamos escolher o produto novamente.\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
   const parsed=parseOptionSelection(original,g);
-  if(parsed.error)return commit(parsed.error+"\n"+presentGroup(g),"complement");
+  if(parsed.error)return commit(parsed.error+"\n"+presentGroup(g,ctx.profile),"complement");
   d.pending.selections.push({group_id:String(g.id),option_ids:parsed.ids});
   d.complement_index+=1;
-  if(d.complement_index<associated.length)return commit(presentGroup(associated[d.complement_index]),"complement");
+  if(d.complement_index<associated.length)return commit(presentGroup(associated[d.complement_index],ctx.profile),"complement");
   return finishPending();
  }
  if(stage==="complement_pair"){
   const associated=activeGroups(ctx.groups,d.pending?.product_id);
   if(!d.pending||!flavorMilkPair(associated))return commit("Vamos escolher o item novamente.","product");
   const parsed=parseFlavorMilk(original,associated);
-  if(parsed.error)return commit(parsed.error+"\n"+flavorMilkPrompt(associated),"complement_pair");
+  if(parsed.error)return commit(parsed.error+"\n"+flavorMilkPrompt(associated,ctx.profile),"complement_pair");
   d.pending.selections.push(...parsed.selections);
   return finishPending();
  }
  if(stage==="cart"){
   const information=productOrFeeQuestion(original,ctx);
   if(information)return commit(information,"cart");
-  if(/\b(finalizar|fechar|concluir|pronto|seguir|continuar|checkout)\b/.test(msg)){
+  if(/\b(finalizar|fechar|concluir|pronto|seguir|continuar|checkout|pode fechar|s[oó] isso|so isso|nada mais)\b/.test(msg)){
    if(!d.cart.length)return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
    if(!d.upsell_shown){
     const offer=crossSellSuggestions(d,ctx);
     d.upsell_shown=true;
     if(offer.beverage||offer.dessert||offer.other){
      d.upsell_offer={beverage_id:offer.beverage?.id||"",dessert_id:offer.dessert?.id||"",other_id:offer.other?.id||""};
-     return commit(crossSellPrompt(offer),"upsell");
+     return commit(crossSellPrompt(offer,ctx.profile),"upsell");
     }
    }
    return commit(askChannel(),"channel");
+  }
+  const mentioned=findRequestedProducts(original,ctx.products);
+  if(mentioned.length){
+   if(mentioned.length>1)d.queued_products=mentioned.slice(1);
+   const selected=ctx.products.find(p=>String(p.id)===mentioned[0].product_id);
+   if(selected)return selectItem(selected,mentioned[0].quantity);
   }
   if(/\b(adicionar|mais|outro|comprar)\b/.test(msg)){
    return commit("Claro! Escolha mais um produto:\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");

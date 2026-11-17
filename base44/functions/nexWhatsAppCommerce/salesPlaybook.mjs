@@ -31,8 +31,13 @@ export function crossSellSuggestions(draft,ctx){
  const fallback=products.find(p=>p.featured===true&&!cartIds.has(String(p.id))&&!([beverage?.id,dessert?.id].includes(p.id)))||null;
  return {beverage,dessert,other:beverage||dessert?null:fallback};
 }
-export function crossSellPrompt(offer){
+export function crossSellPrompt(offer,profile={}){
  const {beverage,dessert,other}=offer;
+ if(profile.tone==="casual"&&beverage&&dessert)return "Ai, meu bem, e pra acompanhar? 💖 Que tal um *"+beverage.name+"* ("+money(beverage.price)+") e um *"+dessert.name+"* ("+money(dessert.price)+")?\nPode escolher *só a bebida*, *só a sobremesa*, *os dois* ou *sem extras*. Sem pressão, viu? ✨";
+ if(profile.tone==="casual"){
+  const item=beverage||dessert||other;
+  return item?"Última tentação, meu bem! 😍 Que tal *"+item.name+"* ("+money(item.price)+") pra acompanhar? Se não quiser, é só me dizer *não*.":"";
+ }
  if(beverage&&dessert)return "Para acompanhar, que tal *"+beverage.name+"* ("+money(beverage.price)+
   ") e *"+dessert.name+"* ("+money(dessert.price)+
   ")?\n*1* Bebida · *2* Sobremesa · *3* Os dois · *0* Seguir sem extras.";
@@ -44,9 +49,9 @@ export function selectCrossSell(text,offer){
  if(/^(0|nao|n|sem|dispenso|sem extras|nao obrigado|agora nao|pular|seguir)$/.test(t))return [];
  const a=offer.beverage,b=offer.dessert,c=offer.other;
  if(a&&b){
-  if(/^(3|os dois|ambos|os 2|bebida e sobremesa)$/.test(t))return [a,b];
-  if(/^(1|sim|s|quero|bebida|a bebida)$/.test(t))return [a];
-  if(/^(2|sobremesa|a sobremesa)$/.test(t))return [b];
+  if(/^(3|os dois|ambos|os 2|bebida e sobremesa|quero os dois|pode botar os dois)$/.test(t))return [a,b];
+  if(/^(1|sim|s|quero|bebida|a bebida|so a bebida|só a bebida)$/.test(t)||t===normalized(a.name)||t==="quero "+normalized(a.name))return [a];
+  if(/^(2|sobremesa|a sobremesa|so a sobremesa|só a sobremesa)$/.test(t)||t===normalized(b.name)||t==="quero "+normalized(b.name))return [b];
   return null;
  }
  const single=a||b||c;
@@ -64,12 +69,13 @@ function matchesOption(text,option){
  const name=normalized(option.name);
  return Boolean(name&&(" "+normalized(text)+" ").includes(" "+name+" "));
 }
-export function flavorMilkPrompt(groups){
+export function flavorMilkPrompt(groups,profile={}){
  const flavor=groups.find(g=>/sabor/.test(normalized(g.name)));
  const milk=groups.find(g=>/leite/.test(normalized(g.name)));
  const flavorText=flavor.options.filter(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))
   .map(o=>String(o.name)+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join(", ");
  const milkText=milk.options.filter(o=>o.active!==false).map(o=>o.name).join(" / ");
+ if(profile.tone==="casual")return "E pro suquinho, meu bem? 🍹 Qual *sabor* você quer e prefere *com leite ou sem leite*?\nTemos: "+flavorText+".\nPode me contar juntinho, tipo *acerola sem leite*. 💕";
  return "*Qual sabor e preparo?*\nSabores: "+flavorText+"\nPreparo: "+milkText+
   "\nResponda junto, por exemplo: *Acerola sem leite*.";
 }
@@ -106,6 +112,7 @@ export function confirmedOrderMessage(draft,ctx,created){
   channel,"Cliente: "+draft.name,"Pagamento: "+draft.payment+
    (draft.payment==="Dinheiro"&&draft.change_for?" (troco para "+money(draft.change_for)+")":""),
   created?.estimated_delivery_time?"Previsão informada pela loja: "+String(created.estimated_delivery_time).slice(0,60):"",
-  "Pagamento ainda não confirmado."
+  "Pagamento ainda não confirmado.",
+  ctx.profile?.tone==="casual"?"Obrigada pelo carinho, meu bem! 💖":""
  ].filter(Boolean).join("\n");
 }
