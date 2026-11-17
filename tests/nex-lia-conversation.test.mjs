@@ -44,7 +44,8 @@ test("identifica coxinha e suco no mesmo pedido, sem esquecer o segundo produto"
  ]);
  const first=play(["Quero uma coxinha e um suco."]).last;
  assert.equal(first.stage,"complement");
- assert.deepEqual(first.draft.queued_products,[{product_id:"suco",quantity:1}]);
+ assert.deepEqual(first.draft.queued_products.map(({product_id,quantity})=>({product_id,quantity})),[{product_id:"suco",quantity:1}]);
+ assert.equal(first.draft.queued_products[0].detail,"");
  assert.match(first.reply,/Certo|Coxinha/i);
  assert.doesNotMatch(first.reply,/meu bem|Aiii|arrasou|diva|💖/i);
 });

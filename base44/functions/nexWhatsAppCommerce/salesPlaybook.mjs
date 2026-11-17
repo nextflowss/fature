@@ -67,23 +67,30 @@ function matchesOption(text,option){
  const name=normalized(option.name);
  return Boolean(name&&(" "+normalized(text)+" ").includes(" "+name+" "));
 }
-export function flavorMilkPrompt(groups,profile={}){
+export function flavorMilkPrompt(groups,profile={},selections=[]){
  const flavor=groups.find(g=>/sabor/.test(normalized(g.name)));
  const milk=groups.find(g=>/leite/.test(normalized(g.name)));
  const flavorText=flavor.options.filter(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))
   .map(o=>String(o.name)+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join(", ");
  const milkText=milk.options.filter(o=>o.active!==false).map(o=>o.name).join(" / ");
- if(profile.tone==="casual")return "Para o suco, qual *sabor* você prefere? Com leite ou sem leite?\nTemos: "+flavorText+".\nPode responder junto, por exemplo: *acerola sem leite*.";
- return "*Qual sabor e preparo?*\nSabores: "+flavorText+"\nPreparo: "+milkText+
-  "\nResponda junto, por exemplo: *Acerola sem leite*.";
+ const exampleFlavor=(flavor.options||[]).find(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))?.name||"";
+ const selected=(g)=>{const recorded=selections.find(x=>String(x.group_id)===String(g.id));return (g.options||[]).find(o=>recorded?.option_ids?.includes(String(o.id)))?.name||"";};
+ const chosenFlavor=selected(flavor),chosenMilk=selected(milk);
+ const friendly=profile.use_emojis===false?"":" 😊";
+ if(chosenFlavor&&!chosenMilk)return "Perfeito, o suco vai ser de *"+chosenFlavor+"*. Prefere *com leite* ou *sem leite*?"+friendly;
+ if(!chosenFlavor&&chosenMilk)return "Anotei o preparo *"+chosenMilk+"*. Qual sabor você prefere?"+friendly+"\n"+flavorText;
+ if(profile.tone==="casual")return "Qual *sabor* você prefere para o suco?"+friendly+"\nTemos: "+flavorText+".\nE prefere *com leite* ou *sem leite*? Pode me dizer tudo junto.";
+ return "Para o suco, qual *sabor* você prefere?"+friendly+"\n*Sabores:* "+flavorText+
+  "\nVocê prefere *com leite* ou *sem leite*?"+(exampleFlavor?" Pode responder junto, como *"+exampleFlavor+" com leite*.":"");
 }
-export function parseFlavorMilk(text,groups){
+export function parseFlavorMilk(text,groups,existingSelections=[]){
  if(!flavorMilkPair(groups))return null;
  const answer=[];
  for(const group of groups){
+  if(existingSelections.some(s=>String(s.group_id)===String(group.id)))continue;
   const choices=(group.options||[]).filter(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))
    .filter(o=>matchesOption(text,o));
-  if(choices.length!==1)return {error:"Preciso do sabor e de com/sem leite na mesma resposta."};
+  if(choices.length!==1)return {error:/leite/.test(normalized(group.name))?"Só falta me dizer se prefere *com leite* ou *sem leite*. 😊":"Qual sabor você prefere? Pode me dizer só o sabor."};
   answer.push({group_id:String(group.id),option_ids:[String(choices[0].id)]});
  }
  return {selections:answer};

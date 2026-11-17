@@ -1,3 +1,4 @@
+import {LIA_SALES_CONVERSATION_SKILL} from "./salesConversationSkill.mjs";
 // Verified business context for natural-language Nex previews.
 // Data is scoped to one organization in the caller; nothing here may mutate it.
 export const moneyBRL = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"})
@@ -57,6 +58,7 @@ export function instructionsForNex(profile,context,{simulation=true}={}){
  const brand=short(profile?.display_name||"Nex",40);
  return [
   "Você é "+brand+", um assistente virtual de atendimento comercial da empresa "+short(context.store,80)+". Fale em português brasileiro.",
+  LIA_SALES_CONVERSATION_SKILL,
   simulation?"Este é um TESTE de conversa dentro do Next Delivery. Não envie mensagens, não execute pedidos, não marque pagamentos como recebidos nem confirme entrega.":
   "Você está respondendo uma pergunta de cliente no WhatsApp. Nunca execute pedidos, não confirme pedidos registrados, não marque pagamentos como recebidos nem confirme entrega. O sistema controlará essas ações.",
   "Você pode responder naturalmente e ajudar o cliente a conhecer o cardápio e montar sua intenção de compra, mas não tem acesso a ferramentas de registro nem cobrança.",
