@@ -31,7 +31,7 @@ export function nexBusinessContext({store,products=[],groups=[],zones=[],categor
   storeLocation:{street:short(store?.address_street,150),number:short(store?.address_number,40),
    district:short(store?.address_district,90),city:short(store?.address_city,90)},
   publicMenuUrl:store?.public_slug||store?.slug?
-   "https://nextdeliverycontrol.base44.app/"+encodeURIComponent(String(store.public_slug||store.slug).slice(0,100)):null,
+   "https://next-delivery.base44.app/"+encodeURIComponent(String(store.public_slug||store.slug).slice(0,100)):null,
   openingHours:Array.isArray(store?.opening_hours)?store.opening_hours.slice(0,7):[],
   approvedRules:(Array.isArray(rules)?rules:[]).filter(r=>r?.active!==false).slice(-25).map(r=>short(r.text,280)),
   categories:ordered(categories).filter(c=>c.active!==false).map(c=>short(c.name,60)).slice(0,40),
