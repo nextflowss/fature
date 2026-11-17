@@ -6,7 +6,7 @@ const tidy=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLo
 
 export function canonicalBrazilianPhone(raw){
  let phone=digits(raw);
- if((phone.length===10||phone.length===11)&&!phone.startsWith("55"))phone="55"+phone;
+ if(phone.length===10||phone.length===11)phone="55"+phone;
  if(!phone.startsWith("55")||![12,13].includes(phone.length))return "";
  if(!/^55[1-9][0-9][0-9]{8,9}$/.test(phone))return "";
  if(phone.length===12)phone=phone.slice(0,4)+"9"+phone.slice(4);
