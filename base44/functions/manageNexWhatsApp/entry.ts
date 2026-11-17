@@ -1,6 +1,6 @@
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
-import {callbackFor,webhookConfiguration,matchedWebhook,verifiedWebhook,checkoutReady} from "./webhookModel.mjs";
+import {callbackFor,legacyCallbackFor,webhookConfiguration,matchedWebhook,verifiedWebhook,checkoutReady} from "./webhookModel.mjs";
 import {
  UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,encryptToken,decryptToken,
  providerState,providerNumber,pairingView,phoneInternational,sameWhatsAppNumber,publicConnection,remoteInstanceNamed
@@ -150,6 +150,7 @@ export default async function(req:Request):Promise<Response>{
   if(op==="webhook_state"||op==="enable_test"||op==="enable_live"){
     if(conn.status!=="connected")return fail("Conecte o número antes de configurar o atendimento.",409,"WHATSAPP_NOT_CONNECTED");
     const callback=await callbackFor(cfg.encryptionKey,conn,org);
+    const previousCallback=await legacyCallbackFor(cfg.encryptionKey,conn,org);
     const [pRows,sRows]=await Promise.all([
       svc.NexProfile.filter({organization_id:org},{limit:2}),
       svc.StoreProfile.filter({organization_id:org},{limit:2})
@@ -161,10 +162,12 @@ export default async function(req:Request):Promise<Response>{
     const profileReady=profile?.setup_completed===true;
     const serviceMode=store?.business_vertical==="services";
     const tested=Boolean(conn.test_reply_sent_at&&(serviceMode||conn.test_order_completed_at));
-    let matched=null;
+    let matched=null,previousMatched=null;
     try{
       const existingList=await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token});
       matched=matchedWebhook(existingList,callback);
+      // Exact legacy callback only: never infer ownership from URL prefix or ID.
+      previousMatched=matchedWebhook(existingList,previousCallback);
     }catch(error){
       if(op!=="webhook_state")throw error;
       const code=error instanceof UazapiFailure?error.code:"WEBHOOK_CHECK_FAILED";
@@ -182,6 +185,7 @@ export default async function(req:Request):Promise<Response>{
       serviceMode,
       tested,canGoLive:webhookReady&&profileReady&&readiness.ready&&tested,
       warning:!profileReady?"Configure o nome do atendente em Nex IA.":
+        !webhookReady&&previousMatched?"O webhook desta empresa ainda usa o endereço anterior. Ative um teste para migrar a URL com verificação.":
         serviceMode&&!readiness.ready?"Habilite solicitações de agendamento nas configurações do serviço.":
         !readiness.payments?"Cadastre formas de pagamento em Configurações.":
         !readiness.delivery?"Configure taxas de entrega em Configurações.":""
@@ -202,7 +206,8 @@ export default async function(req:Request):Promise<Response>{
     if(!webhookReady){
       // Action add/update affects only THIS instance's webhook. Never touch
       // UAZAPI global webhook or another app's existing webhook.
-      const payload=webhookConfiguration(callback,matched);
+      // Reuse only this instance\'s exact old signed callback ID on domain migration.
+      const payload=webhookConfiguration(callback,matched||previousMatched);
       await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"POST",token,body:payload});
       const after=await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token});
       matched=matchedWebhook(after,callback);
