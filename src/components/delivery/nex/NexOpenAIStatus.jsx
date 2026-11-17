@@ -6,9 +6,9 @@ const errorText=e=>{
  const code=e?.response?.data?.code;
  const diagnostic=e?.response?.data?.diagnostic;
  if(code==="OPENAI_NETWORK"){
-  if(diagnostic==="DNS")return "O servidor não conseguiu resolver api.openai.com (DNS). Verifique a saída de rede da Base44.";
+  if(diagnostic==="DNS")return "O servidor não conseguiu resolver api.openai.com (DNS). Verifique o acesso externo do servidor.";
   if(diagnostic==="TLS")return "Falha na conexão segura HTTPS com a OpenAI (TLS). Verifique a rede do servidor.";
-  if(diagnostic==="CONNECTIVITY")return "O servidor não conseguiu estabelecer conexão com a OpenAI. Verifique o acesso externo da Base44.";
+  if(diagnostic==="CONNECTIVITY")return "O servidor não conseguiu estabelecer conexão com a OpenAI. Verifique o acesso externo do servidor.";
   if(diagnostic==="INVALID_HEADER")return "O servidor rejeitou o cabeçalho da requisição. Confira o segredo da OpenAI no servidor, sem espaços adicionais.";
   if(diagnostic==="UNSUPPORTED_SIGNAL")return "O ambiente de execução não aceitou a configuração de timeout. Verifique a versão atualizada do backend.";
   return "O servidor não conseguiu acessar a OpenAI. A chave foi encontrada, mas ainda não foi validada; confira o backend e o acesso à API.";
