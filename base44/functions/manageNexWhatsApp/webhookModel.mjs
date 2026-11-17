@@ -1,5 +1,7 @@
 // Per-instance UAZAPI webhook registration. Never use /globalwebhook.
-export const CALLBACK_ORIGIN = "https://nextdeliverycontrol.base44.app";
+export const CALLBACK_ORIGIN = "https://next-delivery.base44.app";
+// Only for migrating this app\'s existing per-instance webhook; never register this origin as new.
+export const LEGACY_CALLBACK_ORIGIN = "https://nextdeliverycontrol.base44.app";
 export const CALLBACK_PATH = "/functions/nexWhatsAppCommerce";
 export async function webhookKey(secret,conn,organization){
  const encoder=new TextEncoder();
@@ -13,6 +15,15 @@ export async function callbackFor(secret,conn,organization){
  url.searchParams.set("org",organization);
  url.searchParams.set("key",await webhookKey(secret,conn,organization));
  return url.toString();
+}
+// Match an old callback only by its exact HMAC-signed URL. A migration may
+// UPDATE that same provider webhook ID, but may never touch other tenants
+// or global webhook settings.
+export async function legacyCallbackFor(secret,conn,organization){
+ const current=await callbackFor(secret,conn,organization);
+ const legacy=new URL(current);
+ legacy.host=new URL(LEGACY_CALLBACK_ORIGIN).host;
+ return legacy.toString();
 }
 export function webhookRows(input){
  if(Array.isArray(input))return input;
