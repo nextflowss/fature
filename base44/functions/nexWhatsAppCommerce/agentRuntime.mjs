@@ -1,0 +1,189 @@
+// The LLM selects an action; only this server-side adapter may change a cart.
+// A language-model utterance is never trusted as a price, order ID or payment.
+import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
+import {findRequestedProducts} from "./conversationIntent.mjs";
+export const AGENT_ACTIONS=[
+ "greet","add_items","choose_option","finish","decline","pickup","delivery",
+ "address","payment","confirm","cancel","new_order","order_status","question","chat"
+];
+export const ACTION_TOOL={
+ type:"function",name:"operate_next_delivery",
+ description:"Selecione a ação correta para esta mensagem e execute-a usando somente o cardápio, as regras e o estado atual da loja. Use question/chat para conversar sem alterar o pedido. Esta ferramenta valida carrinho, complementos, preços e pagamentos antes de qualquer execução.",
+ strict:true,
+ parameters:{
+  type:"object",additionalProperties:false,required:["intent","normalized_utterance"],
+  properties:{
+   intent:{type:"string",enum:AGENT_ACTIONS},
+   normalized_utterance:{type:"string",description:"Uma reformulação curta do pedido em português do cliente, apenas quando ajudar a identificar itens. Nunca adicione produto ou quantidade não solicitado. Senão, repita a fala original."}
+  }
+ }
+};
+const MAX_STEPS=4;
+const trim=(v,len=400)=>String(v||"").trim().slice(0,len);
+const noMutation=(state,reply)=>({
+ reply,stage:state.stage,draft:state.draft,shouldCreate:false
+});
+const current=(stage,draft)=>({stage:stage||"start",draft:{...freshDraft(),...(draft||{})}});
+const explicitlyConfirmed=message=>/^(confirmar|confirmo|confirmado|sim|sim pode confirmar|sim confirma|pode confirmar|tudo certo|esta certo|esta tudo certo|pode registrar|pode enviar o pedido|pode fazer o pedido|fechado|isso mesmo)$/i.test(normalizeText(message));
+export function parseAgentAction(payload){
+ if(!payload||payload.type!=="function_call"||payload.name!=="operate_next_delivery"||
+  typeof payload.call_id!=="string"||payload.call_id.length>130)throw Error("AGENT_TOOL_MISSING");
+ let args;
+ try{args=JSON.parse(String(payload.arguments||""));}catch{throw Error("AGENT_TOOL_ARGUMENTS_INVALID");}
+ if(!args||!AGENT_ACTIONS.includes(args.intent)||typeof args.normalized_utterance!=="string")throw Error("AGENT_TOOL_ARGUMENTS_INVALID");
+ return {intent:args.intent,normalized_utterance:trim(args.normalized_utterance,300)};
+}
+export function verifiedCartState(ctx,draft){
+ try{
+  const quote=quoteDraft(draft,ctx);
+  return {items:quote.items.map(item=>({
+   name:trim(item.name,85),quantity:item.quantity,unit_price:item.unit_price,
+   total:item.total,
+   options:(item.selected_complements||[]).flatMap(group=>(group.options||[]).map(o=>trim(o.name,70)))
+  })),subtotal:quote.subtotal,delivery_fee:quote.fee,total:quote.total};
+ }catch{return {items:[],subtotal:null,delivery_fee:null,total:null,invalid:true};}
+}
+export function pendingOptions(ctx,draft){
+ const product=(ctx.products||[]).find(p=>String(p.id)===String(draft.pending?.product_id));
+ if(!product)return null;
+ const selected=new Set((draft.pending.selections||[]).map(x=>String(x.group_id)));
+ return {name:product.name,quantity:draft.pending.quantity,
+  groups:(ctx.groups||[]).filter(g=>Array.isArray(g.product_ids)&&g.product_ids.map(String).includes(String(product.id))&&g.active!==false)
+   .filter(g=>!/^upsell\b/i.test(g.name||""))
+   .map(g=>({
+    id:String(g.id),name:trim(g.name,85),answered:selected.has(String(g.id)),
+    min:Number(g.min_select??0),max:Number(g.max_select??1),
+    options:(g.options||[]).filter(o=>o.active!==false).map(o=>({id:String(o.id),name:trim(o.name,80),extra:Number(o.price||0)}))
+   })).slice(0,8)
+ };
+}
+export function agentStateSummary(ctx,stage,draft,extra={}){
+ return {stage,
+  cart:verifiedCartState(ctx,draft),
+  pending:pendingOptions(ctx,draft),
+  queued_count:(draft.queued_products||[]).length,
+  fulfillment:draft.channel||"",
+  district:draft.district||"",
+  name:trim(draft.name,80),
+  payment:draft.payment||"",
+  last_question:trim(extra.lastQuestion,240),
+  ...(extra.after?{last_action:extra.after}:{})
+ };
+}
+function safeNormalizedOrder(original,rewritten,ctx){
+ const catalog=publicCatalog(ctx.products||[],ctx.categories||[]);
+ const foundOriginal=findRequestedProducts(original,catalog).map(x=>x.product_id);
+ if(!rewritten||rewritten.length>280)return original;
+ const normalized=findRequestedProducts(rewritten,catalog);
+ if(!normalized.length)return original;
+ if(foundOriginal.length){
+  // The model is not allowed to add, delete or reorder explicitly recognized items.
+  if(normalized.length!==foundOriginal.length||
+   normalized.some((x,i)=>String(x.product_id)!==String(foundOriginal[i])))return original;
+ }else{
+  // For ambiguous wording, let the model ground a product name to the catalog;
+  // the final confirmed receipt remains the customer's approval.
+  if(!/\b(quero|gostaria|pedir|compra|comprar|adicion|coloca|manda|envia|mais um|mais uma)\b/.test(normalizeText(original)))return original;
+  if(normalized.length>3)return original;
+ }
+ return rewritten;
+}
+export function applyAgentAction({previous={},message="",plan={},ctx={},mode="test"}){
+ let state=current(previous.stage,previous.draft);
+ const intent=AGENT_ACTIONS.includes(plan.intent)?plan.intent:"chat";
+ let result=null,steps=0;
+ const execute=(text)=>{
+  if(steps++>=MAX_STEPS)throw Error("AGENT_ACTION_LIMIT");
+  result=nextCommerceTurn(state,text,ctx,mode);
+  if(result.shouldCreate && !explicitlyConfirmed(message)){
+   // Never turn the model's intent alone into a purchase confirmation.
+   result=noMutation(state,"Antes de registrar, preciso da sua confirmação do resumo do pedido.");
+  }
+  state={stage:result.stage,draft:result.draft};
+  return result;
+ };
+ if(intent==="order_status")return {...noMutation(state,"Consultando o seu pedido no sistema."),lookupOrder:true,intent};
+ if(intent==="question"||intent==="chat"){
+  return {...noMutation(state,"Pergunta livre; responda apenas com os dados autorizados da loja."),intent};
+ }
+ if(intent==="greet"){
+  if(["start","done"].includes(state.stage))execute("oi");
+  else result=noMutation(state,"O atendimento está em andamento; continue de onde o cliente parou.");
+ }else if(intent==="new_order"){
+  state=current("start",{...freshDraft(),followup_opt_out:Boolean(state.draft.followup_opt_out)});
+  execute("oi");
+ }else if(intent==="cancel"){
+  execute("cancelar pedido");
+ }else if(intent==="pickup"||intent==="delivery"){
+  const want=intent==="pickup"?"retirada":"delivery";
+  if(!state.draft.cart.length){
+   state.draft.preferred_channel=want;
+   result=noMutation(state,"Opção "+want+" anotada. Primeiro escolha o produto.");
+  }else{
+   if(state.stage==="cart")execute("finalizar");
+   if(state.stage==="upsell")execute("não");
+   if(state.stage==="channel")execute(want);
+   if(!result)result=noMutation(state,"Primeiro precisamos completar a seleção atual.");
+  }
+ }else if(intent==="finish"){
+  if(state.stage==="cart")execute("finalizar");
+  else if(state.stage==="upsell")execute("não");
+  else result=noMutation(state,"Para fechar, precisamos concluir o item em andamento.");
+ }else if(intent==="decline"){
+  if(["cart","upsell","complement","complement_pair"].includes(state.stage))execute("não");
+  else result=noMutation(state,"Tudo bem, sem extras.");
+ }else if(intent==="confirm"){
+  if(state.stage==="review"&&explicitlyConfirmed(message))execute("CONFIRMAR");
+  else result=noMutation(state,"O pedido não foi enviado. Confirme apenas depois da comanda completa.");
+ }else if(intent==="add_items"){
+  const text=safeNormalizedOrder(message,plan.normalized_utterance,ctx);
+  if(["review","channel","payment","name","zone","district","address"].includes(state.stage))
+   state.stage="cart";
+  if(["complement","complement_pair","upsell"].includes(state.stage))
+   result=noMutation(state,"Já estamos escolhendo uma opção; finalize essa escolha ou peça para cancelar.");
+  else execute(text);
+ }else if(intent==="choose_option"||intent==="address"||intent==="payment"){
+  execute(message);
+ }else result=noMutation(state,"Como posso ajudar com seu pedido?");
+ if(!result)result=noMutation(state,"Como posso te ajudar?");
+ if(result.stage==="channel"&&state.draft.preferred_channel&&
+  result.shouldCreate!==true){
+  const preferred=state.draft.preferred_channel;
+  delete state.draft.preferred_channel;
+  execute(preferred);
+ }
+ return {...result,intent,applied_steps:steps};
+}
+export function safeAgentReply(text,result,ctx){
+ const source=trim(text,1600);
+ if(!source||/##|(?:\x60){3}|sou um humano|sou uma pessoa real/i.test(source))return "";
+ // Prevent made-up monetary values in a freeform model reply; all totals/prices
+ // must come from actual product or checkout data.
+ const money=source.match(/R\$\s*\d+(?:[.,]\d{2})?/g)||[];
+ const approved=[];
+ for(const product of publicCatalog(ctx.products||[],ctx.categories||[]))approved.push(Number(product.price||0));
+ for(const group of ctx.groups||[])for(const opt of group.options||[])if(opt.active!==false)approved.push(Number(opt.price||0));
+ for(const zone of ctx.zones||[])approved.push(Number(zone.fee||0));
+ const cart=verifiedCartState(ctx,result.draft||{});
+ for(const n of [cart.subtotal,cart.delivery_fee,cart.total])if(Number.isFinite(n))approved.push(n);
+ const parsed=money.map(v=>Number(v.replace(/R\$/i,"").replace(/\s/g,"").replace(/\./g,"").replace(",",".")));
+ if(parsed.some(n=>!approved.some(p=>Number.isFinite(p)&&Math.abs(p-n)<0.005)))return "";
+ // A verified quote/receipt must be transmitted verbatim; the model cannot
+ // replace item descriptions, totals, status or the CONFIRMAR checkpoint.
+ if(["review","done","submitting"].includes(result.stage))return "";
+ if(result.lookupOrder)return "";
+ const stage=result.stage;
+ const required={
+  channel:/entrega|delivery/i,
+  zone:/bairro/i,
+  district:/bairro/i,
+  address:/rua|endere[cç]o/i,
+  name:/nome/i,
+  payment:/pagamento|pix|dinheiro|cart[aã]o/i,
+  change:/troco/i,
+  complement_pair:/leite|sabor/i,
+  complement:/sabor|op[cç][aã]o|recheio|tamanho|preparo|escolha/i
+ };
+ if(required[stage]&&!required[stage].test(source))return "";
+ return source;
+}
