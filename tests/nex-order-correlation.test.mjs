@@ -22,7 +22,7 @@ test("correlaciona pedido do link mesmo quando checkout usa DDI ou nono digito d
  assert.equal(canonicalBrazilianPhone("98 99876-5432"),phone);
  assert.equal(canonicalBrazilianPhone("55 98 9876-5432"),phone);
  assert.equal(canonicalBrazilianPhone("5598998765432"),phone);
- assert.deepEqual(orderPhoneVariants(phone),[phone,"559898765432","98998765432","988765432"]);
+ assert.deepEqual(orderPhoneVariants(phone),[phone,"559898765432","98998765432","9898765432"]);
  assert.equal(matchesOrderPhone(phone,earlier.customer_phone),true);
  assert.equal(matchesOrderPhone(phone,otherPhone.customer_phone),false);
  assert.equal(canonicalBrazilianPhone(""),"");
