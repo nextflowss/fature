@@ -4,7 +4,7 @@ import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "./catalogRules.mjs";
 import { effectiveChannels } from "./availabilityRules.mjs";
 import {findRequestedProducts} from "./conversationIntent.mjs";
-import {warmReply,expressiveStyle} from "./conversationVoice.mjs";
+import {warmReply} from "./conversationVoice.mjs";
 import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
 import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair,flavorMilkPrompt,parseFlavorMilk} from "./salesPlaybook.mjs";
 
