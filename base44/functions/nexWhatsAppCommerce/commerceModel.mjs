@@ -126,7 +126,7 @@ export function presentGroup(group,profile={}){
  const show=o=>"*"+o.name+"*"+(Number(o.price)>0?" (+"+money(o.price)+")":"");
  const title=String(group.name||"Opções").replace(/[!?]+$/,"").trim();
  if(opts.length===2&&min===1&&max===1)
-  return "Para *"+title+"*, qual você prefere? 😊\n"+show(opts[0])+" ou "+show(opts[1])+"?";
+  return "Para *"+title+"*, qual você prefere?"+(profile.use_emojis===false?"":" 😊")+"\n"+show(opts[0])+" ou "+show(opts[1])+"?";
  return "Para *"+title+"*, temos:\n"+opts.map(o=>"• "+show(o)).join("\n")+"\n"+
   (min===0?"Se não quiser adicionar, pode dizer *sem extras*.":"Pode me dizer "+(min===max?min:min+" a "+max)+" opção(ões), pelo nome ou número.");
 }
