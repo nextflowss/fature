@@ -61,11 +61,11 @@ function offeredProducts(products){
 }
 export function presentProducts(products,profile={},store={}){
  const display=clean(profile.display_name,40)||"Nex";
- const greet=clean(profile.greeting,230)||"Oi! Eu sou "+display+", assistente virtual da "+(store.display_name||"loja")+". 😊";
+ const greet=clean(profile.greeting,230)||"Olá! Sou "+display+", assistente virtual da "+(store.display_name||"loja")+". Como posso ajudar com seu pedido?";
  if(expressiveStyle(profile)&&products.length){
   const slug=clean(store.public_slug||store.slug,100);
   const url=slug?"https://nextdeliverycontrol.base44.app/"+encodeURIComponent(slug):"";
-  return ["Oii, meu bem! 💖 Eu sou a *"+display+"*, da *"+(store.display_name||"nossa loja")+"*!","Me conta o que você tá com vontade de pedir. Eu te ajudo por aqui, com todo carinho! ✨",url?"Se preferir dar uma olhadinha, o cardápio está aqui: "+url:""].filter(Boolean).join("\n\n");
+  return ["Oi! Sou *"+display+"*, assistente virtual da *"+(store.display_name||"loja")+"*.","O que gostaria de pedir hoje?",url?"Você também pode consultar nosso cardápio: "+url:""].filter(Boolean).join("\n\n");
  }
  const type=store.business_vertical==="services"?"services":store.business_vertical==="retail"?"retail":"food";
  const noun=type==="services"?"serviços":type==="retail"?"produtos":"cardápio";
@@ -302,7 +302,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   d.complement_index=0;
   const associated=activeGroups(ctx.groups,selected.id);
   if(associated.length){
-   const intro=fromQueue?"E o *"+selected.name+"* que você pediu, meu bem! 💕\n":quantity+"x "+selected.name+"!\n";
+   const intro=fromQueue?"Agora, sobre o *"+selected.name+"* que você pediu:\n":quantity+"x "+selected.name+"!\n";
    return commit(intro+(flavorMilkPair(associated)?
     flavorMilkPrompt(associated,ctx.profile):presentGroup(associated[0],ctx.profile)),
     flavorMilkPair(associated)?"complement_pair":"complement");
@@ -315,7 +315,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    const selected=ctx.products.find(p=>String(p.id)===String(next?.product_id));
    if(selected)return selectItem(selected,Number(next.quantity)||1,true);
   }
-  return commit("Anotadinho! 💕\n"+cartText(d,ctx)+"\nMais alguma coisinha ou já fechamos?","cart");
+  return commit("Seu pedido até agora:\n"+cartText(d,ctx)+"\nDeseja adicionar mais algum item ou podemos finalizar?","cart");
  };
  const finishPending=()=>{
   const item=d.pending;
@@ -329,7 +329,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   if((d.queued_products||[]).length)return startNextQueued();
   return commit("Adicionado: "+cartText(d,ctx)+"\nMais algum item? Diga o nome ou envie *finalizar*.","cart");
  };
- if(!msg)return commit("Pode me enviar sua mensagem em texto? 😊");
+ if(!msg)return commit("Pode enviar sua mensagem em texto, por favor?");
  if(/^(cancelar|cancelar pedido|reiniciar|comecar de novo|recomecar|menu inicial)$/.test(msg)){
   return {reply:"Tudo bem, vamos recomeçar.\n"+presentProducts(ctx.products,ctx.profile,ctx.store),stage:"product",draft:freshDraft(),shouldCreate:false};
  }
