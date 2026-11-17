@@ -3,7 +3,7 @@ import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {callbackFor,webhookConfiguration,matchedWebhook,verifiedWebhook,checkoutReady} from "./webhookModel.mjs";
 import {
  UazapiFailure,serverConfig,instanceName,providerIdentity,providerJson,encryptToken,decryptToken,
- providerState,providerNumber,pairingView,phoneInternational,publicConnection,remoteInstanceNamed
+ providerState,providerNumber,pairingView,phoneInternational,sameWhatsAppNumber,publicConnection,remoteInstanceNamed
 } from "./uazapi-connection.mjs";
 const fail=(message,status=400,code="ERROR")=>Response.json({ok:false,error:message,code},{status});
 const clean=(v,max=120)=>String(v??"").trim().slice(0,max);
@@ -150,8 +150,6 @@ export default async function(req:Request):Promise<Response>{
   if(op==="webhook_state"||op==="enable_test"||op==="enable_live"){
     if(conn.status!=="connected")return fail("Conecte o número antes de configurar o atendimento.",409,"WHATSAPP_NOT_CONNECTED");
     const callback=await callbackFor(cfg.encryptionKey,conn,org);
-    const existingList=await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token});
-    let matched=matchedWebhook(existingList,callback);
     const [pRows,sRows]=await Promise.all([
       svc.NexProfile.filter({organization_id:org},{limit:2}),
       svc.StoreProfile.filter({organization_id:org},{limit:2})
@@ -163,6 +161,21 @@ export default async function(req:Request):Promise<Response>{
     const profileReady=profile?.setup_completed===true;
     const serviceMode=store?.business_vertical==="services";
     const tested=Boolean(conn.test_reply_sent_at&&(serviceMode||conn.test_order_completed_at));
+    let matched=null;
+    try{
+      const existingList=await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token});
+      matched=matchedWebhook(existingList,callback);
+    }catch(error){
+      if(op!=="webhook_state")throw error;
+      const code=error instanceof UazapiFailure?error.code:"WEBHOOK_CHECK_FAILED";
+      // Never claim the personality is missing when only the remote webhook failed.
+      console.warn("nex_uazapi_webhook_read_failed",code);
+      return Response.json({...state(),webhook:{
+        ready:false,profileReady,paymentsReady:readiness.payments,deliveryReady:readiness.delivery,
+        serviceMode,tested,canGoLive:false,checkErrorCode:code,
+        warning:"Não foi possível verificar o webhook da instância na plataforma de conexão ("+code+"). O WhatsApp segue conectado, mas o atendimento automático permanece desligado."
+      }});
+    }
     const webhookReady=verifiedWebhook(matched);
     if(op==="webhook_state")return Response.json({...state(),webhook:{
       ready:webhookReady,profileReady,paymentsReady:readiness.payments,deliveryReady:readiness.delivery,
@@ -182,8 +195,10 @@ export default async function(req:Request):Promise<Response>{
       return Response.json({...state(),activated:true});
     }
     const testPhone=phoneInternational(b.test_phone);
-    if(!testPhone||testPhone===phoneInternational(conn.numero_conectado))
-      return fail("Informe o telefone de teste com DDI e DDD, diferente do número da loja.",400,"TEST_PHONE_REQUIRED");
+    if(!testPhone)
+      return fail("Informe o telefone de teste com DDI 55, DDD e número.",400,"TEST_PHONE_REQUIRED");
+    if(sameWhatsAppNumber(testPhone,conn.numero_conectado))
+      return fail("O telefone de teste é o mesmo WhatsApp conectado à loja (inclusive considerando o nono dígito). Use outro número para testar.",400,"TEST_PHONE_IS_STORE");
     if(!webhookReady){
       // Action add/update affects only THIS instance's webhook. Never touch
       // UAZAPI global webhook or another app's existing webhook.
