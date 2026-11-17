@@ -304,6 +304,14 @@ async function handleFollowUp(body,b44){
  if(!verdict.eligible)return ok({skipped:true,reason:verdict.reason});
  if(conn.automation_mode==="test"&&!matchesTestPhone(session.contact_key,conn.test_phone))
   return ok({skipped:true,reason:"OUTSIDE_TEST_PHONE"});
+ const phone=canonicalBrazilianPhone(session.contact_phone||session.contact_key);
+ if(!phone)return ok({skipped:true,reason:"PHONE_UNAVAILABLE"});
+ // The public checkout stores the phone under NativeOrder, in this tenant.
+ // Missing, malformed or truncated lookup results must NOT trigger outreach.
+ const firstLookup=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
+ if(!firstLookup.verified)return ok({skipped:true,reason:firstLookup.reason});
+ if(customerOrdersSince(firstLookup.orders,phone,session.draft?.menu_link_intent_at).length)
+  return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
  const cfg=serverConfig(k=>Deno.env.get(k)||"");
  if(!cfg.encryptionKey||!cfg.serverConfigured)return error("FOLLOWUP_UNAVAILABLE",503);
  // Claim a single reminder per session before sending. An external retry
@@ -314,8 +322,14 @@ async function handleFollowUp(body,b44){
  },{$set:{draft:{...session.draft,followup_sent_for:expected}}});
  if(claimed?.updated!==1)return ok({skipped:true,reason:"SESSION_CHANGED"});
  const latest=await svc.NexCommerceSession.get(session.id);
- if(latest.last_incoming_id!==expected||latest.status!=="open")
+ if(latest.last_incoming_id!==expected||latest.status!=="open"||latest.stage!=="product")
   return ok({skipped:true,reason:"CUSTOMER_REPLIED"});
+ // Recheck after taking the session claim: the customer might have checked
+ // out via the public menu while the timer was waking up.
+ const secondLookup=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
+ if(!secondLookup.verified)return ok({skipped:true,reason:secondLookup.reason});
+ if(customerOrdersSince(secondLookup.orders,phone,session.draft?.menu_link_intent_at).length)
+  return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
  const text=politeFollowUp({store});
  try{
   const token=await decryptToken(conn,cfg.encryptionKey);
