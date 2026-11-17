@@ -203,7 +203,19 @@ export async function providerJson(fetchImpl,baseUrl,path,params={}){
   console.warn("nex_uazapi_invalid_response",JSON.stringify({method,path,status:response.status,category}));
   throw new UazapiFailure(502,"A plataforma não retornou JSON válido ao consultar "+path+". Verifique a API do servidor ou tente novamente.","INVALID_RESPONSE");
  }
- if(!payload||typeof payload!=="object")throw new UazapiFailure(502,"A plataforma retornou dados em formato inesperado na rota "+path+".","INVALID_RESPONSE");
+ // A few UAZAPI deployments return JSON null while no instance webhook exists.
+ // Treat it as an EMPTY LIST only for the authenticated, read-only GET /webhook.
+ // This never enables replies or writes to the provider: activation still
+ // requires POST /webhook, a second GET, and exact configuration verification.
+ if(path==="/webhook"&&method==="GET"&&payload===null){
+  console.info("nex_uazapi_webhook_unconfigured",JSON.stringify({path,status:response.status,kind:"NULL_LIST"}));
+  return [];
+ }
+ if(!payload||typeof payload!=="object"){
+  const kind=payload===null?"NULL":typeof payload==="string"?"STRING":typeof payload==="boolean"?"BOOLEAN":typeof payload==="number"?"NUMBER":"OTHER";
+  console.warn("nex_uazapi_invalid_shape",JSON.stringify({method,path,status:response.status,kind}));
+  throw new UazapiFailure(502,"A plataforma retornou dados em formato inesperado na rota "+path+".","INVALID_RESPONSE");
+ }
  return payload;
 }
 export function publicConnection(row){
