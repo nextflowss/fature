@@ -194,7 +194,7 @@ function LearningPanel({organizationId,profile,data,refresh}){
      <p className="text-xs leading-5 text-slate-400">Orientações que o Nex usa nos próximos atendimentos da sua empresa.</p>
      <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3">
       <p className="text-xs font-semibold text-slate-100">Retomar quem abriu o cardápio</p>
-      <p className="mt-1 text-[11px] leading-5 text-slate-300">Uma única mensagem após 15 minutos sem resposta. Somente no horário permitido, para conversas iniciadas pelo cliente e sem pedido em andamento.</p>
+      <p className="mt-1 text-[11px] leading-5 text-slate-300">Uma única mensagem após 5 minutos sem resposta, somente se o sistema não encontrar um pedido feito pelo link com aquele telefone. Respeita horários e não impede novos pedidos.</p>
       <button type="button" aria-pressed={followupEnabled} disabled={busy} onClick={toggleFollowup}
        className={"mt-3 min-h-9 rounded-lg px-3 text-xs font-semibold disabled:opacity-50 "+(followupEnabled?"border border-amber-300/30 bg-amber-300/10 text-amber-100":"bg-cyan-300 text-slate-950")}>
        {followupEnabled?"Pausar lembrete automático":"Ativar lembrete automático"}
