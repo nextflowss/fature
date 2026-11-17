@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import {NEX_DEFAULTS,NEX_TONE_LABELS,nexGreeting,nexName} from "./nexModel.mjs";
 import NexOpenAIStatus from "./NexOpenAIStatus";
+import NexCommercePreview from "./NexCommercePreview";
 import {useTenantPermissions} from "../users/useTenantPermissions.js";
 
 const input="mt-1 w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1017] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50 disabled:opacity-50";
@@ -316,6 +317,12 @@ export default function NexPanel({organizationId,currentUser}){
        className={"nd-tab "+(tab===key?"nd-tab--active":"")}>{label}</button>)}
    </nav>
    {tab==="learning"&&<LearningPanel organizationId={organizationId} profile={profile} data={data} refresh={refresh}/>}
-   {tab==="preview"&&<PreviewPanel key={organizationId} organizationId={organizationId} profile={profile} storeName={storeName}/>}
+   {tab==="preview"&&<div className="space-y-3">
+     <NexCommercePreview organizationId={organizationId}/>
+     <details className="rounded-xl border border-white/10 bg-[#111720] p-3">
+       <summary className="cursor-pointer text-xs font-semibold text-slate-200">Testar perguntas livres com IA (sem criar pedido)</summary>
+       <div className="mt-3"><PreviewPanel key={organizationId} organizationId={organizationId} profile={profile} storeName={storeName}/></div>
+     </details>
+   </div>}
  </div>;
 }
