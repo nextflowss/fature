@@ -74,7 +74,7 @@ test("Lia identifica status de pedido, mas diferencia consulta de novo pedido e 
  for(const text of ["Já fiz meu pedido pelo link, deu certo?","Meu pedido foi registrado?","Onde está meu pedido?","Fiz pedido pelo link"]){
   assert.equal(isOrderStatusQuestion(text),true,text);
  }
- for(const text of ["Quero pedir pelo link","Quero fazer outro pedido","Me manda o cardápio","Quero um novo pedido","Tem coxinha hoje?"]){
+ for(const text of ["Quero pedir pelo link","Quero fazer outro pedido","Me manda o cardápio","Quero um novo pedido","Tem coxinha hoje?","Quero adicionar uma coxinha ao meu pedido","Gostaria de acrescentar suco no meu pedido"]){
   assert.equal(isOrderStatusQuestion(text),false,text);
  }
  for(const text of ["Quero fazer outro pedido","Quero outro pedido","Quero um novo pedido","Pedir novamente"]){
