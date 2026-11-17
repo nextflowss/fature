@@ -22,7 +22,7 @@ export function shouldUseOpenAI(stageBefore,turn,incoming){
  const message=normalizeText(incoming).slice(0,350);
  if(!["start","product","cart"].includes(stage)||turn?.shouldCreate===true)return false;
  const isQuestion=/\?|^(qual|quais|o que|como|voce|me indica|me recomenda|tem alguma sugestao|sugere)/.test(message);
- const guidedMiss=String(turn?.reply||"").startsWith("Não encontrei esse item")||
+ const guidedMiss=/^Não encontrei (?:esse item|essa opção)/.test(String(turn?.reply||""))||
    String(turn?.reply||"").startsWith("Quer *adicionar* algum produto");
  return isQuestion&&guidedMiss&&["product","cart"].includes(turn?.stage);
 }
