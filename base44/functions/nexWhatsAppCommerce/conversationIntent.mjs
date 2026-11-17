@@ -48,3 +48,30 @@ export function findRequestedProducts(input,products=[]){
   quantity:quantityBefore(text,match.index,i?nonOverlapping[i-1].index+nonOverlapping[i-1].length:0)
  }));
 }
+
+/** Preserve nearby customer modifiers (flavor, size, milk) per item.
+ * Existing findRequestedProducts contract stays unchanged for other callers.
+ */
+export function findDetailedRequestedProducts(input,products=[]){
+ const found=findRequestedProducts(input,products);
+ const raw=phrase(input);
+ if(!found.length)return [];
+ const entries=found.map(item=>{
+  const product=products.find(p=>String(p.id)===String(item.product_id));
+  const toks=words(product?.name||"");
+  const full=toks.join(" ");
+  let index=locate(raw,full),matchLength=full.length;
+  if(index<0){
+   const first=toks.find(w=>w.length>=4&&!isIgnored(w))||"";
+   if(first){index=locate(raw,first);matchLength=first.length;}
+  }
+  return {...item,index,matchLength};
+ });
+ return entries.map((entry,i)=>{
+  const next=entries[i+1];
+  const end=entry.index>=0?entry.index+entry.matchLength:0;
+  const until=next&&next.index>=end?next.index:raw.length;
+  const detail=raw.slice(end,until).trim();
+  return {product_id:entry.product_id,quantity:entry.quantity,detail:detail.slice(0,130)};
+ });
+}
