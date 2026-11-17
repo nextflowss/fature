@@ -71,9 +71,9 @@ export default async function(req:Request):Promise<Response>{
     const enabled=body.enabled===true;
     const current=Array.isArray(profile.rules)?profile.rules:[];
     const id="nex_link_followup";
-    const text="Após enviar o link do cardápio, oferecer ajuda pelo WhatsApp uma única vez depois de 15 minutos sem resposta; apenas dentro da janela e horário permitido e sem pedido em andamento.";
+    const text="Após enviar o link do cardápio, oferecer ajuda pelo WhatsApp uma única vez depois de 5 minutos sem resposta; antes consulta os pedidos do número na loja para evitar cobrar quem já comprou pelo link. Respeita horário, opt-out e novo pedido independente.";
     const existed=current.some(r=>r.id===id);
-    const rules=existed?current.map(r=>r.id===id?{...r,active:enabled,updated_by_email:actor,updated_at:new Date().toISOString()}:r):
+    const rules=existed?current.map(r=>r.id===id?{...r,text,active:enabled,updated_by_email:actor,updated_at:new Date().toISOString()}:r):
       [...current,{id,text,active:enabled,created_by_email:actor,created_at:new Date().toISOString()}];
     const result=await svc.NexProfile.updateMany(
       {id:profile.id,organization_id:organization,updated_date:profile.updated_date},
