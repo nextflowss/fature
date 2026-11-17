@@ -73,6 +73,7 @@ export function flavorMilkPrompt(groups,profile={},selections=[]){
  const flavorText=flavor.options.filter(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))
   .map(o=>String(o.name)+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join(", ");
  const milkText=milk.options.filter(o=>o.active!==false).map(o=>o.name).join(" / ");
+ const exampleFlavor=(flavor.options||[]).find(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))?.name||"";
  const selected=(g)=>{const recorded=selections.find(x=>String(x.group_id)===String(g.id));return (g.options||[]).find(o=>recorded?.option_ids?.includes(String(o.id)))?.name||"";};
  const chosenFlavor=selected(flavor),chosenMilk=selected(milk);
  const friendly=profile.use_emojis===false?"":" 😊";
@@ -80,7 +81,7 @@ export function flavorMilkPrompt(groups,profile={},selections=[]){
  if(!chosenFlavor&&chosenMilk)return "Anotei o preparo *"+chosenMilk+"*. Qual sabor você prefere?"+friendly+"\n"+flavorText;
  if(profile.tone==="casual")return "Qual *sabor* você prefere para o suco?"+friendly+"\nTemos: "+flavorText+".\nE prefere *com leite* ou *sem leite*? Pode me dizer tudo junto.";
  return "Para o suco, qual *sabor* você prefere?"+friendly+"\n*Sabores:* "+flavorText+
-  "\nVocê prefere *com leite* ou *sem leite*? Pode responder junto, como *goiaba com leite*.";
+  "\nVocê prefere *com leite* ou *sem leite*?"+(exampleFlavor?" Pode responder junto, como *"+exampleFlavor+" com leite*.":"");
 }
 export function parseFlavorMilk(text,groups,existingSelections=[]){
  if(!flavorMilkPair(groups))return null;
