@@ -91,7 +91,7 @@ export function parseFlavorMilk(text,groups){
 export function confirmedOrderMessage(draft,ctx,created){
  const quote=ctx.quote(draft,ctx);
  const preparing=created?.status==="preparing";
- const status=preparing?"✅ *Pedido aceito! Já está em preparação.*":
+ const status=preparing?"✅ *Pedido aceito e em preparação!*":
   "✅ *Pedido registrado com sucesso!*";
  const details=quote.items.map(item=>{
   const extras=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
@@ -112,7 +112,7 @@ export function confirmedOrderMessage(draft,ctx,created){
   "",channel,"*Nome:* "+draft.name,
   "*Pagamento:* "+draft.payment+(draft.payment==="Dinheiro"&&draft.change_for?" (troco para "+money(draft.change_for)+")":""),
   created?.estimated_delivery_time?"*Previsão informada pela loja:* "+String(created.estimated_delivery_time).slice(0,60):"",
-  preparing?"🍽️ Seu pedido já foi aceito pela equipe.":"⏳ Aguardando o aceite da loja para iniciar o preparo.",
+  preparing?"🍽️ Seu pedido já foi aceito pela equipe.":"⏳ Aguardando aceite da loja para iniciar o preparo.",
   "Pagamento ainda não confirmado.",
   "Obrigada pela preferência! 😊"
  ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
