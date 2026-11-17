@@ -52,15 +52,18 @@ export function customerOrdersToday(records,phone,now=Date.now(),timezone="Ameri
 }
 export function isOrderStatusQuestion(message){
  const msg=tidy(message).replace(/[!?.,;:]+/g," ").replace(/\s+/g," ");
- if(/\b(novo|outro|mais um|de novo|novamente)\s+pedido\b/.test(msg))return false;
- return /\b(meu pedido|pedido que fiz|pedido pelo link|pedido no site|pedido foi registrado|pedido foi feito|pedido deu certo|pedido chegou|pedido confirmado|ja fiz o pedido|fiz o pedido|fiz pedido|cad[eê] meu pedido|onde esta o pedido)\b/.test(msg)||
-  /^((ja|já) )?(tem|consta) (algum )?pedido (meu|no meu numero|nesse numero)\b/.test(msg);
+ if(isNewOrderRequest(msg)||/\b(quero|me manda|me envia|me mostra|pode enviar|abre|quero ver)\b.*\b(pedido|cardapio|link)\b/.test(msg))return false;
+ const statusWords=/\b(fiz|finalizei|conclui|recebido|registrado|confirmado|enviado|deu certo|status|onde|chegou|esta|ja tenho|ja existe)\b/;
+ if(/\b(pedido pelo link|pedido no site)\b/.test(msg))return statusWords.test(msg);
+ return /\b(meu pedido|pedido que fiz|pedido foi registrado|pedido foi feito|pedido deu certo|pedido chegou|pedido confirmado|ja fiz o pedido|fiz o pedido|fiz pedido|cade meu pedido|onde esta o pedido)\b/.test(msg)||
+  /^((ja) )?(tem|consta) (algum )?pedido (meu|no meu numero|nesse numero)\b/.test(msg);
 }
 export function isNewOrderRequest(message){
  const msg=tidy(message);
  return /\b(quero|gostaria|vou|posso|preciso)\s+(fazer|montar|realizar|iniciar|pedir)\s+(um\s+)?(novo|outro|mais um)\s+pedido\b/.test(msg)||
-  /^(novo pedido|outro pedido|mais um pedido|quero pedir de novo|quero fazer outro pedido|fazer outro pedido|pedir novamente)\b/.test(msg);
+  /^(novo pedido|outro pedido|mais um pedido|quero (um |mais um )?(novo|outro) pedido|quero pedir de novo|quero fazer outro pedido|fazer outro pedido|pedir novamente)\b/.test(msg);
 }
+
 export const STATUS_LABELS={
  received:"recebido pela loja, aguardando aceite",
  preparing:"aceito e em preparação",
