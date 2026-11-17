@@ -3,6 +3,7 @@
 import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "./catalogRules.mjs";
 import { effectiveChannels } from "./availabilityRules.mjs";
+import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair,flavorMilkPrompt,parseFlavorMilk} from "./salesPlaybook.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 export const normalizeText = value => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
@@ -38,7 +39,7 @@ export function catalogIntent(value,vertical="food"){
 }
 export function freshDraft(){
  return {cart:[],pending:null,complement_index:0,channel:"",zone_id:"",district:"",street:"",number:"",
-  reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",request_id:""};
+  reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",upsell_queue:[],upsell_return_to_checkout:false,request_id:""};
 }
 export function publicCatalog(products=[],categories=[]){
  const categoryMap=new Map(categories.map(c=>[String(c.id),c]));
@@ -46,7 +47,7 @@ export function publicCatalog(products=[],categories=[]){
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name||"").localeCompare(String(b.name||""),"pt-BR"));
 }
 export function activeGroups(groups,productId){
- return groups.filter(g=>isComplementAvailable(g)&&Array.isArray(g.product_ids)&&g.product_ids.map(String).includes(String(productId)))
+ return groups.filter(g=>isComplementAvailable(g)&&!/^upsell\b/i.test(String(g.name||""))&&Array.isArray(g.product_ids)&&g.product_ids.map(String).includes(String(productId)))
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0));
 }
 export function activeOptions(group){
@@ -54,15 +55,17 @@ export function activeOptions(group){
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0));
 }
 function offeredProducts(products){
- return products.slice(0,12);
+ return products.slice(0,6);
 }
 export function presentProducts(products,profile={},store={}){
  const display=clean(profile.display_name,40)||"Nex";
  const greet=clean(profile.greeting,230)||"Oi! Eu sou "+display+", assistente virtual da "+(store.display_name||"loja")+". 😊";
  const type=store.business_vertical==="services"?"services":store.business_vertical==="retail"?"retail":"food";
  const noun=type==="services"?"serviços":type==="retail"?"produtos":"cardápio";
+ const slug=clean(store.public_slug||store.slug,100);
+ const menu=slug?"Cardápio completo: https://nextdeliverycontrol.base44.app/"+encodeURIComponent(slug):"";
  if(!products.length)return greet+"\nO catálogo de "+noun+" ainda não está disponível. Consulte a equipe para saber mais.";
- return line([greet,type==="services"?"Veja alguns serviços disponíveis:":type==="retail"?"Confira alguns produtos do catálogo:":"Confira algumas opções do cardápio:",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
+ return line([greet,menu,type==="services"?"Alguns serviços:":type==="retail"?"Alguns produtos:":"Algumas opções:",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
  type==="services"?"Me diga o número ou nome do serviço para consultar e solicitar agendamento.":"Me diga o número ou nome do produto que você quer."]);
 }
 function parseQuantity(text){
@@ -99,7 +102,10 @@ export function parseOptionSelection(text,group){
  const min=Number(group.min_select??0);
  const max=Number(group.max_select??1);
  if(min===0&&(isNo(value)||value==="0"))return {ids:[]};
- const parts=value.split(/,|\s+e\s+|\s+/).filter(Boolean);
+ const exact=options.find(o=>normalizeText(o.name)===value);
+ if(exact)return {ids:[String(exact.id)]};
+ const parts=value.split(/,|\s+e\s+/).map(x=>x.trim()).filter(Boolean);
+ // Keep full multi-word option names (e.g., "Frango com Catupiry") intact.
  if(parts.length===0)return {error:"Escolha uma opção válida."};
  const ids=[];
  for(const part of parts){
@@ -116,9 +122,9 @@ export function parseOptionSelection(text,group){
 export function presentGroup(group){
  const opts=activeOptions(group);
  const min=Number(group.min_select??0),max=Number(group.max_select??1);
- return line(["Agora, escolha os complementos de *"+group.name+"* (mínimo "+min+", máximo "+max+"):",
+ return line(["*"+group.name+"* (escolha "+min+(max!==min?" a "+max:"")+"):",
   ...opts.map((o,i)=>(i+1)+". "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")),
-  min===0?"Responda com o número, vários separados por vírgula ou 0 para não adicionar.":"Responda com os números separados por vírgula."]);
+  min===0?"Responda pelo número ou nome; 0 para pular.":"Responda pelo número ou nome."]);
 }
 function quote(draft,ctx){
  const calculated=priceCart(draft.cart,ctx.products,ctx.groups);
@@ -240,7 +246,7 @@ export function presentReview(draft,ctx){
 
 export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="test"){
  const ctx={products:publicCatalog(rawContext.products||[],rawContext.categories||[]),
-  groups:rawContext.groups||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
+  groups:rawContext.groups||[],categories:rawContext.categories||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
   store:rawContext.store||{},profile:rawContext.profile||{}};
  const d={...freshDraft(),...(previous.draft||{})};
  let stage=previous.stage||"start";
