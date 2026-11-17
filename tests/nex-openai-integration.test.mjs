@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {requestOpenAI,NexOpenAIError,hasApiKey,configuredModel,extractResponseText,safeHistory,providerError} from "../base44/functions/previewNex/openaiClient.mjs";
+import {requestOpenAI,NexOpenAIError,hasApiKey,configuredModel,extractResponseText,safeHistory,providerError,safeTransportDiagnostic} from "../base44/functions/previewNex/openaiClient.mjs";
 import {nexBusinessContext,instructionsForNex} from "../base44/functions/previewNex/openaiPrompt.mjs";
 
 const read = path=>fs.readFileSync(path,"utf8");
@@ -144,4 +144,51 @@ test("preview mantém RLS por empresa e não escreve pedidos nem chama a UAZAPI"
  assert.match(source,/action==="provider_test"/);
  assert.doesNotMatch(source,/NativeOrder\.create|\/send\/text|createNativeOrder/);
  assert.doesNotMatch(source,/InvokeLLM/);
+});
+
+test("OpenAI: a chave do segredo é normalizada antes de criar o cabeçalho HTTP",async()=>{
+ let authorization="";
+ const res=await requestOpenAI({
+  key:" \n"+testKey+" \n",instructions:"Seja objetivo.",message:"Oi",
+  fetchImpl:async(_,init)=>{
+   authorization=init.headers.authorization;
+   assert.ok(init.signal instanceof AbortSignal);
+   assert.equal(init.signal.aborted,false);
+   return response("Olá");
+  }
+ });
+ assert.equal(authorization,"Bearer "+testKey);
+ assert.equal(res.text,"Olá");
+});
+
+test("OpenAI: timeout usa AbortController sem exigir AbortSignal.timeout",()=>{
+ const source=read("base44/functions/previewNex/openaiClient.mjs");
+ assert.match(source,/const controller=new AbortController\(\)/);
+ assert.match(source,/const timer=setTimeout\(\(\)=>controller\.abort\(\),18000\)/);
+ assert.match(source,/clearTimeout\(timer\)/);
+ assert.doesNotMatch(source,/AbortSignal\.timeout\(/);
+});
+
+test("OpenAI: os diagnósticos técnicos são classificados sem revelar detalhes da exceção",()=>{
+ const dns={name:"TypeError",cause:{code:"ENOTFOUND"},message:"SECRET_DO_USUARIO"};
+ const tls={name:"TypeError",cause:{code:"CERT_HAS_EXPIRED"},message:"PRIVATE"};
+ const header={name:"TypeError",message:"Header invalid character: PRIVATE"};
+ assert.equal(safeTransportDiagnostic(dns),"DNS");
+ assert.equal(safeTransportDiagnostic(tls),"TLS");
+ assert.equal(safeTransportDiagnostic(header),"INVALID_HEADER");
+ assert.equal(safeTransportDiagnostic(new Error("SECRET_DO_USUARIO")),"UNCLASSIFIED");
+ const diagnostics=[dns,tls,header].map(safeTransportDiagnostic).join("|");
+ assert.doesNotMatch(diagnostics,/SECRET_DO_USUARIO|PRIVATE/);
+});
+
+test("OpenAI: falha de rede preserva categoria segura e não expõe segredo",async()=>{
+ await assert.rejects(
+  requestOpenAI({key:testKey,instructions:"Seja breve",message:"Oi",
+   fetchImpl:async()=>{const e=new TypeError("Failed to fetch; PRIVATE_KEY");e.cause={code:"EAI_AGAIN"};throw e;}}),
+  error=>error instanceof NexOpenAIError && error.code==="OPENAI_NETWORK"
+    && error.diagnostic==="DNS" && !error.message.includes("PRIVATE_KEY")
+ );
+ const backend=read("base44/functions/previewNex/entry.ts");
+ assert.match(backend,/diagnostic:e\.diagnostic\|\|"NONE"/);
+ assert.match(backend,/return fail\(error instanceof NexOpenAIError\?error.message:/);
 });
