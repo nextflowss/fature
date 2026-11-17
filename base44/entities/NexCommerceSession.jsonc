@@ -26,6 +26,10 @@
     "customer_label": {
       "type": "string"
     },
+    "contact_phone": {
+      "type": "string",
+      "description": "Telefone do remetente resolvido a partir do webhook de entrada, somente para vincular pedidos da mesma loja."
+    },
     "last_incoming_id": {
       "type": "string"
     },

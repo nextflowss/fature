@@ -22,10 +22,10 @@
     "do": [
       {
         "wait_for_customer": {
-          "wait": "PT15M",
+          "wait": "PT5M",
           "then": "offer_help",
           "x-base44": {
-            "title": "Aguardar 15 minutos",
+            "title": "Aguardar 5 minutos",
             "description": "Somente para quem recebeu o cardápio"
           }
         }

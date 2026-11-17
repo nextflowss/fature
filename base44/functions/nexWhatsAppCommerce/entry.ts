@@ -1,7 +1,7 @@
 // Authenticated preview + verified UAZAPI inbound receiver.
 // NO untrusted request may select a tenant and invoke service-role operations.
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
-import {nextCommerceTurn,freshDraft,publicCatalog,shouldUseOpenAI,quoteDraft} from "./commerceModel.mjs";
+import {nextCommerceTurn,freshDraft,publicCatalog,shouldUseOpenAI,quoteDraft,presentProducts} from "./commerceModel.mjs";
 import {confirmedOrderMessage} from "./salesPlaybook.mjs";
 import {requestOpenAI,hasApiKey,configuredModel} from "./openaiClient.mjs";
 import {nexBusinessContext,instructionsForNex} from "./openaiPrompt.mjs";
@@ -10,6 +10,7 @@ import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
+import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,isOrderStatusQuestion,isNewOrderRequest,safeOrderStatus} from "./orderLookup.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -85,9 +86,10 @@ async function loadContext(svc,org,phone){
   groups:items(groups),
   categories:items(categories),zones:items(zones),phone};
 }
-async function persistSession(svc,org,channel,contact,previous,result,requestId,customerLabel){
+async function persistSession(svc,org,channel,contact,previous,result,requestId,customerLabel,customerPhone=""){
  const patch={stage:result.stage,draft:result.draft||freshDraft(),
-  last_incoming_id:requestId,last_sent_incoming_id:"",last_reply:cleaned(result.reply,2600),last_message_at:new Date().toISOString(),last_error:""};
+  last_incoming_id:requestId,last_sent_incoming_id:"",last_reply:cleaned(result.reply,2600),last_message_at:new Date().toISOString(),last_error:"",
+  ...(channel==="whatsapp"&&canonicalBrazilianPhone(customerPhone)?{contact_phone:canonicalBrazilianPhone(customerPhone)}:{})};
  if(previous){
   const changed=await svc.NexCommerceSession.updateMany(
    {id:previous.id,organization_id:org,channel,contact_key:contact,status:"open",updated_date:previous.updated_date},
@@ -112,7 +114,29 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
  const priorDraft=expired?{...freshDraft(),followup_opt_out:Boolean(conversation?.draft?.followup_opt_out)}:conversation?.draft||freshDraft();
- const result=nextCommerceTurn({stage:stageBefore,draft:priorDraft},message,ctx,mode);
+ let result;
+ if(channel==="whatsapp"&&isOrderStatusQuestion(message)){
+  // The verified sender may read status of their own order in this store.
+  // Do not infer an order from product questions, names, or an unverified phone.
+  const found=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
+  const orders=found.verified?customerOrdersToday(found.orders,phone,Date.now(),ctx.store.business_timezone):[];
+  const latest=orders[0]||null;
+  const reply=!found.verified?
+    "Não consegui verificar seus pedidos com segurança agora. A equipe da loja pode conferir pelo telefone cadastrado.":
+    latest?
+    "✅ Encontrei sua *comanda #"+String(latest.id||"").slice(-6).toUpperCase()+"* de hoje.\n*Status:* "+safeOrderStatus(latest)+".\n\nSe quiser fazer outro pedido, é só me avisar. 😊":
+    "Ainda não encontrei um pedido de hoje vinculado a este número. Se usou outro telefone no cardápio, o pedido pode estar registrado nele.\n\nSe preferir, posso ajudar por aqui. 😊";
+  result={reply,stage:stageBefore==="done"?"product":stageBefore,draft:{...priorDraft,menu_link_shared:false},shouldCreate:false};
+ }else if(isNewOrderRequest(message)){
+  result={reply:"Claro! 😊 Vamos fazer *um novo pedido*, separado de qualquer compra anterior.\n\n"+
+   presentProducts(ctx.products,ctx.profile,ctx.store),
+   stage:"product",draft:{...freshDraft(),followup_opt_out:Boolean(priorDraft.followup_opt_out)},shouldCreate:false};
+ }else result=nextCommerceTurn({stage:stageBefore,draft:priorDraft},message,ctx,mode);
+ // Each link starts a new shopping attempt. Keep its own timestamp so an
+ // earlier order TODAY does not suppress followups for a later request.
+ if(channel==="whatsapp"&&result.stage==="product"&&String(result.reply||"").includes(PUBLIC_ORIGIN+"/")){
+  result.draft={...result.draft,menu_link_shared:true,menu_link_intent_at:new Date().toISOString(),followup_sent_for:""};
+ }
  // AI only assists with open-ended questions. A deterministic engine controls
  // product selection, complements, prices, addresses and order creation.
  if(shouldUseOpenAI(stageBefore,result,message)){
@@ -163,7 +187,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
      "\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
      "\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
    }
-   result.stage="done";result.draft=freshDraft();
+   result.stage="done";result.draft={...freshDraft(),followup_opt_out:Boolean(priorDraft.followup_opt_out)};
   }catch(failure){
    result.stage="review";
    result.reply="Não consegui confirmar o pedido no sistema agora. Não considere a compra registrada.\n"+
@@ -171,7 +195,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
    console.warn("nex_commerce_checkout_failed",failure?.name||"unknown");
   }
  }
- const sessionId=await persistSession(svc,org,channel,contact,conversation,result,requestId,customerLabel);
+ const sessionId=await persistSession(svc,org,channel,contact,conversation,result,requestId,customerLabel,phone);
  return {duplicate:false,reply:result.reply,stage:result.stage,sessionId,sent:false};
 }
 async function handlePreview(req,body,b44){
@@ -280,6 +304,14 @@ async function handleFollowUp(body,b44){
  if(!verdict.eligible)return ok({skipped:true,reason:verdict.reason});
  if(conn.automation_mode==="test"&&!matchesTestPhone(session.contact_key,conn.test_phone))
   return ok({skipped:true,reason:"OUTSIDE_TEST_PHONE"});
+ const phone=canonicalBrazilianPhone(session.contact_phone||session.contact_key);
+ if(!phone)return ok({skipped:true,reason:"PHONE_UNAVAILABLE"});
+ // The public checkout stores the phone under NativeOrder, in this tenant.
+ // Missing, malformed or truncated lookup results must NOT trigger outreach.
+ const firstLookup=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
+ if(!firstLookup.verified)return ok({skipped:true,reason:firstLookup.reason});
+ if(customerOrdersSince(firstLookup.orders,phone,session.draft?.menu_link_intent_at).length)
+  return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
  const cfg=serverConfig(k=>Deno.env.get(k)||"");
  if(!cfg.encryptionKey||!cfg.serverConfigured)return error("FOLLOWUP_UNAVAILABLE",503);
  // Claim a single reminder per session before sending. An external retry
@@ -290,8 +322,14 @@ async function handleFollowUp(body,b44){
  },{$set:{draft:{...session.draft,followup_sent_for:expected}}});
  if(claimed?.updated!==1)return ok({skipped:true,reason:"SESSION_CHANGED"});
  const latest=await svc.NexCommerceSession.get(session.id);
- if(latest.last_incoming_id!==expected||latest.status!=="open")
+ if(latest.last_incoming_id!==expected||latest.status!=="open"||latest.stage!=="product")
   return ok({skipped:true,reason:"CUSTOMER_REPLIED"});
+ // Recheck after taking the session claim: the customer might have checked
+ // out via the public menu while the timer was waking up.
+ const secondLookup=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
+ if(!secondLookup.verified)return ok({skipped:true,reason:secondLookup.reason});
+ if(customerOrdersSince(secondLookup.orders,phone,session.draft?.menu_link_intent_at).length)
+  return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
  const text=politeFollowUp({store});
  try{
   const token=await decryptToken(conn,cfg.encryptionKey);
