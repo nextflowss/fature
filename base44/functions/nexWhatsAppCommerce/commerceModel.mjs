@@ -379,7 +379,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   }
   if(/\b(retirada|retirar|buscar|balcao)\b/.test(msg)||msg==="2"){
    if(!availability.pickup)return commit("A retirada está fechada neste momento. Confira as outras opções.","channel");
-   d.channel="pickup";return commit("Perfeito! Qual seu nome para identificar o pedido?","name");
+   d.channel="pickup";return commit("Perfeito! Envie *nome; pagamento* (ex.: Ana Silva; PIX). Se for dinheiro, pode informar o troco: *Ana Silva; Dinheiro; 50*.","name");
   }
   return commit("Como quer receber o pedido?\n1. Delivery\n2. Retirada no balcão","channel");
  }
@@ -387,22 +387,42 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   const selected=findZone(original,ctx.zones);
   if(!selected)return commit("Esse bairro não está cadastrado. Escolha um dos bairros listados:\n"+ctx.zones.slice(0,20).map((z,i)=>(i+1)+". "+z.name+" — "+money(z.fee)).join("\n"),"zone");
   d.zone_id=String(selected.id);d.district=clean(selected.name,150);
-  return commit("A taxa de "+selected.name+" é "+money(selected.fee)+".\nInforme rua e número assim: *Rua Exemplo, 123* (pode acrescentar referência).","address");
+  return commit("Entrega em "+selected.name+" (taxa "+money(selected.fee)+").\nPara agilizar, envie *nome; rua, número; pagamento*.\nEx.: *Ana Silva; Rua Exemplo, 123; PIX*. Ou mande só a rua e número.","address");
  }
  if(stage==="district"){
   if(original.length<2)return commit("Me diga o bairro para entregar, por favor.","district");
   d.district=clean(original,150);
   const configured=ctx.store.delivery_fee_default!==null&&ctx.store.delivery_fee_default!==undefined&&ctx.store.delivery_fee_default!==""&&validMoney(ctx.store.delivery_fee_default);
   return commit((configured?"Taxa de entrega cadastrada: "+money(ctx.store.delivery_fee_default)+".\n":"A taxa deste delivery ainda precisa ser confirmada pela loja.\n")+
-   "Agora me diga rua e número, por exemplo: *Rua Exemplo, 123*.","address");
+   "Envie *nome; rua, número; pagamento* (ex.: *Ana; Rua Exemplo, 123; PIX*), ou apenas rua e número.","address");
  }
  if(stage==="address"){
+  // Optional fast-path: capture all shipping details in one WhatsApp reply.
+  // The old two-step address/name flow remains supported.
+  const parts=original.split(";").map(x=>x.trim());
+  if(parts.length>=2){
+   const address=parseAddress(parts[1]);
+   if(parts[0].length>=2&&address){
+    d.name=clean(parts[0],180);
+    d.street=address.street;d.number=address.number;d.reference=address.reference;
+    if(parts.length>=3)return nextCommerceTurn({stage:"name",draft:d},
+      d.name+";"+parts[2]+(parts[3]?";"+parts[3]:""),rawContext,mode);
+    return commit("Endereço anotado. Falta apenas o pagamento. PIX, dinheiro ou cartão?","payment");
+   }
+  }
   const address=parseAddress(original);
-  if(!address)return commit("Informe rua e número separados por vírgula, por exemplo: *Rua da Liberdade, 123*.","address");
+  if(!address)return commit("Informe rua e número: *Rua Exemplo, 123*. Se preferir, já envie *nome; rua, número; pagamento*.","address");
   d.street=address.street;d.number=address.number;d.reference=address.reference;
-  return commit("Anotei o endereço. Em nome de quem fica o pedido?","name");
+  return commit("Endereço anotado. Envie *nome; pagamento* (ex.: *Ana Silva; PIX*).","name");
  }
  if(stage==="name"){
+  const parts=original.split(";").map(x=>x.trim());
+  if(parts.length>=2&&parts[0].length>=2&&!/^\d+$/.test(parts[0])){
+   d.name=clean(parts[0],180);
+   const paymentTurn=nextCommerceTurn({stage:"payment",draft:d},parts[1],rawContext,mode);
+   if(paymentTurn.stage==="change"&&parts[2])return nextCommerceTurn({stage:"change",draft:paymentTurn.draft},parts[2],rawContext,mode);
+   return paymentTurn;
+  }
   if(original.length<2||original.length>180||/^\d+$/.test(msg))return commit("Pode me informar seu nome para identificar o pedido?","name");
   d.name=clean(original,180);
   const realOptions=paymentMethods(ctx.store);
