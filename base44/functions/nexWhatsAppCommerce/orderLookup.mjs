@@ -53,6 +53,7 @@ export function customerOrdersToday(records,phone,now=Date.now(),timezone="Ameri
 export function isOrderStatusQuestion(message){
  const msg=tidy(message).replace(/[!?.,;:]+/g," ").replace(/\s+/g," ");
  if(isNewOrderRequest(msg)||/\b(quero|me manda|me envia|me mostra|pode enviar|abre|quero ver)\b.*\b(pedido|cardapio|link)\b/.test(msg))return false;
+ if(/\b(quero|gostaria|preciso|pode|vamos)\b.*\b(adicionar|acrescentar|colocar|comprar|trocar|mudar)\b/.test(msg))return false;
  const statusWords=/\b(fiz|finalizei|conclui|recebido|registrado|confirmado|enviado|deu certo|status|onde|chegou|esta|ja tenho|ja existe)\b/;
  if(/\b(pedido pelo link|pedido no site)\b/.test(msg))return statusWords.test(msg);
  return /\b(meu pedido|pedido que fiz|pedido foi registrado|pedido foi feito|pedido deu certo|pedido chegou|pedido confirmado|ja fiz o pedido|fiz o pedido|fiz pedido|cade meu pedido|onde esta o pedido)\b/.test(msg)||
