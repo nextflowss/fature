@@ -3,7 +3,8 @@
 import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "./catalogRules.mjs";
 import { effectiveChannels } from "./availabilityRules.mjs";
-import {findRequestedProducts} from "./conversationIntent.mjs";
+import {findRequestedProducts,findDetailedRequestedProducts} from "./conversationIntent.mjs";
+import {declineExtraItems,finishCartIntent} from "./salesConversationSkill.mjs";
 import {warmReply} from "./conversationVoice.mjs";
 import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
 import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair,flavorMilkPrompt,parseFlavorMilk} from "./salesPlaybook.mjs";
@@ -120,6 +121,34 @@ export function parseOptionSelection(text,group){
  if(ids.length<min||ids.length>max)return {error:"Escolha entre "+min+" e "+max+" opções."};
  return {ids};
 }
+// Read modifiers only from the text next to THIS product in a multi-item request.
+// Auto-select only a unique active mandatory option from the actual store menu.
+function prefillSingleOption(group,detail){
+ if(!detail||Number(group.min_select??0)!==1||Number(group.max_select??1)!==1)return null;
+ const text=normalizeText(detail).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+ const available=activeOptions(group);
+ if(!text||!available.length)return null;
+ const field=normalizeText(group.name);
+ if(/\bleite\b/.test(field)){
+  const choice=/\bsem leite\b/.test(text)?"sem leite":/\bcom leite\b/.test(text)?"com leite":"";
+  if(!choice)return null;
+  const selected=available.filter(o=>normalizeText(o.name)===choice);
+  return selected.length===1?{group_id:String(group.id),option_ids:[String(selected[0].id)]}:null;
+ }
+ const quoted=available.filter(o=>(" "+text+" ").includes(" "+normalizeText(o.name)+" "));
+ if(quoted.length===1)return {group_id:String(group.id),option_ids:[String(quoted[0].id)]};
+ if(quoted.length>1)return null;
+ const tokens=new Set(text.split(" ").filter(w=>w.length>=4));
+ const ignored=new Set(["com","sem","leite","carne","recheio","extra","sabor","escolha","natural","preparo"]);
+ const matches=available.filter(option=>normalizeText(option.name).split(/\s+/).some(word=>
+  word.length>=4&&!ignored.has(word)&&tokens.has(word)));
+ return matches.length===1?{group_id:String(group.id),option_ids:[String(matches[0].id)]}:null;
+}
+function inferProductSelections(groups,detail){
+ if(!detail)return [];
+ return groups.map(g=>prefillSingleOption(g,detail)).filter(Boolean);
+}
+
 export function presentGroup(group,profile={}){
  const opts=activeOptions(group),min=Number(group.min_select??0),max=Number(group.max_select??1);
  if(!opts.length)return "Essa opção não está disponível agora. Posso te ajudar com outra escolha?";
@@ -290,14 +319,19 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   d.upsell_return_to_checkout=false;
   return commit("Perfeito! "+askChannel(),"channel");
  };
- const selectItem=(selected,quantity,fromQueue=false)=>{
-  d.pending={product_id:String(selected.id),quantity,selections:[]};
-  d.complement_index=0;
+ const selectItem=(selected,quantity,fromQueue=false,detail="")=>{
   const associated=activeGroups(ctx.groups,selected.id);
+  d.pending={product_id:String(selected.id),quantity,selections:inferProductSelections(associated,detail)};
+  d.complement_index=0;
   if(associated.length){
-   const intro=fromQueue?"Agora, sobre o *"+selected.name+"* que você pediu:\n":quantity+"x "+selected.name+"!\n";
+   // The customer's first message may already contain the exact flavor.
+   // Never re-ask a chosen option. Any missing mandatory option remains a question.
+   const selectedGroups=new Set(d.pending.selections.map(x=>x.group_id));
+   if(associated.every(g=>selectedGroups.has(String(g.id))))return finishPending();
+   d.complement_index=associated.findIndex(g=>!selectedGroups.has(String(g.id)));
+   const intro=fromQueue?"Agora, para *"+selected.name+"*: ":quantity+"x *"+selected.name+"* anotado. ";
    return commit(intro+(flavorMilkPair(associated)?
-    flavorMilkPrompt(associated,ctx.profile):presentGroup(associated[0],ctx.profile)),
+    flavorMilkPrompt(associated,ctx.profile,d.pending.selections):"\n"+presentGroup(associated[d.complement_index],ctx.profile)),
     flavorMilkPair(associated)?"complement_pair":"complement");
   }
   return finishPending();
@@ -306,7 +340,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   while((d.queued_products||[]).length){
    const next=d.queued_products.shift();
    const selected=ctx.products.find(p=>String(p.id)===String(next?.product_id));
-   if(selected)return selectItem(selected,Number(next.quantity)||1,true);
+   if(selected)return selectItem(selected,Number(next.quantity)||1,true,next.detail||"");
   }
   return commit("Anotei seu pedido até aqui! 😊\n"+cartText(d,ctx)+"\n\nQuer incluir mais algo ou seguimos para finalizar?","cart");
  };
@@ -345,7 +379,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    d.menu_link_shared=Boolean(storeMenuUrl(ctx.store));
    return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
   }
-  const mentioned=findRequestedProducts(original,ctx.products);
+  const mentioned=findDetailedRequestedProducts(original,ctx.products);
   const selected=mentioned.length?ctx.products.find(p=>String(p.id)===mentioned[0].product_id):
    findProduct(original,ctx.products);
   if(!selected)return commit("Não encontrei essa opção no catálogo atual. Posso te ajudar a escolher? 😊\n\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
@@ -358,7 +392,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
      "\nO horário precisa ser confirmado pela equipe.","product");
   }
   if(mentioned.length>1)d.queued_products=mentioned.slice(1);
-  return selectItem(selected,mentioned.length?mentioned[0].quantity:parseQuantity(original));
+  return selectItem(selected,mentioned.length?mentioned[0].quantity:parseQuantity(original),false,mentioned[0]?.detail||"");
  }
  if(stage==="complement"){
   const associated=activeGroups(ctx.groups,d.pending?.product_id);
@@ -368,14 +402,15 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   if(parsed.error)return commit(parsed.error+"\n"+presentGroup(g,ctx.profile),"complement");
   d.pending.selections.push({group_id:String(g.id),option_ids:parsed.ids});
   d.complement_index+=1;
-  if(d.complement_index<associated.length)return commit(presentGroup(associated[d.complement_index],ctx.profile),"complement");
+  const next=associated.findIndex((item,index)=>index>=d.complement_index&&!d.pending.selections.some(x=>String(x.group_id)===String(item.id)));
+  if(next>=0){d.complement_index=next;return commit(presentGroup(associated[next],ctx.profile),"complement");}
   return finishPending();
  }
  if(stage==="complement_pair"){
   const associated=activeGroups(ctx.groups,d.pending?.product_id);
   if(!d.pending||!flavorMilkPair(associated))return commit("Vamos escolher o item novamente.","product");
-  const parsed=parseFlavorMilk(original,associated);
-  if(parsed.error)return commit(parsed.error+"\n"+flavorMilkPrompt(associated,ctx.profile),"complement_pair");
+  const parsed=parseFlavorMilk(original,associated,d.pending.selections);
+  if(parsed.error)return commit(parsed.error+"\n"+flavorMilkPrompt(associated,ctx.profile,d.pending.selections),"complement_pair");
   d.pending.selections.push(...parsed.selections);
   return finishPending();
  }
@@ -394,11 +429,11 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    }
    return commit(askChannel(),"channel");
   }
-  const mentioned=findRequestedProducts(original,ctx.products);
+  const mentioned=findDetailedRequestedProducts(original,ctx.products);
   if(mentioned.length){
    if(mentioned.length>1)d.queued_products=mentioned.slice(1);
    const selected=ctx.products.find(p=>String(p.id)===mentioned[0].product_id);
-   if(selected)return selectItem(selected,mentioned[0].quantity);
+   if(selected)return selectItem(selected,mentioned[0].quantity,false,mentioned[0].detail||"");
   }
   if(/\b(adicionar|mais|outro|comprar)\b/.test(msg)){
    return commit("Claro! 😊 Pode me dizer o nome do que gostaria de acrescentar, ou consultar nosso cardápio:\n"+(storeMenuUrl(ctx.store)||"Peça o catálogo por aqui."),"product");
