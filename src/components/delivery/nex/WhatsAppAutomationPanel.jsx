@@ -53,7 +53,9 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
  };
  const enableTest=()=>{
   const digits=phone.replace(/\D/g,"");
-  if(digits.length<12||digits.length>15)return toast.error("Informe o número de teste com DDI 55, DDD e telefone.");
+  if(!/^55\d{10,11}$/.test(digits))return toast.error("Comece com 55 + DDD + número de telefone, sem espaços.");
+  if(digits.slice(-4)===connection?.connection?.numberLast4)
+    return toast.error("Este número tem o mesmo final do WhatsApp da loja. Para testar, use outra linha.");
   if(!window.confirm("Ativar respostas AUTOMÁTICAS APENAS para o telefone informado? Nenhum pedido do teste será registrado de verdade."))return;
   void run("enable_test",{test_phone:digits});
  };
@@ -97,6 +99,7 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
       webhookErrors.map((entry,i)=><p key={i} className="mt-2 border-t border-white/10 pt-2">{entry.at||"Sem horário"} · {entry.event||"Evento"} · HTTP {entry.http_status||"—"} · {entry.category||"Falha de entrega"}</p>)}
     </div>}
     {details?.warning&&<p role="status" className="rounded-lg border border-amber-400/15 bg-amber-400/5 p-3 text-xs text-amber-100">{details.warning}</p>}
+    {details?.checkErrorCode&&<p role="alert" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">A consulta segura do webhook falhou (código: <strong>{details.checkErrorCode}</strong>). Não é um problema com o cadastro da Lia. A ativação permanece bloqueada até o servidor responder corretamente. <button type="button" className="underline" onClick={()=>void fetchState()}>Verificar novamente</button></p>}
     {mode==="test"&&<p className="rounded-lg border border-cyan-300/20 bg-cyan-300/5 p-3 text-xs leading-5 text-cyan-100">
       Respostas automáticas habilitadas <strong>apenas para o número de teste</strong> final {connection?.testPhoneLast4||"****"}. Envie um novo <strong>Oi</strong> para a instância conectada. Pedidos são simulados, sem lançamento no caixa.
     </p>}
@@ -105,11 +108,12 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
       <label htmlFor="nex-test-phone" className="block text-xs font-semibold text-slate-300">Telefone autorizado para o teste (com 55 + DDD)</label>
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
        <input id="nex-test-phone" type="tel" autoComplete="off" maxLength={19} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Ex.: 5598999999999" className={input}/>
-       <button disabled={Boolean(busy)||loading||!details?.profileReady} onClick={enableTest} type="button" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-slate-950 disabled:opacity-40">
+       <button disabled={Boolean(busy)||loading||!details?.profileReady||Boolean(details?.checkErrorCode)} onClick={enableTest} type="button" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-slate-950 disabled:opacity-40">
          <FlaskConical className="h-4 w-4"/>{busy==="enable_test"?"Ativando teste...":mode==="test"?"Trocar número de teste":"Ativar teste no WhatsApp"}
        </button>
       </div>
-      {!details?.profileReady&&<p className="text-xs text-amber-200">Primeiro salve a identidade e personalidade em <strong>Nex IA</strong>, no menu lateral.</p>}
+      {details?.profileReady===false&&<p className="text-xs text-amber-200">Primeiro salve a identidade e personalidade em <strong>Nex IA</strong>, no menu lateral.</p>}
+      {phone.replace(/\D/g,"").slice(-4)===connection?.connection?.numberLast4&&phone.trim()&&<p className="text-xs text-amber-200">Atenção: o número digitado termina igual ao WhatsApp da loja. Escolha outra linha para receber o teste.</p>}
     </div>}
     <div className="flex flex-wrap gap-2">
      {mode!=="off"&&<button disabled={Boolean(busy)} onClick={()=>void run("disable_auto")} type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 text-xs font-bold text-amber-200 disabled:opacity-50"><CirclePause className="h-4 w-4"/>Pausar respostas</button>}
