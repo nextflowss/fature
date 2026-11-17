@@ -77,10 +77,10 @@ export function flavorMilkPrompt(groups,profile={},selections=[]){
  const chosenFlavor=selected(flavor),chosenMilk=selected(milk);
  const friendly=profile.use_emojis===false?"":" 😊";
  if(chosenFlavor&&!chosenMilk)return "Perfeito, o suco vai ser de *"+chosenFlavor+"*. Prefere *com leite* ou *sem leite*?"+friendly;
- if(!chosenFlavor&&chosenMilk)return "Anotei o preparo *"+chosenMilk+"*. Qual sabor você prefere?"+friendly+"\\n"+flavorText;
- if(profile.tone==="casual")return "Qual *sabor* você prefere para o suco?"+friendly+"\\nTemos: "+flavorText+".\\nE prefere *com leite* ou *sem leite*? Pode me dizer tudo junto.";
- return "Para o suco, qual *sabor* você prefere?"+friendly+"\\n*Sabores:* "+flavorText+
-  "\\nVocê prefere *com leite* ou *sem leite*? Pode responder junto, como *goiaba com leite*.";
+ if(!chosenFlavor&&chosenMilk)return "Anotei o preparo *"+chosenMilk+"*. Qual sabor você prefere?"+friendly+"\n"+flavorText;
+ if(profile.tone==="casual")return "Qual *sabor* você prefere para o suco?"+friendly+"\nTemos: "+flavorText+".\nE prefere *com leite* ou *sem leite*? Pode me dizer tudo junto.";
+ return "Para o suco, qual *sabor* você prefere?"+friendly+"\n*Sabores:* "+flavorText+
+  "\nVocê prefere *com leite* ou *sem leite*? Pode responder junto, como *goiaba com leite*.";
 }
 export function parseFlavorMilk(text,groups,existingSelections=[]){
  if(!flavorMilkPair(groups))return null;
