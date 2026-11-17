@@ -1,6 +1,5 @@
 // Seller positioning derived solely from verified tenant data; never infer a
 // shopper's age, gender, income, health, or real personal preferences.
-const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const clip=(v,max=120)=>String(v||"").trim().slice(0,max);
 const positive=p=>p?.active!==false&&p?.available!==false&&
  (!p?.paused_until||Date.parse(p.paused_until)<=Date.now())&&
