@@ -16,7 +16,7 @@ function quantityBefore(message,start,previousEnd){
 }
 const locate=(text,pattern)=>{
  if(!pattern)return -1;
- return (" "+text+" ").indexOf(" "+pattern+" ")-1;
+ return (" "+text+" ").indexOf(" "+pattern+" ");
 };
 export function findRequestedProducts(input,products=[]){
  const text=phrase(input);
