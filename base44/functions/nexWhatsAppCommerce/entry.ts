@@ -6,6 +6,7 @@ import {requestOpenAI,hasApiKey,configuredModel} from "./openaiClient.mjs";
 import {nexBusinessContext,instructionsForNex} from "./openaiPrompt.mjs";
 import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
+import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -133,6 +134,15 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  // customer input to change product values or authorization.
  if(ctx.profile?.use_emojis===false)result.reply=String(result.reply||"").replace(/\p{Extended_Pictographic}/gu,"").replace(/\uFE0F/g,"").trim();
  if(result.shouldCreate){
+  // The checkout key must survive a crash after order creation but before
+  // persisting the conversation. The last message that reached review is
+  // a stable cart anchor; a subsequent order gets a different anchor.
+  // Keep an already persisted key across retries after a failed checkout.
+  result.request.client_request_id = result.draft.request_id =
+   conversation?.draft?.request_id || await stableCheckoutRequestId({
+    organizationId:org,contactKey:contact,sessionId:conversation?.id,
+    checkoutAnchor:conversation?.last_incoming_id
+   });
   // Idempotency is delegated to the canonical public checkout. Revalidate all
   // prices, channels, availability and delivery fees there (never trust model state).
   try{
