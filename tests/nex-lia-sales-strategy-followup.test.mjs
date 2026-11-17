@@ -55,12 +55,12 @@ const timeAgo=minutes=>new Date(now-minutes*60000).toISOString();
 const waiting=()=>({
  session:{id:"sid-a",organization_id:"tenant-a",channel:"whatsapp",status:"open",stage:"product",
   last_incoming_id:"inbound-a",last_sent_incoming_id:"inbound-a",last_message_at:timeAgo(16),
-  last_sent_at:timeAgo(15),draft:{menu_link_shared:true,cart:[]}},
+  last_sent_at:timeAgo(5),contact_phone:"5598987654321",draft:{menu_link_shared:true,menu_link_intent_at:timeAgo(18),cart:[]}},
  connection:{status:"connected",automation_mode:"live"},
  profile:{rules:[{id:"nex_link_followup",active:true}]},
  store,expectedIncomingId:"inbound-a",now
 });
-test("retomada é única, após 15 minutos e só com opt-in, sem pedido iniciado",()=>{
+test("retomada é única, após 5 minutos e só com opt-in, sem pedido iniciado",()=>{
  const ok=waiting();assert.equal(isFollowupEnabled(ok.profile),true);
  assert.deepEqual(followupEligibility(ok),{eligible:true,reason:"READY"});
  const variants=[
@@ -69,7 +69,7 @@ test("retomada é única, após 15 minutos e só com opt-in, sem pedido iniciado
   [{session:{...ok.session,draft:{...ok.session.draft,followup_sent_for:"inbound-a"}}},"FOLLOWUP_NOT_APPLICABLE"],
   [{session:{...ok.session,draft:{...ok.session.draft,followup_opt_out:true}}},"FOLLOWUP_NOT_APPLICABLE"],
   [{expectedIncomingId:"inbound-b"},"NEWER_CUSTOMER_MESSAGE"],
-  [{session:{...ok.session,last_message_at:timeAgo(4)}},"TOO_EARLY"],
+  [{session:{...ok.session,last_message_at:timeAgo(4.5)}},"TOO_EARLY"],
   [{session:{...ok.session,last_message_at:timeAgo(25*60)}},"OUTSIDE_CUSTOMER_WINDOW"],
   [{connection:{status:"connected",automation_mode:"off"}},"AUTOMATION_OFF"],
   [{store:{...store,is_open:false}},"STORE_CLOSED"]
@@ -83,7 +83,7 @@ test("horário local e janela de 24 horas impedem abordagens inconvenientes",()=
  const late=Date.UTC(2026,10,18,1,0); // 22:00 in Fortaleza
  const vars=waiting();
  vars.now=late;vars.session.last_message_at=new Date(late-16*60000).toISOString();
- vars.session.last_sent_at=new Date(late-15*60000).toISOString();
+ vars.session.last_sent_at=new Date(late-5*60000).toISOString();
  assert.equal(followupEligibility(vars).reason,"OUTSIDE_BUSINESS_HOURS");
  assert.match(politeFollowUp({store}),/Conseguiu finalizar sua escolha pelo link do nosso cardápio/);
  assert.match(politeFollowUp({store}),/montar seu pedido.*WhatsApp/);
@@ -94,11 +94,13 @@ test("workflow validado usa wait durável e função protegida, sem envio em mas
  assert.equal(workflow.trigger.config.trigger_type,"entity");
  assert.equal(workflow.trigger.config.entity_name,"NexCommerceSession");
  assert.match(workflow.trigger.condition,/stage == "product"/);
- assert.equal(workflow.definition.do[0].wait_for_customer.wait,"PT15M");
+ assert.equal(workflow.definition.do[0].wait_for_customer.wait,"PT5M");
  assert.equal(workflow.definition.do[1].offer_help.with.function_name,"nexWhatsAppCommerce");
  const handler=fs.readFileSync("base44/functions/nexWhatsAppCommerce/entry.ts","utf8");
  assert.match(handler,/if\(user\.role!=="admin"\)return error\("FORBIDDEN",403\)/);
  assert.match(handler,/followupEligibility\(/);
+ assert.match(handler,/customerOrdersSince\(/);
+ assert.match(handler,/lookupCustomerOrders\(/);
  assert.match(handler,/followup_sent_for:expected/);
  assert.match(handler,/SESSION_CHANGED/);
  assert.match(handler,/if\(conn\.automation_mode==="test"&&!matchesTestPhone/);
