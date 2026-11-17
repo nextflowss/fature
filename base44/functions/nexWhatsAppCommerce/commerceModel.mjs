@@ -135,10 +135,10 @@ export function presentGroup(group,profile={}){
  const min=Number(group.min_select??0),max=Number(group.max_select??1);
  if(expressiveStyle(profile)&&opts.length===2&&min===1&&max===1){
   const option=o=>"*"+o.name+"*"+(Number(o.price)>0?" (+"+money(o.price)+")":"");
-  return "Qual desses sabores você prefere, meu bem? 💕\n"+option(opts[0])+" ou "+option(opts[1])+"?";
+  return "Qual sabor você prefere?\n"+option(opts[0])+" ou "+option(opts[1])+"?";
  }
  if(expressiveStyle(profile)&&opts.length>2){
-  return "Me conta qual opção te conquistou! 😍\n*"+group.name+"*\n"+opts.map(o=>"• "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join("\n")+(min===0?"\nPode falar *sem extras* se preferir.":"");
+  return "Qual opção você prefere?\n*"+group.name+"*\n"+opts.map(o=>"• "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join("\n")+(min===0?"\nSe preferir, responda *sem extras*.":"");
  }
  return line(["*"+group.name+"* (escolha "+min+(max!==min?" a "+max:"")+"):",
   ...opts.map((o,i)=>(i+1)+". "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")),
@@ -213,7 +213,7 @@ function productOrFeeQuestion(input,ctx){
  if(askingAvailability){
   const mentioned=findRequestedProducts(input,ctx.products);
   const found=mentioned.length?ctx.products.find(p=>String(p.id)===mentioned[0].product_id):findProduct(input,ctx.products);
-  if(found)return (ctx.profile?.tone==="casual"?"Temos sim, meu bem! 💖 ":"Temos no cardápio: ")+
+  if(found)return (ctx.profile?.tone==="casual"?"Temos sim! ":"Temos no cardápio: ")+
    "*"+found.name+"* por "+money(found.price)+". Se quiser, me diga a quantidade que eu anoto pra você.";
   return "Qual produto você quer consultar? Posso conferir no cardápio pra você.";
  }
