@@ -169,7 +169,11 @@ function cartText(draft,ctx){
 function findZone(text,zones){
  const t=normalizeText(text);
  if(/^\d{1,2}$/.test(t))return zones[Number(t)-1]||null;
- return zones.find(z=>normalizeText(z.name)===t)||null;
+ const exact=zones.find(z=>normalizeText(z.name)===t);
+ if(exact)return exact;
+ if(t.length<4)return null;
+ const partial=zones.filter(z=>normalizeText(z.name).includes(t));
+ return partial.length===1?partial[0]:null;
 }
 function paymentMethods(store){
  const entries=Array.isArray(store.payment_methods)?store.payment_methods:[];
@@ -202,9 +206,17 @@ function productOrFeeQuestion(input,ctx){
  const txt=normalizeText(input);
  if(!txt||txt.length>320)return "";
  const askingPrice=/\b(quanto custa|qual o preco|preco do|preco da|valor do|valor da|qual valor|preco de|valor de)\b/.test(txt);
+ const askingAvailability=/^(tem|voces tem|voce tem|ainda tem|tem hoje|vende|voces vendem)\b/.test(txt);
  const askingFee=/\b(taxa|frete|entrega pro|entrega para|quanto e a entrega|quanto custa a entrega)\b/.test(txt);
  const askingPay=/\b(formas? de pagamento|aceita pix|aceita dinheiro|aceita cartao|pagar no pix|pagar no cartao)\b/.test(txt);
  const askingHours=/\b(horarios?|abre|fecha|funcionamento)\b/.test(txt);
+ if(askingAvailability){
+  const mentioned=findRequestedProducts(input,ctx.products);
+  const found=mentioned.length?ctx.products.find(p=>String(p.id)===mentioned[0].product_id):findProduct(input,ctx.products);
+  if(found)return (ctx.profile?.tone==="casual"?"Temos sim, meu bem! 💖 ":"Temos no cardápio: ")+
+   "*"+found.name+"* por "+money(found.price)+". Se quiser, me diga a quantidade que eu anoto pra você.";
+  return "Qual produto você quer consultar? Posso conferir no cardápio pra você.";
+ }
  if(askingPrice){
   const product=findProduct(input,ctx.products);
   if(!product)return "Me diga o nome do produto que deseja consultar; vou conferir no cardápio.";
