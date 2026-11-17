@@ -1,7 +1,8 @@
 // Authenticated preview + verified UAZAPI inbound receiver.
 // NO untrusted request may select a tenant and invoke service-role operations.
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
-import {nextCommerceTurn,freshDraft,publicCatalog,shouldUseOpenAI} from "./commerceModel.mjs";
+import {nextCommerceTurn,freshDraft,publicCatalog,shouldUseOpenAI,quoteDraft} from "./commerceModel.mjs";
+import {confirmedOrderMessage} from "./salesPlaybook.mjs";
 import {requestOpenAI,hasApiKey,configuredModel} from "./openaiClient.mjs";
 import {nexBusinessContext,instructionsForNex} from "./openaiPrompt.mjs";
 import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
@@ -150,10 +151,16 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
    const processed=await b44.asServiceRole.functions.invoke("createNativeOrder",result.request);
    const response=processed?.data||processed;
    if(!response?.ok||!response.order_id)throw new Error(response?.error||"ORDER_NOT_CONFIRMED");
+   // Compose the WhatsApp comanda only AFTER createNativeOrder returns an id.
+   // The backend status is authoritative: received != preparing.
+   try{
+    result.reply=confirmedOrderMessage(result.draft,{...ctx,quote:quoteDraft},response);
+   }catch{
+    result.reply="✅ *Pedido registrado!*\nComanda #"+String(response.order_number||response.order_id).slice(-10)+
+     "\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
+     "\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
+   }
    result.stage="done";result.draft=freshDraft();
-   result.reply="✅ *Pedido recebido!*\nNúmero #"+String(response.order_number||response.order_id).slice(-10)+
-    "\nValor: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
-    "\nPagamento pendente. A loja vai acompanhar o preparo pelo Next Delivery.";
   }catch(failure){
    result.stage="review";
    result.reply="Não consegui confirmar o pedido no sistema agora. Não considere a compra registrada.\n"+
