@@ -1,7 +1,7 @@
 /// <reference path="./functions.d.ts" />
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { manageKitchen } from '@/functions/manageKitchen';
+import { base44 } from '@/api/base44Client';
 
 export default function useKitchenActions(organization) {
   const client = useQueryClient();
@@ -12,7 +12,7 @@ export default function useKitchenActions(organization) {
     if (lock.current) return false;
     lock.current = true; setBusy(ticket.key); setError('');
     try {
-      const response = await manageKitchen({ action: ticket.status === 'pending' ? 'dispatch' : 'advance', source: ticket.source, id: ticket.recordId, organization_id: organization, batch_id: ticket.batchId, expected_status: ticket.status });
+      const response = await base44.functions.invoke('manageKitchen', { action: ticket.status === 'pending' ? 'dispatch' : 'advance', source: ticket.source, id: ticket.recordId, organization_id: organization, batch_id: ticket.batchId, expected_status: ticket.status });
       if (!response.data?.ok) throw new Error(response.data?.error || 'Não foi possível salvar.');
       await Promise.all([client.invalidateQueries({ queryKey: ['kitchen', organization] }), client.invalidateQueries({ queryKey: ['native-orders', organization] }), client.invalidateQueries({ queryKey: ['pos-tables', organization] })]);
       return true;
