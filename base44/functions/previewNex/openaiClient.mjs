@@ -4,8 +4,8 @@ export const DEFAULT_OPENAI_MODEL = "gpt-4.1-mini";
 const API_URL = "https://api.openai.com/v1/responses";
 
 export class NexOpenAIError extends Error {
- constructor(code, message, status = 503) {
-  super(message); this.name = "NexOpenAIError"; this.code = code; this.status = status;
+ constructor(code, message, status = 503, diagnostic = "") {
+  super(message); this.name = "NexOpenAIError"; this.code = code; this.status = status; this.diagnostic = diagnostic;
  }
 }
 
@@ -16,6 +16,17 @@ export function configuredModel(value) {
  return /^[a-zA-Z0-9._-]{3,80}$/.test(model) ? model : DEFAULT_OPENAI_MODEL;
 }
 export const hasApiKey = value => /^sk-[A-Za-z0-9_-]{12,}$/.test(String(value || "").trim());
+// Only emit an allowlisted category, never the raw exception, URL, key or request.
+export function safeTransportDiagnostic(error) {
+ const code=String(error?.cause?.code||error?.code||"").toUpperCase();
+ if(["ENOTFOUND","EAI_AGAIN"].includes(code))return "DNS";
+ if(["ECONNREFUSED","ECONNRESET","ENETUNREACH","EHOSTUNREACH","ETIMEDOUT"].includes(code))return "CONNECTIVITY";
+ if(["CERT_HAS_EXPIRED","UNABLE_TO_VERIFY_LEAF_SIGNATURE","ERR_TLS_CERT_ALTNAME_INVALID"].includes(code))return "TLS";
+ const detail=String(error?.message||"").toLowerCase();
+ if(/(?:invalid|illegal|forbidden).{0,90}(?:header|character)|(?:header|character).{0,90}(?:invalid|illegal)/.test(detail))return "INVALID_HEADER";
+ if(/abortsignal|abortcontroller|signal.{0,30}not supported/.test(detail))return "UNSUPPORTED_SIGNAL";
+ return "UNCLASSIFIED";
+}
 export function extractResponseText(payload) {
  const outputs = Array.isArray(payload?.output) ? payload.output : [];
  const texts = [];
@@ -49,7 +60,8 @@ export function providerError(status, code = "") {
  return new NexOpenAIError("OPENAI_ERROR", "Não foi possível gerar a resposta pela OpenAI.");
 }
 export async function requestOpenAI({ key, model, instructions, history = [], message, maxOutputTokens = 350, fetchImpl = fetch }) {
- if (!hasApiKey(key)) throw new NexOpenAIError("OPENAI_NOT_CONFIGURED",
+ const apiKey=String(key??"").trim();
+ if (!hasApiKey(apiKey)) throw new NexOpenAIError("OPENAI_NOT_CONFIGURED",
   "O administrador precisa configurar a chave de integração NEXTDELIVERY_OPENAI_API_KEY nas configurações seguras do Next Delivery.");
  const system = String(instructions || "").trim().slice(0,12000);
  const userText = String(message || "").trim().slice(0,1500);
@@ -63,18 +75,24 @@ export async function requestOpenAI({ key, model, instructions, history = [], me
   max_output_tokens:Math.min(700,Math.max(80,Number(maxOutputTokens)||350))
  };
  let response;
+ // AbortController is supported by Deno and avoids depending on the optional
+ // AbortSignal.timeout static function in hosted backend runtimes.
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),18000);
  try {
   response = await fetchImpl(API_URL, {
    method:"POST",
-   headers:{"content-type":"application/json",authorization:"Bearer "+key},
+   headers:{"content-type":"application/json",authorization:"Bearer "+apiKey},
    body:JSON.stringify(body),
    redirect:"error",
-   signal:AbortSignal.timeout(18000)
+   signal:controller.signal
   });
  } catch(e) {
-  if (e?.name === "TimeoutError" || e?.name === "AbortError")
+  if (controller.signal.aborted || e?.name === "TimeoutError" || e?.name === "AbortError")
    throw new NexOpenAIError("OPENAI_TIMEOUT","A OpenAI demorou para responder. Tente novamente.");
-  throw new NexOpenAIError("OPENAI_NETWORK","Não foi possível conectar à OpenAI agora.");
+  throw new NexOpenAIError("OPENAI_NETWORK","Não foi possível conectar à OpenAI agora.",503,safeTransportDiagnostic(e));
+ } finally {
+  clearTimeout(timer);
  }
  if (!response?.ok) {
   let reason="";
