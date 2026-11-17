@@ -37,8 +37,8 @@ export function storeWelcome({store={},profile={},products=[],categories=[]}={})
  const brief=storeSalesBrief({store,profile,products,categories});
  const agent=clip(profile.display_name||"Lia",36);
  const intro=clip(profile.greeting,230)||"Olá! 😊 Eu sou a *"+agent+"*, assistente virtual da *"+brief.name+"*.";
- const catalogName=brief.vertical==="services"?"serviços":brief.vertical==="retail"?"catálogo":"cardápio";
- const lead=brief.menuUrl?"📲 *Veja nossas opções e faça seu pedido pelo "+catalogName+":*\n"+brief.menuUrl:"";
+ const headline=brief.vertical==="services"?"Conheça nossos serviços":brief.vertical==="retail"?"Confira nosso catálogo":"Veja nossas opções e faça seu pedido pelo cardápio";
+ const lead=brief.menuUrl?"📲 *"+headline+":*\n"+brief.menuUrl:"";
  const teasers=products.filter(positive)
   .filter(p=>Number.isFinite(Number(p.price))&&Number(p.price)>=0)
   .sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||
@@ -55,10 +55,15 @@ export function storeWelcome({store={},profile={},products=[],categories=[]}={})
 }
 export function politeFollowUp({store={}}={}){
  const link=storeMenuUrl(store);
+ const vertical=store.business_vertical||"food";
+ const noun=vertical==="services"?"serviços":vertical==="retail"?"catálogo":"cardápio";
+ const request=vertical==="services"?"me contar o serviço que procura e solicitar atendimento por aqui":
+  vertical==="retail"?"escolher os produtos e fazer o pedido aqui no WhatsApp":
+  "montar seu pedido por aqui mesmo, no WhatsApp";
  return [
-  "Oi! 😊 Conseguiu acessar nosso cardápio?",
-  "Se ainda estiver escolhendo ou tiver alguma dificuldade, posso montar seu pedido por aqui mesmo, no WhatsApp.",
+  "Oi! 😊 Conseguiu finalizar sua escolha pelo link do nosso "+noun+"?",
+  "Se tiver alguma dificuldade ou preferir, posso ajudar a "+request+".",
   link?"O link continua aqui: "+link:"",
-  "É só me dizer o que gostaria de pedir."
+  vertical==="services"?"É só me contar qual serviço deseja.":"É só me dizer o que gostaria de pedir."
  ].filter(Boolean).join("\n\n");
 }
