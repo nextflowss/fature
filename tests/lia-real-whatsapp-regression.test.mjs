@@ -29,14 +29,13 @@ test("texto do cliente com dois produtos não perde coxinha nem suco",()=>{
  const recognized=findRequestedProducts(text,products);
  assert.deepEqual(recognized.map(x=>x.product_id),["co","su"]);
  let r=step({stage:"product",draft:freshDraft()},text);
- assert.equal(r.stage,"complement");
- assert.equal(r.draft.pending.product_id,"co");
- assert.deepEqual(r.draft.queued_products.map(x=>x.product_id),["su"]);
- assert.match(r.reply,/coxinha/i);
- r=step(state(r),"frango");
  assert.equal(r.stage,"complement_pair");
- assert.equal(r.draft.cart[0].product_id,"co");
- r=step(state(r),"goiaba com leite");
+ assert.equal(r.draft.pending.product_id,"su");
+ assert.deepEqual(r.draft.cart.map(x=>x.product_id),["co"]);
+ assert.deepEqual(r.draft.pending.selections[0].option_ids,["su-goiaba"]);
+ assert.match(r.reply,/goiaba/i);
+ assert.match(r.reply,/com leite|sem leite/i);
+ r=step(state(r),"com leite");
  assert.equal(r.stage,"cart");
  assert.deepEqual(r.draft.cart.map(x=>x.product_id),["co","su"]);
  assert.deepEqual(r.draft.cart[0].selections[0].option_ids,["co-frango"]);
@@ -81,6 +80,7 @@ test("o prompt skill descreve memória, objeções, múltiplos itens e proíbe f
  assert.match(prompt,/n[aã]o.*adicionar/i);
  assert.match(prompt,/confirmar|confirmação/i);
  const skill=fs.readFileSync("base44/functions/nexWhatsAppCommerce/salesConversationSkill.mjs","utf8");
+ assert.equal(skill,fs.readFileSync("base44/functions/previewNex/salesConversationSkill.mjs","utf8"));
  assert.match(skill,/finaliza/);
  assert.match(skill,/frango|coxinha/i);
  assert.match(skill,/goiaba/i);
