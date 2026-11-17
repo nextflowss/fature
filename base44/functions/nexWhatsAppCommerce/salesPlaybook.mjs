@@ -33,20 +33,18 @@ export function crossSellSuggestions(draft,ctx){
 }
 export function crossSellPrompt(offer,profile={}){
  const {beverage,dessert,other}=offer;
- if(profile.tone==="casual"&&beverage&&dessert)return "Para acompanhar, posso sugerir *"+beverage.name+"* ("+money(beverage.price)+") e *"+dessert.name+"* ("+money(dessert.price)+")?\nVocê prefere *a bebida*, *a sobremesa*, *os dois* ou *sem extras*?";
- if(profile.tone==="casual"){
-  const item=beverage||dessert||other;
-  return item?"Gostaria de acrescentar *"+item.name+"* ("+money(item.price)+") para acompanhar? Se preferir, pode dizer *não*.":"";
- }
- if(beverage&&dessert)return "Para acompanhar, que tal *"+beverage.name+"* ("+money(beverage.price)+
-  ") e *"+dessert.name+"* ("+money(dessert.price)+
-  ")?\n*1* Bebida · *2* Sobremesa · *3* Os dois · *0* Seguir sem extras.";
- const single=beverage||dessert||other;
- return single?"Que tal acrescentar *"+single.name+"* ("+money(single.price)+")? Responda *sim* ou *não*.":"";
+ const emoji=profile.use_emojis===false?"":" 😊";
+ if(beverage&&dessert)return "Para acompanhar, posso sugerir *"+beverage.name+"* ("+money(beverage.price)+
+  ") e *"+dessert.name+"* ("+money(dessert.price)+")?"+emoji+
+  "\n\nVocê prefere *a bebida*, *a sobremesa*, *os dois* ou seguimos *sem adicionais*?";
+ const item=beverage||dessert||other;
+ return item?"Quer acrescentar *"+item.name+"* ("+money(item.price)+") para acompanhar?"+emoji+
+  "\nSe não quiser, é só me dizer *sem adicionais*.":"";
 }
+
 export function selectCrossSell(text,offer){
  const t=normalized(text);
- if(/^(0|nao|n|sem|dispenso|sem extras|nao obrigado|agora nao|pular|seguir)$/.test(t))return [];
+ if(/^(0|nao|n|sem|dispenso|sem extras|sem adicionais|nao obrigado|agora nao|pular|seguir|pode fechar)$/.test(t))return [];
  const a=offer.beverage,b=offer.dessert,c=offer.other;
  if(a&&b){
   if(/^(3|os dois|ambos|os 2|bebida e sobremesa|quero os dois|pode botar os dois)$/.test(t))return [a,b];
@@ -92,27 +90,30 @@ export function parseFlavorMilk(text,groups){
 }
 export function confirmedOrderMessage(draft,ctx,created){
  const quote=ctx.quote(draft,ctx);
- const status=created?.status==="preparing"?"✅ *Pedido aceito e em preparação!*":
-  "✅ *Pedido registrado! Aguardando aceite da loja.*";
+ const preparing=created?.status==="preparing";
+ const status=preparing?"✅ *Pedido aceito! Já está em preparação.*":
+  "✅ *Pedido registrado com sucesso!*";
  const details=quote.items.map(item=>{
   const extras=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
-  return item.quantity+"x "+item.name+(extras.length?" ("+extras.join(", ")+")":"")+" — "+money(item.total);
+  return "• *"+item.quantity+"x "+item.name+"*"+(extras.length?"\n  "+extras.join(", "):"")+" — "+money(item.total);
  });
  const channel=draft.channel==="delivery"?
-  "Entrega: "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
-  "Retirada na loja"+(ctx.store?.address_street?", "+ctx.store.address_street+", "+ctx.store.address_number:"");
+  "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
+  "🏪 *Retirada:* na loja"+(ctx.store?.address_street?", "+ctx.store.address_street+", "+(ctx.store.address_number||""):"");
  const total=Number(created?.total);
  const finalTotal=Number.isFinite(total)&&total>=0?total:quote.total;
  return [
-  status,"*Comanda #"+String(created?.order_number||created?.order_id||"").slice(-10)+"*",
-  ...details,
-  "Subtotal: "+money(quote.subtotal),
-  "Entrega: "+money(quote.fee||0),
+  status,
+  "🧾 *Comanda #"+String(created?.order_number||created?.order_id||"").slice(-10)+"*",
+  "",...details,"",
+  "*Subtotal:* "+money(quote.subtotal),
+  "*Entrega:* "+money(quote.fee||0),
   "*Total: "+money(finalTotal)+"*",
-  channel,"Cliente: "+draft.name,"Pagamento: "+draft.payment+
-   (draft.payment==="Dinheiro"&&draft.change_for?" (troco para "+money(draft.change_for)+")":""),
-  created?.estimated_delivery_time?"Previsão informada pela loja: "+String(created.estimated_delivery_time).slice(0,60):"",
+  "",channel,"*Nome:* "+draft.name,
+  "*Pagamento:* "+draft.payment+(draft.payment==="Dinheiro"&&draft.change_for?" (troco para "+money(draft.change_for)+")":""),
+  created?.estimated_delivery_time?"*Previsão informada pela loja:* "+String(created.estimated_delivery_time).slice(0,60):"",
+  preparing?"🍽️ Seu pedido já foi aceito pela equipe.":"⏳ Aguardando o aceite da loja para iniciar o preparo.",
   "Pagamento ainda não confirmado.",
-  ctx.profile?.tone==="casual"?"Obrigada pelo pedido!":""
- ].filter(Boolean).join("\n");
+  "Obrigada pela preferência! 😊"
+ ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
 }
