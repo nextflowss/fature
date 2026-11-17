@@ -463,7 +463,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   const available=paymentMethods(ctx.store);
   if(mode==="live"&&!available.includes(d.payment))return commit("A forma de pagamento foi alterada; escolha outra antes de prosseguir.","payment");
   if(d.payment==="Dinheiro"&&d.change_for>0&&d.change_for<priced.total)return commit("O valor para troco não cobre o total atualizado.","change");
-  if(mode!=="live")return {stage:"done",draft:freshDraft(),shouldCreate:false,reply:"✅ *Comanda simulada!*\n"+cartText(d,ctx)+"\nEntrega: "+(priced.fee===null?"a confirmar":money(priced.fee))+"\n*Total: "+(priced.total===null?"a confirmar":money(priced.total))+"*\n"+(d.channel==="delivery"?"Destino: "+d.street+", "+d.number+" — "+d.district:"Retirada no balcão")+"\nPagamento: "+d.payment+"\n*Teste concluído, sem venda ou cobrança real.*"};
+  if(mode!=="live")return {stage:"done",draft:freshDraft(),shouldCreate:false,reply:"✅ *Comanda simulada!*\n"+cartText(d,ctx)+"\nEntrega: "+(priced.fee===null?"a confirmar":money(priced.fee))+"\n*Total: "+(priced.total===null?"a confirmar":money(priced.total))+"*\n"+(d.channel==="delivery"?"Destino: "+d.street+", "+d.number+" — "+d.district:"Retirada no balcão")+"\nPagamento: "+d.payment+"\n*Teste simulado concluído, sem venda ou cobrança real.*"};
   if(!d.request_id)d.request_id=crypto.randomUUID();
   return {stage:"submitting",draft:d,shouldCreate:true,reply:"Registrando seu pedido... Confirmação pendente.",request:{
    slug:ctx.store.public_slug||ctx.store.slug,customer_name:d.name,customer_phone:clean(rawContext.phone,15),
