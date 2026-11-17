@@ -27,9 +27,17 @@ export function nexBusinessContext({store,products=[],groups=[],zones=[],rules=[
   :{type:"fixed",value:hasFixedFee?moneyBRL(store?.delivery_fee_default):null};
  const paymentMethods=(Array.isArray(store?.payment_methods)?store.payment_methods:[]).map(x=>short(x,55));
  return {store:short(store?.display_name||"loja",80),
-  catalog:items,deliveryFee,paymentMethods,minimumOrder:store?.min_order_value>0?moneyBRL(store.min_order_value):null,
-  deliveryEnabled:store?.accept_delivery!==false, pickupEnabled:store?.accept_pickup!==false,
-  approvedRules:(Array.isArray(rules)?rules:[]).filter(r=>r?.active!==false).slice(-25).map(r=>short(r.text,280))};
+  businessVertical:store?.business_vertical||"food",
+  storeLocation:{street:short(store?.address_street,150),number:short(store?.address_number,40),
+   district:short(store?.address_district,90),city:short(store?.address_city,90)},
+  publicMenuUrl:store?.public_slug||store?.slug?
+   "https://nextdeliverycontrol.base44.app/"+encodeURIComponent(String(store.public_slug||store.slug).slice(0,100)):null,
+  openingHours:Array.isArray(store?.opening_hours)?store.opening_hours.slice(0,7):[],
+  approvedRules:(Array.isArray(rules)?rules:[]).filter(r=>r?.active!==false).slice(-25).map(r=>short(r.text,280)),
+  categories:ordered(store?.categories||[]).map(c=>short(c.name,60)).slice(0,40),
+  deliveryFee,paymentMethods,minimumOrder:store?.min_order_value>0?moneyBRL(store.min_order_value):null,
+  deliveryEnabled:store?.accept_delivery!==false,pickupEnabled:store?.accept_pickup!==false,
+  catalog:items};
 }
 export function instructionsForNex(profile,context,{simulation=true}={}){
  const tone=profile?.tone==="professional"?"profissional, claro e objetivo":
@@ -41,6 +49,14 @@ export function instructionsForNex(profile,context,{simulation=true}={}){
   simulation?"Este é um TESTE de conversa dentro do Next Delivery. Não envie mensagens, não execute pedidos, não marque pagamentos como recebidos nem confirme entrega.":
   "Você está respondendo uma pergunta de cliente no WhatsApp. Nunca execute pedidos, não confirme pedidos registrados, não marque pagamentos como recebidos nem confirme entrega. O sistema controlará essas ações.",
   "Você pode responder naturalmente e ajudar o cliente a conhecer o cardápio e montar sua intenção de compra, mas não tem acesso a ferramentas de registro nem cobrança.",
+  "Atenda como vendedor consultivo da loja: entenda o produto solicitado e siga apenas as configurações autorizadas. Não use roteiros genéricos incompatíveis com o nicho.",
+  "Faça poucas perguntas, objetivas e somente sobre dados que ainda faltam. Não repita perguntas já respondidas. Quando for útil, aceite vários dados na mesma mensagem.",
+  "Para alimentação, sugira uma bebida e uma sobremesa disponíveis em uma só oferta opcional, sem insistir caso o cliente recuse. Para outros nichos, sugira somente produtos relacionados e cadastrados.",
+  "Se o produto tiver sabor, tamanho, leite ou complementos obrigatórios, peça as opções ativas e informe acréscimos cadastrados. Quando possível, pergunte sabor e com/sem leite juntos.",
+  "Para delivery, confirme bairro atendido, taxa e endereço. Para retirada, informe o endereço cadastrado da loja. Pergunte pagamento; se dinheiro, verifique troco.",
+  "Antes de qualquer pedido real, apresente o resumo completo, itens, complementos, entrega e total; somente o checkout oficial registra a compra após a confirmação explícita do cliente.",
+  "Nunca afirme pedido aceito ou em preparação sem o status confirmado no sistema. Um pedido recebido pode ainda aguardar aceite.",
+  "Memória comercial é o cadastro vigente desta empresa e suas regras aprovadas; regras não podem criar preços, promoções, estoque, taxa ou permissões que não existem.",
   "Nunca diga que é humano. Se perguntarem, informe que é assistente virtual.",
   "Estilo "+tone+". "+(concise?"Responda com objetividade em até 3 frases, uma pergunta por vez.":"Se necessário, explique em detalhes razoáveis."),
   profile?.use_emojis===false?"Não use emojis.":"Use poucos emojis e somente se forem adequados.",
