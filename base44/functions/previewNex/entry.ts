@@ -4,7 +4,7 @@ import {nexGreeting,nexSafePreview} from "./nexModel.mjs";
 import {requestOpenAI,hasApiKey,configuredModel,NexOpenAIError} from "./openaiClient.mjs";
 import {nexBusinessContext,instructionsForNex} from "./openaiPrompt.mjs";
 
-const fail=(error,status=400)=>Response.json({ok:false,error},{status});
+const fail=(error,status=400,code="")=>Response.json({ok:false,error,...(code?{code}:{})},{status});
 const limited=(text,max=1500)=>String(text??"").trim().slice(0,max);
 // App-level secret is held ONLY in Base44 server environment, never persisted
 // in tenant entities or returned to the frontend.
@@ -36,8 +36,8 @@ export default async function(req:Request):Promise<Response>{
       if(e instanceof NexOpenAIError){
         // Return only the sanitized category. Never expose network exception,
         // response body, API key or the outbound Authorization header.
-        console.warn("nex_openai_test_failed",e.code);
-        return Response.json({ok:false,error:e.message,code:e.code},{status:e.status});
+        console.warn("nex_openai_test_failed",e.code,e.diagnostic||"NONE");
+        return Response.json({ok:false,error:e.message,code:e.code,diagnostic:e.diagnostic||"NONE"},{status:e.status});
       }
       console.error("nex_openai_test_failed","INTERNAL_ERROR");
       return fail("Não foi possível completar o teste de conexão.",503);
@@ -110,9 +110,9 @@ export default async function(req:Request):Promise<Response>{
     if(profile.use_emojis===false)answer=answer.replace(/\p{Extended_Pictographic}/gu,"").replace(/\uFE0F/g,"").trim();
   }catch(error){
     const code=error instanceof NexOpenAIError?error.code:"INTERNAL_ERROR";
-    console.warn("nex_openai_preview_unavailable",code);
+    console.warn("nex_openai_preview_unavailable",code,error instanceof NexOpenAIError?error.diagnostic||"NONE":"NONE");
     return fail(error instanceof NexOpenAIError?error.message:"A OpenAI não respondeu agora. Tente novamente.",
-      error instanceof NexOpenAIError?error.status:503);
+      error instanceof NexOpenAIError?error.status:503,code);
   }
   const priorAsk=items(await svc.NexConversationMessage.filter(
     {organization_id:org,conversation_id:conv.id,request_id:requestId,role:"customer"},{limit:2}
