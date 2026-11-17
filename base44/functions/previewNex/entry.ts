@@ -36,7 +36,8 @@ export default async function(req:Request):Promise<Response>{
       if(e instanceof NexOpenAIError){
         // Return only the sanitized category. Never expose network exception,
         // response body, API key or the outbound Authorization header.
-        console.warn("nex_openai_test_failed",e.code,e.diagnostic||"NONE");
+        console.warn("nex_openai_test_failed",e.code);
+        if(e.diagnostic)console.info("nex_openai_transport_category",e.diagnostic);
         return Response.json({ok:false,error:e.message,code:e.code,diagnostic:e.diagnostic||"NONE"},{status:e.status});
       }
       console.error("nex_openai_test_failed","INTERNAL_ERROR");
