@@ -8,7 +8,7 @@ const available = p => p?.active!==false && p?.available!==false
  && (p?.stock_enabled!==true || Number(p.stock_quantity||0)>0);
 const ordered=(rows)=>[...(Array.isArray(rows)?rows:[])].sort((a,b)=>
  Number(a.sort_order||0)-Number(b.sort_order||0));
-export function nexBusinessContext({store,products=[],groups=[],zones=[],rules=[]}){
+export function nexBusinessContext({store,products=[],groups=[],zones=[],categories=[],rules=[]}){
  const list=ordered(products).filter(available).slice(0,50);
  const activeGroups=ordered(groups).filter(g=>g?.active!==false&&(!g.paused_until||Date.parse(g.paused_until)<=Date.now()));
  const items=list.map(p=>{
@@ -34,7 +34,7 @@ export function nexBusinessContext({store,products=[],groups=[],zones=[],rules=[
    "https://nextdeliverycontrol.base44.app/"+encodeURIComponent(String(store.public_slug||store.slug).slice(0,100)):null,
   openingHours:Array.isArray(store?.opening_hours)?store.opening_hours.slice(0,7):[],
   approvedRules:(Array.isArray(rules)?rules:[]).filter(r=>r?.active!==false).slice(-25).map(r=>short(r.text,280)),
-  categories:ordered(store?.categories||[]).map(c=>short(c.name,60)).slice(0,40),
+  categories:ordered(categories).filter(c=>c.active!==false).map(c=>short(c.name,60)).slice(0,40),
   deliveryFee,paymentMethods,minimumOrder:store?.min_order_value>0?moneyBRL(store.min_order_value):null,
   deliveryEnabled:store?.accept_delivery!==false,pickupEnabled:store?.accept_pickup!==false,
   catalog:items};
