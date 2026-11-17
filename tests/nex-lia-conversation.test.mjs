@@ -101,3 +101,21 @@ test("simulador transforma asterisco do WhatsApp em negrito Markdown seguro",()=
  assert.match(view,/whatsappToMarkdown\(text\)/);
  assert.doesNotMatch(view,/dangerouslySetInnerHTML/);
 });
+
+test("Lia responde se tem coxinha, sem lançar item a partir de uma pergunta",()=>{
+ const {last}=play(["Tem coxinha hoje?"]);
+ assert.equal(last.stage,"product");
+ assert.equal(last.shouldCreate,false);
+ assert.equal(last.draft.cart.length,0);
+ assert.match(last.reply,/Temos sim, meu bem/);
+ assert.match(last.reply,/R\$\s?8,00/);
+});
+test("Lia reconhece apelido único de bairro sem mudar a taxa de entrega",()=>{
+ const ctx=fixture();
+ ctx.zones.push({id:"cohab-nova",name:"Santa Maria (Cohab Nova)",fee:4,active:true,sort_order:2});
+ const result=nextCommerceTurn({stage:"zone",draft:{...freshDraft(),channel:"delivery"}},"Cohab Nova",ctx,"test");
+ assert.equal(result.stage,"address");
+ assert.equal(result.draft.zone_id,"cohab-nova");
+ assert.equal(result.draft.district,"Santa Maria (Cohab Nova)");
+ assert.match(result.reply,/R\$\s?4,00/);
+});
