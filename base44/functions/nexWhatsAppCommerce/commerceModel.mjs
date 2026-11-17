@@ -143,17 +143,10 @@ function quote(draft,ctx){
 export function quoteDraft(draft,ctx){return quote(draft,ctx);}
 function cartText(draft,ctx){
  const q=quote(draft,ctx);
- return line([q.items.map(item=>item.quantity+"x "+item.name+" — "+money(item.total)+(item.selected_complements?.length?" (com complementos)":"")).join("\n"),
-  "Subtotal: "+money(q.subtotal)]);
-}
-function suggestUpsell(draft,ctx){
- const inCart=new Set(draft.cart.map(i=>String(i.product_id)));
- const eligible=ctx.products.filter(p=>!inCart.has(String(p.id))&&activeGroups(ctx.groups,p.id).every(g=>Number(g.min_select||0)===0));
- if(!eligible.length)return null;
- const categories=new Map((ctx.categories||[]).map(c=>[String(c.id),normalizeText(c.name)]));
- // Prefer products the manager featured; otherwise a small beverage or dessert.
- const supplementary=eligible.filter(p=>/bebidas|sucos|sobremesas|doces|refrigerantes/.test(categories.get(String(p.category_id))||""));
- return eligible.find(p=>p.featured===true)||supplementary.sort((a,b)=>Number(a.price)-Number(b.price))[0]||null;
+ return line([q.items.map(item=>{
+  const options=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
+  return item.quantity+"x "+item.name+(options.length?" ("+options.join(", ")+")":"")+" — "+money(item.total);
+ }).join("\n"),"Subtotal: "+money(q.subtotal)]);
 }
 function findZone(text,zones){
  const t=normalizeText(text);
@@ -253,6 +246,34 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  const original=clean(incoming,1200);
  const msg=normalizeText(original);
  const commit=(reply,newStage=stage,meta={})=>({reply,stage:newStage,draft:d,shouldCreate:false,...meta});
+ const askChannel=()=>"Entrega ou retirada? Responda *delivery* ou *retirada*.";
+ const finishUpsellQueue=()=>{
+  while(d.upsell_queue.length){
+   const id=d.upsell_queue.shift();
+   const selected=ctx.products.find(p=>String(p.id)===String(id));
+   if(!selected)continue; // It may have become unavailable.
+   d.pending={product_id:String(selected.id),quantity:1,selections:[]};
+   d.complement_index=0;
+   const groups=activeGroups(ctx.groups,selected.id);
+   if(groups.length)return commit("Para *"+selected.name+"*:\n"+
+     (flavorMilkPair(groups)?flavorMilkPrompt(groups):presentGroup(groups[0])),
+     flavorMilkPair(groups)?"complement_pair":"complement");
+   d.cart.push(d.pending);d.pending=null;
+  }
+  d.upsell_return_to_checkout=false;
+  return commit("Perfeito! "+askChannel(),"channel");
+ };
+ const finishPending=()=>{
+  const item=d.pending;
+  if(!item)return commit("Vamos escolher o item novamente.","product");
+  d.cart.push(item);d.pending=null;d.complement_index=0;
+  try{quote(d,ctx);}catch(e){
+   d.cart.pop();
+   return commit("Não consegui validar as opções desse item. Escolha novamente no cardápio.","product");
+  }
+  if(d.upsell_return_to_checkout)return finishUpsellQueue();
+  return commit("Adicionado: "+cartText(d,ctx)+"\nMais algum item? Diga o nome ou envie *finalizar*.","cart");
+ };
  if(!msg)return commit("Pode me enviar sua mensagem em texto? 😊");
  if(/^(cancelar|cancelar pedido|reiniciar|comecar de novo|recomecar|menu inicial)$/.test(msg)){
   return {reply:"Tudo bem, vamos recomeçar.\n"+presentProducts(ctx.products,ctx.profile,ctx.store),stage:"product",draft:freshDraft(),shouldCreate:false};
