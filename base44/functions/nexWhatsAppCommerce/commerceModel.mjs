@@ -302,9 +302,10 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   d.pending={product_id:String(selected.id),quantity,selections:[]};
   d.complement_index=0;
   const associated=activeGroups(ctx.groups,selected.id);
-  if(associated.length)return commit(quantity+"x "+selected.name+"! 👍\n"+presentGroup(associated[0]),"complement");
-  d.cart.push(d.pending);d.pending=null;
-  return commit("Adicionado: "+quantity+"x "+selected.name+".\n"+cartText(d,ctx)+"\nQuer *adicionar* mais produtos ou *finalizar*?","cart");
+  if(associated.length)return commit(quantity+"x "+selected.name+"!\n"+
+    (flavorMilkPair(associated)?flavorMilkPrompt(associated):presentGroup(associated[0])),
+    flavorMilkPair(associated)?"complement_pair":"complement");
+  return finishPending();
  }
  if(stage==="complement"){
   const associated=activeGroups(ctx.groups,d.pending?.product_id);
@@ -315,23 +316,30 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   d.pending.selections.push({group_id:String(g.id),option_ids:parsed.ids});
   d.complement_index+=1;
   if(d.complement_index<associated.length)return commit(presentGroup(associated[d.complement_index]),"complement");
-  const product=ctx.products.find(p=>String(p.id)===d.pending.product_id);
-  d.cart.push(d.pending);d.pending=null;d.complement_index=0;
-  try{quote(d,ctx);}catch(e){d.cart.pop();return commit("Não consegui validar esses complementos: "+String(e.message||"erro")+"\nVamos recomeçar a escolha do produto.","product");}
-  return commit("Adicionado "+product?.name+" com os complementos selecionados.\n"+cartText(d,ctx)+"\nQuer *adicionar* outro produto ou *finalizar*?","cart");
+  return finishPending();
+ }
+ if(stage==="complement_pair"){
+  const associated=activeGroups(ctx.groups,d.pending?.product_id);
+  if(!d.pending||!flavorMilkPair(associated))return commit("Vamos escolher o item novamente.","product");
+  const parsed=parseFlavorMilk(original,associated);
+  if(parsed.error)return commit(parsed.error+"\n"+flavorMilkPrompt(associated),"complement_pair");
+  d.pending.selections.push(...parsed.selections);
+  return finishPending();
  }
  if(stage==="cart"){
   const information=productOrFeeQuestion(original,ctx);
   if(information)return commit(information,"cart");
   if(/\b(finalizar|fechar|concluir|pronto|seguir|continuar|checkout)\b/.test(msg)){
    if(!d.cart.length)return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
-   const upsell=!d.upsell_shown?suggestUpsell(d,ctx):null;
-   d.upsell_shown=true;
-   if(upsell){
-    d.upsell_id=String(upsell.id);
-    return commit("Uma sugestão para acompanhar: *"+upsell.name+"* por "+money(upsell.price)+". Quer adicionar 1 unidade? Responda *sim* ou *não*.","upsell");
+   if(!d.upsell_shown){
+    const offer=crossSellSuggestions(d,ctx);
+    d.upsell_shown=true;
+    if(offer.beverage||offer.dessert||offer.other){
+     d.upsell_offer={beverage_id:offer.beverage?.id||"",dessert_id:offer.dessert?.id||"",other_id:offer.other?.id||""};
+     return commit(crossSellPrompt(offer),"upsell");
+    }
    }
-   return commit("Você prefere *delivery* ou *retirada* no balcão?","channel");
+   return commit(askChannel(),"channel");
   }
   if(/\b(adicionar|mais|outro|comprar)\b/.test(msg)){
    return commit("Claro! Escolha mais um produto:\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
@@ -342,12 +350,17 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   return commit("Quer *adicionar* algum produto ou *finalizar* seu pedido?","cart");
  }
  if(stage==="upsell"){
-  if(isYes(msg)){
-   const product=ctx.products.find(p=>String(p.id)===d.upsell_id);
-   if(product&&activeGroups(ctx.groups,product.id).every(g=>Number(g.min_select||0)===0))
-    d.cart.push({product_id:String(product.id),quantity:1,selections:[]});
-  }else if(!isNo(msg))return commit("Responda *sim* para adicionar a sugestão ou *não* para continuar.","upsell");
-  return commit("Certo! Você prefere *delivery* ou *retirada* no balcão?","channel");
+  const saved=d.upsell_offer||{};
+  const offer={
+   beverage:ctx.products.find(p=>String(p.id)===String(saved.beverage_id))||null,
+   dessert:ctx.products.find(p=>String(p.id)===String(saved.dessert_id))||null,
+   other:ctx.products.find(p=>String(p.id)===String(saved.other_id))||null
+  };
+  const selected=selectCrossSell(original,offer);
+  if(selected===null)return commit("Escolha *1* bebida, *2* sobremesa, *3* os dois ou *0* seguir.","upsell");
+  d.upsell_queue=selected.map(p=>String(p.id));
+  d.upsell_return_to_checkout=true;
+  return finishUpsellQueue();
  }
  if(stage==="channel"){
   const availability=effectiveChannels(ctx.store);
