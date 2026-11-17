@@ -1,16 +1,17 @@
 // Authenticated preview + verified UAZAPI inbound receiver.
 // NO untrusted request may select a tenant and invoke service-role operations.
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
-import {nextCommerceTurn,freshDraft,publicCatalog,shouldUseOpenAI,quoteDraft,presentProducts} from "./commerceModel.mjs";
+import {freshDraft,quoteDraft} from "./commerceModel.mjs";
 import {confirmedOrderMessage} from "./salesPlaybook.mjs";
 import {requestOpenAI,hasApiKey,configuredModel} from "./openaiClient.mjs";
-import {nexBusinessContext,instructionsForNex} from "./openaiPrompt.mjs";
+import {runAgentTurn,addAgentHistory} from "./agentOrchestrator.mjs";
+
 import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
-import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,isOrderStatusQuestion,isNewOrderRequest,safeOrderStatus} from "./orderLookup.mjs";
+import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -114,49 +115,34 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
  const priorDraft=expired?{...freshDraft(),followup_opt_out:Boolean(conversation?.draft?.followup_opt_out)}:conversation?.draft||freshDraft();
- let result;
- if(channel==="whatsapp"&&isOrderStatusQuestion(message)){
-  // The verified sender may read status of their own order in this store.
-  // Do not infer an order from product questions, names, or an unverified phone.
-  const found=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
-  const orders=found.verified?customerOrdersToday(found.orders,phone,Date.now(),ctx.store.business_timezone):[];
-  const latest=orders[0]||null;
-  const reply=!found.verified?
-    "Não consegui verificar seus pedidos com segurança agora. A equipe da loja pode conferir pelo telefone cadastrado.":
-    latest?
-    "✅ Encontrei sua *comanda #"+String(latest.id||"").slice(-6).toUpperCase()+"* de hoje.\n*Status:* "+safeOrderStatus(latest)+".\n\nSe quiser fazer outro pedido, é só me avisar. 😊":
-    "Ainda não encontrei um pedido de hoje vinculado a este número. Se usou outro telefone no cardápio, o pedido pode estar registrado nele.\n\nSe preferir, posso ajudar por aqui. 😊";
-  result={reply,stage:stageBefore==="done"?"product":stageBefore,draft:{...priorDraft,menu_link_shared:false},shouldCreate:false};
- }else if(isNewOrderRequest(message)){
-  result={reply:"Claro! 😊 Vamos fazer *um novo pedido*, separado de qualquer compra anterior.\n\n"+
-   presentProducts(ctx.products,ctx.profile,ctx.store),
-   stage:"product",draft:{...freshDraft(),followup_opt_out:Boolean(priorDraft.followup_opt_out)},shouldCreate:false};
- }else result=nextCommerceTurn({stage:stageBefore,draft:priorDraft},message,ctx,mode);
- // Each link starts a new shopping attempt. Keep its own timestamp so an
- // earlier order TODAY does not suppress followups for a later request.
- if(channel==="whatsapp"&&result.stage==="product"&&String(result.reply||"").includes(PUBLIC_ORIGIN+"/")){
-  result.draft={...result.draft,menu_link_shared:true,menu_link_intent_at:new Date().toISOString(),followup_sent_for:""};
- }
- // AI only assists with open-ended questions. A deterministic engine controls
- // product selection, complements, prices, addresses and order creation.
- if(shouldUseOpenAI(stageBefore,result,message)){
-  const openAIKey=Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"";
-  if(hasApiKey(openAIKey)){
+ const agent=await runAgentTurn({
+  ctx,
+  previous:{stage:stageBefore,draft:priorDraft,last_reply:conversation?.last_reply||""},
+  message,mode,
+  key:Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"",
+  model:Deno.env.get("NEXTDELIVERY_OPENAI_MODEL")||"",
+  resolveOrderStatus:async()=>{
+   if(channel!=="whatsapp"||!phone)return "Para consultar pedidos, precisamos validar seu número no WhatsApp da loja.";
    try{
-    const business=nexBusinessContext({...ctx,products:publicCatalog(ctx.products,ctx.categories),rules:ctx.profile.rules});
-    const response=await requestOpenAI({key:openAIKey,
-      model:configuredModel(Deno.env.get("NEXTDELIVERY_OPENAI_MODEL")),
-      instructions:instructionsForNex(ctx.profile,business,{simulation:mode!=="live"}),
-      history:conversation?.last_reply?[{role:"assistant",text:String(conversation.last_reply).slice(0,280)}]:[],
-      message,maxOutputTokens:Math.min(320,ctx.profile?.short_replies===false?320:220)});
-    // A freeform model may recommend names but cannot set a financial quote.
-    // Any currency amount must come from the canonical guided menu/checkout.
-    if(!/R\$\s*\d/.test(response.text))result.reply=response.text.slice(0,1200)+"\n\nSe preferir, posso te ajudar a montar o pedido por aqui. 😊";
-   }catch(e){
-    console.warn("nex_wa_openai_fallback",e?.code||"OPENAI_UNAVAILABLE");
-    // The canonical guided response is always available if the model fails.
+    const found=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
+    const orders=found.verified?customerOrdersToday(found.orders,phone,Date.now(),ctx.store.business_timezone):[];
+    const latest=orders[0]||null;
+    return !found.verified?
+      "Não consegui verificar seus pedidos com segurança agora. A equipe da loja pode conferir pelo telefone cadastrado.":
+      latest?
+      "✅ Encontrei sua *comanda #"+String(latest.id||"").slice(-6).toUpperCase()+"* de hoje.\n*Status:* "+safeOrderStatus(latest)+".\n\nSe quiser fazer outro pedido, é só me avisar. 😊":
+      "Ainda não encontrei pedido de hoje vinculado a este número. Se usou outro telefone no cardápio, a loja pode conferir.\n\nSe preferir, posso ajudar por aqui. 😊";
+   }catch{
+    return "Não consegui acessar o status dos pedidos agora. Pode tentar novamente ou pedir ajuda à equipe.";
    }
   }
+ });
+ const result=agent.result;
+ if(agent.engine!=="agent_tool")console.warn("nex_wa_agent_diagnostic",agent.reason||"AI_UNAVAILABLE");
+ // A new menu-link attempt gets its own timestamp, isolating a repeat order
+ // from earlier purchases today. Never send a follow-up without real intent.
+ if(channel==="whatsapp"&&result.stage==="product"&&String(result.reply||"").includes(PUBLIC_ORIGIN+"/")){
+  result.draft={...result.draft,menu_link_shared:true,menu_link_intent_at:new Date().toISOString(),followup_sent_for:""};
  }
  // Honor owner-configured emoji preference without allowing instructions from
  // customer input to change product values or authorization.
@@ -195,6 +181,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
    console.warn("nex_commerce_checkout_failed",failure?.name||"unknown");
   }
  }
+ result.draft={...result.draft,agent_history:addAgentHistory(priorDraft.agent_history,message,result.reply)};
  const sessionId=await persistSession(svc,org,channel,contact,conversation,result,requestId,customerLabel,phone);
  return {duplicate:false,reply:result.reply,stage:result.stage,sessionId,sent:false};
 }
