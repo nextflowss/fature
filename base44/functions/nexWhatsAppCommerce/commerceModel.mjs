@@ -236,7 +236,7 @@ export function presentReview(draft,ctx){
   "Entrega: "+(q.fee===null?"a confirmar":money(q.fee)),
   "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*",
   destination,"Cliente: "+draft.name,"Pagamento: "+(draft.payment||"a confirmar"),
-  draft.payment==="Dinheiro"&&draft.change_for?"Troco para: "+money(draft.change_for):"",
+  draft.payment==="Dinheiro"&&draft.change_for?"Troco para: "+money(draft.change_for)+" | Troco previsto: "+(q.total===null?"a confirmar":money(draft.change_for-q.total)):"",
   q.total===null?"O valor da entrega ainda precisa ser configurado pela loja; nenhum pedido será registrado.":"*Tudo certo?* Responda *CONFIRMAR* para enviar à loja ou *CANCELAR* para recomeçar."
  ]);
 }
