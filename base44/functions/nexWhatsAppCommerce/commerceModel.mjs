@@ -5,6 +5,7 @@ import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } 
 import { effectiveChannels } from "./availabilityRules.mjs";
 import {findRequestedProducts} from "./conversationIntent.mjs";
 import {warmReply,expressiveStyle} from "./conversationVoice.mjs";
+import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
 import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair,flavorMilkPrompt,parseFlavorMilk} from "./salesPlaybook.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
@@ -60,21 +61,10 @@ function offeredProducts(products){
  return products.slice(0,6);
 }
 export function presentProducts(products,profile={},store={}){
- const display=clean(profile.display_name,40)||"Nex";
- const greet=clean(profile.greeting,230)||"Olá! Sou "+display+", assistente virtual da "+(store.display_name||"loja")+". Como posso ajudar com seu pedido?";
- if(expressiveStyle(profile)&&products.length){
-  const slug=clean(store.public_slug||store.slug,100);
-  const url=slug?"https://next-delivery.base44.app/"+encodeURIComponent(slug):"";
-  return ["Oi! Sou *"+display+"*, assistente virtual da *"+(store.display_name||"loja")+"*.","O que gostaria de pedir hoje?",url?"Você também pode consultar nosso cardápio: "+url:""].filter(Boolean).join("\n\n");
- }
- const type=store.business_vertical==="services"?"services":store.business_vertical==="retail"?"retail":"food";
- const noun=type==="services"?"serviços":type==="retail"?"produtos":"cardápio";
- const slug=clean(store.public_slug||store.slug,100);
- const menu=slug?"Cardápio completo: https://next-delivery.base44.app/"+encodeURIComponent(slug):"";
- if(!products.length)return greet+"\nO catálogo de "+noun+" ainda não está disponível. Consulte a equipe para saber mais.";
- return line([greet,menu,type==="services"?"Alguns serviços:":type==="retail"?"Alguns produtos:":"Algumas opções:",...offeredProducts(products).map((p,i)=>String(i+1)+". "+p.name+" — "+money(p.price)),
- type==="services"?"Me diga o número ou nome do serviço para consultar e solicitar agendamento.":"Me diga o número ou nome do produto que você quer."]);
+ const message=storeWelcome({store,profile,products});
+ return products.length?message:message+"\n\nAs opções estão sendo atualizadas. Posso pedir que a equipe confirme a disponibilidade.";
 }
+
 function parseQuantity(text){
  const t=normalizeText(text);
  const match=t.match(/(?:^|\s)(\d{1,2})\s*(?:x|unidades?|unds?|de\s+)?\s*(?=[^\d]|$)/);
@@ -131,19 +121,16 @@ export function parseOptionSelection(text,group){
  return {ids};
 }
 export function presentGroup(group,profile={}){
- const opts=activeOptions(group);
- const min=Number(group.min_select??0),max=Number(group.max_select??1);
- if(expressiveStyle(profile)&&opts.length===2&&min===1&&max===1){
-  const option=o=>"*"+o.name+"*"+(Number(o.price)>0?" (+"+money(o.price)+")":"");
-  return "Qual sabor você prefere?\n"+option(opts[0])+" ou "+option(opts[1])+"?";
- }
- if(expressiveStyle(profile)&&opts.length>2){
-  return "Qual opção você prefere?\n*"+group.name+"*\n"+opts.map(o=>"• "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join("\n")+(min===0?"\nSe preferir, responda *sem extras*.":"");
- }
- return line(["*"+group.name+"* (escolha "+min+(max!==min?" a "+max:"")+"):",
-  ...opts.map((o,i)=>(i+1)+". "+o.name+(Number(o.price)>0?" (+"+money(o.price)+")":"")),
-  min===0?"Responda pelo número ou nome; 0 para pular.":"Responda pelo número ou nome."]);
+ const opts=activeOptions(group),min=Number(group.min_select??0),max=Number(group.max_select??1);
+ if(!opts.length)return "Essa opção não está disponível agora. Posso te ajudar com outra escolha?";
+ const show=o=>"*"+o.name+"*"+(Number(o.price)>0?" (+"+money(o.price)+")":"");
+ const title=String(group.name||"Opções").replace(/[!?]+$/,"").trim();
+ if(opts.length===2&&min===1&&max===1)
+  return "Para *"+title+"*, qual você prefere? 😊\n"+show(opts[0])+" ou "+show(opts[1])+"?";
+ return "Para *"+title+"*, temos:\n"+opts.map(o=>"• "+show(o)).join("\n")+"\n"+
+  (min===0?"Se não quiser adicionar, pode dizer *sem extras*.":"Pode me dizer "+(min===max?min:min+" a "+max)+" opção(ões), pelo nome ou número.");
 }
+
 function quote(draft,ctx){
  const calculated=priceCart(draft.cart,ctx.products,ctx.groups);
  let fee=null;
@@ -259,16 +246,22 @@ function parseAddress(text){
 }
 export function presentReview(draft,ctx){
  const q=quote(draft,ctx);
- const destination=draft.channel==="delivery"?
-  "Entrega: "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
-  "Retirada na loja";
- return line(["*RESUMO DO PEDIDO*",cartText(draft,ctx),
-  "Entrega: "+(q.fee===null?"a confirmar":money(q.fee)),
-  "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*",
-  destination,"Cliente: "+draft.name,"Pagamento: "+(draft.payment||"a confirmar"),
-  draft.payment==="Dinheiro"&&draft.change_for?"Troco para: "+money(draft.change_for)+" | Troco previsto: "+(q.total===null?"a confirmar":money(draft.change_for-q.total)):"",
-  q.total===null?"O valor da entrega ainda precisa ser configurado pela loja; nenhum pedido será registrado.":"*Tudo certo?* Responda *CONFIRMAR* para enviar à loja ou *CANCELAR* para recomeçar."
- ]);
+ const details=q.items.map(item=>{
+  const options=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
+  return "• *"+item.quantity+"x "+item.name+"*"+(options.length?"\n  "+options.join(", "):"")+" — "+money(item.total);
+ }).join("\n");
+ const address=draft.channel==="delivery"?
+  "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
+  "🏪 *Retirada:* na loja";
+ return [
+  "🧾 *Confira seu pedido*",details,"",
+  "*Subtotal:* "+money(q.subtotal),
+  "*Taxa de entrega:* "+(q.fee===null?"a confirmar":money(q.fee)),
+  "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*","",
+  address,"*Nome:* "+draft.name,"*Pagamento:* "+(draft.payment||"a confirmar"),
+  draft.payment==="Dinheiro"&&draft.change_for?"*Troco para:* "+money(draft.change_for)+" (troco previsto: "+(q.total===null?"a confirmar":money(draft.change_for-q.total))+")":"",
+  "",q.total===null?"Ainda não é possível registrar sem a taxa de entrega.":"Está tudo certinho? 😊\nResponda *CONFIRMAR* para registrar ou *CANCELAR* para recomeçar."
+ ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
 }
 
 export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="test"){
