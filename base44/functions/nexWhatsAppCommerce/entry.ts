@@ -8,6 +8,8 @@ import {nexBusinessContext,instructionsForNex} from "./openaiPrompt.mjs";
 import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
+import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
+import {followupEligibility} from "./followUpPolicy.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -109,7 +111,8 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const lastActivity=Date.parse(String(conversation?.last_message_at||""));
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
- const result=nextCommerceTurn({stage:stageBefore,draft:expired?freshDraft():conversation?.draft||freshDraft()},message,ctx,mode);
+ const priorDraft=expired?{...freshDraft(),followup_opt_out:Boolean(conversation?.draft?.followup_opt_out)}:conversation?.draft||freshDraft();
+ const result=nextCommerceTurn({stage:stageBefore,draft:priorDraft},message,ctx,mode);
  // AI only assists with open-ended questions. A deterministic engine controls
  // product selection, complements, prices, addresses and order creation.
  if(shouldUseOpenAI(stageBefore,result,message)){
@@ -124,7 +127,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
       message,maxOutputTokens:Math.min(320,ctx.profile?.short_replies===false?320:220)});
     // A freeform model may recommend names but cannot set a financial quote.
     // Any currency amount must come from the canonical guided menu/checkout.
-    if(!/R\$\s*\d/.test(response.text))result.reply=response.text.slice(0,1200)+"\n\nSe quiser fazer o pedido, me diga o nome do produto.";
+    if(!/R\$\s*\d/.test(response.text))result.reply=response.text.slice(0,1200)+"\n\nSe preferir, posso te ajudar a montar o pedido por aqui. 😊";
    }catch(e){
     console.warn("nex_wa_openai_fallback",e?.code||"OPENAI_UNAVAILABLE");
     // The canonical guided response is always available if the model fails.
@@ -177,6 +180,10 @@ async function handlePreview(req,body,b44){
  if(!user||!org)return error("LOGIN_REQUIRED",401);
  if(!(await ownerAuthorized(b44,user,org)))return error("FORBIDDEN",403);
  const svc=b44.asServiceRole.entities;
+ if(body.action==="sales_brief"){
+  const ctx=await loadContext(svc,org,"");
+  return ok({brief:storeSalesBrief(ctx)});
+ }
  const contact="preview:"+cleaned(user.email,180).toLowerCase();
  if(body.action==="reset_preview"){
   const existing=await unique(svc.NexCommerceSession,{organization_id:org,channel:"preview",contact_key:contact,status:"open"});
@@ -229,7 +236,7 @@ async function handleWebhook(req,envelope,b44){
  try{
   await providerJson(fetch,cfg.baseUrl,"/send/text",{
    method:"POST",token:instanceToken,
-   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
+   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:String(reply.reply||"").includes(PUBLIC_ORIGIN+"/"),delay:400}
   });
   const now=new Date().toISOString();
   await svc.NexCommerceSession.updateMany(
