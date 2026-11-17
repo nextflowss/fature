@@ -10,6 +10,16 @@ export function phoneInternational(v){
   if(/^\d{12,15}$/.test(digits))return digits;
   return "";
 }
+// Brazilian WhatsApp mobile numbers can contain an optional ninth digit.
+export function sameWhatsAppNumber(a,b){
+ const left=phoneInternational(a),right=phoneInternational(b);
+ if(!left||!right)return false;
+ if(left===right)return true;
+ if(!left.startsWith("55")||!right.startsWith("55"))return false;
+ if(![12,13].includes(left.length)||![12,13].includes(right.length))return false;
+ const normalized=value=>value.length===13&&value[4]==="9"?value.slice(0,4)+value.slice(5):value;
+ return normalized(left)===normalized(right);
+}
 export function providerState(p){
   const candidates=[p?.instance?.status,p?.data?.instance?.status,p?.data?.status,p?.connection?.status,p?.status,p?.response];
   for(const value of candidates){
@@ -147,7 +157,7 @@ export function resolveProviderRedirect(baseUrl,currentUrl,location,method,statu
 export async function providerJson(fetchImpl,baseUrl,path,params={}){
  const {method="GET",token="",adminToken="",body=null}=params;
  if(!baseUrl||!/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(path))throw new UazapiFailure(503,"Servidor da UAZAPI não configurado.","BASE_URL_REQUIRED");
- const headers={"content-type":"application/json"};
+ const headers={"content-type":"application/json",accept:"application/json"};
  if(token)headers.token=token;
  if(adminToken)headers.admintoken=adminToken;
  let response;
@@ -187,8 +197,13 @@ export async function providerJson(fetchImpl,baseUrl,path,params={}){
    response.status===401||response.status===403?"Autenticação UAZAPI recusada. Confira o Admin Token deste servidor.":"A UAZAPI não confirmou a operação (HTTP "+response.status+").",
    response.status===401||response.status===403?"AUTH_REJECTED":"PROVIDER_HTTP_"+response.status);
  let payload={};
- try{payload=await response.json();}catch{throw new UazapiFailure(502,"Resposta inválida da UAZAPI.","INVALID_RESPONSE");}
- if(!payload||typeof payload!=="object")throw new UazapiFailure(502,"Resposta inválida da UAZAPI.","INVALID_RESPONSE");
+ try{payload=await response.json();}catch{
+  const type=(response.headers?.get?.("content-type")||"").toLowerCase();
+  const category=type.includes("application/json")?"JSON_INVALID":type.includes("text/html")?"HTML_RESPONSE":type?"OTHER_FORMAT":"MISSING_CONTENT_TYPE";
+  console.warn("nex_uazapi_invalid_response",JSON.stringify({method,path,status:response.status,category}));
+  throw new UazapiFailure(502,"A plataforma não retornou JSON válido ao consultar "+path+". Verifique a API do servidor ou tente novamente.","INVALID_RESPONSE");
+ }
+ if(!payload||typeof payload!=="object")throw new UazapiFailure(502,"A plataforma retornou dados em formato inesperado na rota "+path+".","INVALID_RESPONSE");
  return payload;
 }
 export function publicConnection(row){
