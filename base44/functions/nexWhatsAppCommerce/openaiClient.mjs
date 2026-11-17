@@ -68,7 +68,7 @@ export async function requestOpenAI({ key, model, instructions, history = [], me
    method:"POST",
    headers:{"content-type":"application/json",authorization:"Bearer "+key},
    body:JSON.stringify(body),
-   redirect:"error",
+   redirect:"manual",
    signal:AbortSignal.timeout(18000)
   });
  } catch(e) {

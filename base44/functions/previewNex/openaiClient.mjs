@@ -25,6 +25,9 @@ export function safeTransportDiagnostic(error) {
  const detail=String(error?.message||"").toLowerCase();
  if(/(?:invalid|illegal|forbidden).{0,90}(?:header|character)|(?:header|character).{0,90}(?:invalid|illegal)/.test(detail))return "INVALID_HEADER";
  if(/abortsignal|abortcontroller|signal.{0,30}not supported/.test(detail))return "UNSUPPORTED_SIGNAL";
+ // The hosted runtime may reject some fetch options; keep the category generic
+ // instead of guessing, and never expose the raw exception.
+ if(/invalid redirect value/.test(detail))return "REDIRECT";
  return "UNCLASSIFIED";
 }
 export function extractResponseText(payload) {
@@ -84,7 +87,7 @@ export async function requestOpenAI({ key, model, instructions, history = [], me
    method:"POST",
    headers:{"content-type":"application/json",authorization:"Bearer "+apiKey},
    body:JSON.stringify(body),
-   redirect:"error",
+   redirect:"manual",
    signal:controller.signal
   });
  } catch(e) {

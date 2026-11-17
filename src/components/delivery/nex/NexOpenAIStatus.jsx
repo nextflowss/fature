@@ -11,6 +11,7 @@ const errorText=e=>{
   if(diagnostic==="CONNECTIVITY")return "O servidor não conseguiu estabelecer conexão com a OpenAI. Verifique o acesso externo do servidor.";
   if(diagnostic==="INVALID_HEADER")return "O servidor rejeitou o cabeçalho da requisição. Confira o segredo da OpenAI no servidor, sem espaços adicionais.";
   if(diagnostic==="UNSUPPORTED_SIGNAL")return "O ambiente de execução não aceitou a configuração de timeout. Verifique a versão atualizada do backend.";
+  if(diagnostic==="REDIRECT")return "O servidor recusou a opção de redirecionamento da chamada. Atualize o backend para a versão corrigida.";
   return "O servidor não conseguiu acessar a OpenAI. A chave foi encontrada, mas ainda não foi validada; confira o backend e o acesso à API.";
  }
  return e?.response?.data?.error||e?.message||"Não foi possível verificar a OpenAI.";

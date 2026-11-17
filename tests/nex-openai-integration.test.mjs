@@ -48,7 +48,9 @@ test("Responses API envia chave somente em Authorization, história curta, e nã
  assert.equal(url,"https://api.openai.com/v1/responses");
  assert.equal(init.method,"POST");
  assert.equal(init.headers.authorization,"Bearer "+testKey);
- assert.equal(init.redirect,"error");
+ // The hosted backend runtime rejects redirect:"error" with a TypeError, so the
+ // transport must request manual handling instead of failing every request.
+ assert.equal(init.redirect,"manual");
  const body=JSON.parse(init.body);
  assert.equal(body.model,"gpt-4.1-mini");
  assert.equal(body.instructions,"Você é Lia, assistente virtual.");
