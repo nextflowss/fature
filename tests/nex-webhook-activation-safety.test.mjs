@@ -53,6 +53,6 @@ test("painel deixa de acusar personalidade não cadastrada quando o webhook falh
   const file=read("src/components/delivery/nex/WhatsAppAutomationPanel.jsx");
   assert.match(file,/details\?\.profileReady===false/);
   assert.match(file,/Boolean\(details\?\.checkErrorCode\)/);
-  assert.match(file,/^55\\d\{10,11\}\$/);
+  assert.ok(file.includes("if(!/^55\\d{10,11}$/.test(digits))"));
   assert.match(file,/Verificar novamente/);
 });
