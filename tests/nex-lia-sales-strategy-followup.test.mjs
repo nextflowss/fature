@@ -85,7 +85,7 @@ test("horário local e janela de 24 horas impedem abordagens inconvenientes",()=
  vars.now=late;vars.session.last_message_at=new Date(late-16*60000).toISOString();
  vars.session.last_sent_at=new Date(late-15*60000).toISOString();
  assert.equal(followupEligibility(vars).reason,"OUTSIDE_BUSINESS_HOURS");
- assert.match(politeFollowUp({store}),/Conseguiu acessar nosso cardápio/);
+ assert.match(politeFollowUp({store}),/Conseguiu finalizar sua escolha pelo link do nosso cardápio/);
  assert.match(politeFollowUp({store}),/montar seu pedido.*WhatsApp/);
  assert.match(politeFollowUp({store}),/next-delivery\.base44\.app/);
 });
@@ -118,4 +118,25 @@ test("resumo da comanda tem formatação de WhatsApp, itens e total reais",()=>{
  assert.match(txt,/\*Total: R\$\s?8,00\*/);
  assert.match(txt,/\*CONFIRMAR\*/);
  assert.doesNotMatch(txt,/responda 1|escolha 1/i);
+});
+
+test("retomada respeita horário da própria loja além da janela geral",()=>{
+ const scheduled={...waiting()};
+ const hours=Array.from({length:7},(_,weekday)=>({weekday,enabled:true,periods:[{start:"09:00",end:"11:00"}]}));
+ const localClosed={...store,enforce_opening_hours:true,opening_hours:hours};
+ assert.equal(followupEligibility({...scheduled,store:localClosed}).reason,"STORE_CLOSED");
+ const longHours=Array.from({length:7},(_,weekday)=>({weekday,enabled:true,periods:[{start:"09:00",end:"19:30"}]}));
+ const localOpen={...store,enforce_opening_hours:true,opening_hours:longHours};
+ assert.equal(followupEligibility({...scheduled,store:localOpen}).reason,"READY");
+ assert.equal(followupEligibility({...scheduled,store:{...localOpen,online_closure_mode:"all"}}).reason,"STORE_CLOSED");
+});
+
+test("texto de retorno não presume que serviços ou varejo sejam restaurantes",()=>{
+ const retail={...store,business_vertical:"retail",public_slug:"perfumaria"};
+ const service={...store,business_vertical:"services",public_slug:"barbearia"};
+ assert.match(politeFollowUp({store:retail}),/catálogo/);
+ assert.match(politeFollowUp({store:retail}),/produtos/);
+ assert.doesNotMatch(politeFollowUp({store:retail}),/nosso cardápio/);
+ assert.match(politeFollowUp({store:service}),/serviços/);
+ assert.match(politeFollowUp({store:service}),/solicitar atendimento/);
 });
