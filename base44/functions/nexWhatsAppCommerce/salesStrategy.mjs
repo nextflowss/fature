@@ -45,7 +45,7 @@ export function storeWelcome({store={},profile={},products=[],categories=[]}={})
     Number(a.sort_order||0)-Number(b.sort_order||0))
   .slice(0,3)
   .map(p=>"• "+clip(p.name,72)+" — "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(p.price)));
- const preview=teasers.length?"✨ *Algumas opções para você conhecer:*\\n"+teasers.join("\\n"):"";
+ const preview=teasers.length?"✨ *Algumas opções para você conhecer:*\n"+teasers.join("\n"):"";
  const question=brief.vertical==="services"?
   "Se quiser, também posso explicar os serviços por aqui. O que você procura?":
   brief.vertical==="retail"?
