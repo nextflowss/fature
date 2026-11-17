@@ -1,3 +1,4 @@
+import {effectiveChannels} from "./availabilityRules.mjs";
 // Pure policy for one friendly opt-in reminder after a customer received
 // a public catalog link. This is NEVER permission to send bulk messages.
 const isIso=value=>Number.isFinite(Date.parse(String(value||"")));
@@ -27,6 +28,8 @@ export function followupEligibility({session,connection,profile,store,expectedIn
  if(diff<FOLLOWUP_MINUTES*60*1000)return reason("TOO_EARLY");
  if(diff>23*60*60*1000)return reason("OUTSIDE_CUSTOMER_WINDOW");
  if(store?.is_open===false||store?.online_closure_mode==="all")return reason("STORE_CLOSED");
+ const availability=effectiveChannels(store||{},now);
+ if(availability.mode==="all"||availability.outsideHours)return reason("STORE_CLOSED");
  const hour=localTradingHour(now,store?.business_timezone||"America/Fortaleza");
  if(!Number.isInteger(hour)||hour<9||hour>=20)return reason("OUTSIDE_BUSINESS_HOURS");
  return {eligible:true,reason:"READY"};
