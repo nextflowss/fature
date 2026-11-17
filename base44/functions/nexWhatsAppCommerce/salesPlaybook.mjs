@@ -33,10 +33,10 @@ export function crossSellSuggestions(draft,ctx){
 }
 export function crossSellPrompt(offer,profile={}){
  const {beverage,dessert,other}=offer;
- if(profile.tone==="casual"&&beverage&&dessert)return "Ai, meu bem, e pra acompanhar? 💖 Que tal um *"+beverage.name+"* ("+money(beverage.price)+") e um *"+dessert.name+"* ("+money(dessert.price)+")?\nPode escolher *só a bebida*, *só a sobremesa*, *os dois* ou *sem extras*. Sem pressão, viu? ✨";
+ if(profile.tone==="casual"&&beverage&&dessert)return "Para acompanhar, posso sugerir *"+beverage.name+"* ("+money(beverage.price)+") e *"+dessert.name+"* ("+money(dessert.price)+")?\nVocê prefere *a bebida*, *a sobremesa*, *os dois* ou *sem extras*?";
  if(profile.tone==="casual"){
   const item=beverage||dessert||other;
-  return item?"Última tentação, meu bem! 😍 Que tal *"+item.name+"* ("+money(item.price)+") pra acompanhar? Se não quiser, é só me dizer *não*.":"";
+  return item?"Gostaria de acrescentar *"+item.name+"* ("+money(item.price)+") para acompanhar? Se preferir, pode dizer *não*.":"";
  }
  if(beverage&&dessert)return "Para acompanhar, que tal *"+beverage.name+"* ("+money(beverage.price)+
   ") e *"+dessert.name+"* ("+money(dessert.price)+
@@ -75,7 +75,7 @@ export function flavorMilkPrompt(groups,profile={}){
  const flavorText=flavor.options.filter(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))
   .map(o=>String(o.name)+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join(", ");
  const milkText=milk.options.filter(o=>o.active!==false).map(o=>o.name).join(" / ");
- if(profile.tone==="casual")return "E pro suquinho, meu bem? 🍹 Qual *sabor* você quer e prefere *com leite ou sem leite*?\nTemos: "+flavorText+".\nPode me contar juntinho, tipo *acerola sem leite*. 💕";
+ if(profile.tone==="casual")return "Para o suco, qual *sabor* você prefere? Com leite ou sem leite?\nTemos: "+flavorText+".\nPode responder junto, por exemplo: *acerola sem leite*.";
  return "*Qual sabor e preparo?*\nSabores: "+flavorText+"\nPreparo: "+milkText+
   "\nResponda junto, por exemplo: *Acerola sem leite*.";
 }
@@ -113,6 +113,6 @@ export function confirmedOrderMessage(draft,ctx,created){
    (draft.payment==="Dinheiro"&&draft.change_for?" (troco para "+money(draft.change_for)+")":""),
   created?.estimated_delivery_time?"Previsão informada pela loja: "+String(created.estimated_delivery_time).slice(0,60):"",
   "Pagamento ainda não confirmado.",
-  ctx.profile?.tone==="casual"?"Obrigada pelo carinho, meu bem! 💖":""
+  ctx.profile?.tone==="casual"?"Obrigada pelo pedido!":""
  ].filter(Boolean).join("\n");
 }

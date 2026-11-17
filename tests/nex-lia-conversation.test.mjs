@@ -45,7 +45,8 @@ test("identifica coxinha e suco no mesmo pedido, sem esquecer o segundo produto"
  const first=play(["Quero uma coxinha e um suco."]).last;
  assert.equal(first.stage,"complement");
  assert.deepEqual(first.draft.queued_products,[{product_id:"suco",quantity:1}]);
- assert.match(first.reply,/Ai|meu bem|Aiii/);
+ assert.match(first.reply,/Certo|Coxinha/i);
+ assert.doesNotMatch(first.reply,/meu bem|Aiii|arrasou|diva|💖/i);
 });
 test("após o sabor da coxinha, pergunta naturalmente o sabor e o leite do suco já solicitado",()=>{
  const {history,last}=play(["Quero uma coxinha e um suco.","Frango"]);
@@ -107,7 +108,7 @@ test("Lia responde se tem coxinha, sem lançar item a partir de uma pergunta",()
  assert.equal(last.stage,"product");
  assert.equal(last.shouldCreate,false);
  assert.equal(last.draft.cart.length,0);
- assert.match(last.reply,/Temos sim, meu bem/);
+ assert.match(last.reply,/Temos sim!/);
  assert.match(last.reply,/R\$\s?8,00/);
 });
 test("Lia reconhece apelido único de bairro sem mudar a taxa de entrega",()=>{
@@ -118,4 +119,18 @@ test("Lia reconhece apelido único de bairro sem mudar a taxa de entrega",()=>{
  assert.equal(result.draft.zone_id,"cohab-nova");
  assert.equal(result.draft.district,"Santa Maria (Cohab Nova)");
  assert.match(result.reply,/R\$\s?4,00/);
+});
+
+test("estilo profissional mantém uma conversa cordial mesmo com vários itens",()=>{
+ const ctx=fixture();
+ ctx.profile.tone="professional";
+ const {history,last}=play(["Quero uma coxinha e um suco.","Frango"],ctx);
+ assert.equal(last.stage,"complement_pair");
+ assert.equal(last.draft.cart.length,1);
+ assert.equal(last.draft.pending.product_id,"suco");
+ for(const result of history){
+  assert.doesNotMatch(result.reply,/meu bem|anotadinho|aiii|arrasou|diva|amor|💖|💕/i);
+ }
+ assert.match(last.reply,/sabor/i);
+ assert.match(last.reply,/leite/i);
 });
