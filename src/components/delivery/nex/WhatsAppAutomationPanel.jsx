@@ -54,8 +54,6 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
  const enableTest=()=>{
   const digits=phone.replace(/\D/g,"");
   if(!/^55\d{10,11}$/.test(digits))return toast.error("Comece com 55 + DDD + número de telefone, sem espaços.");
-  if(digits.slice(-4)===connection?.connection?.numberLast4)
-    return toast.error("Este número tem o mesmo final do WhatsApp da loja. Para testar, use outra linha.");
   if(!window.confirm("Ativar respostas AUTOMÁTICAS APENAS para o telefone informado? Nenhum pedido do teste será registrado de verdade."))return;
   void run("enable_test",{test_phone:digits});
  };
