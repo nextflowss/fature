@@ -494,7 +494,7 @@ async function handleFollowUp(body,b44){
  },{$set:{draft:{...session.draft,followup_sent_for:expected}}});
  if(claimed?.updated!==1)return ok({skipped:true,reason:"SESSION_CHANGED"});
  const latest=await svc.NexCommerceSession.get(session.id);
- if(latest.last_incoming_id!==expected||latest.status!=="open"||latest.stage!=="product")
+ if(latest.last_incoming_id!==expected||latest.status!=="open"||latest.stage!==session.stage)
   return ok({skipped:true,reason:"CUSTOMER_REPLIED"});
  // Recheck after taking the session claim: the customer might have checked
  // out via the public menu while the timer was waking up.
