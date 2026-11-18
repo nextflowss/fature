@@ -133,7 +133,7 @@ test("instruções da skill proíbem loops e coletar Pix do cliente",()=>{
  assert.match(skill,/CONFIRMAÇÃO ÚNICA/);
 });
 
-test("IA mantém chamada de ferramenta mas a etapa verificada corrige escolha ruim do modelo",async()=>{
+test("rota verificada retoma revisão mesmo sem depender do modelo",async()=>{
  const d={...cart(),name:"Jacob vou pagar no pix",payment:""};
  const key="sk-"+"a".repeat(25);
  let calls=0;
@@ -152,5 +152,6 @@ test("IA mantém chamada de ferramenta mas a etapa verificada corrige escolha ru
  assert.equal(turn.result.stage,"review");
  assert.equal(turn.result.draft.name,"Jacob");
  assert.equal(turn.result.draft.payment,"PIX");
- assert.equal(calls,1);
+ assert.equal(calls,0);
+ assert.equal(turn.action,"verified_conversation_recovery");
 });
