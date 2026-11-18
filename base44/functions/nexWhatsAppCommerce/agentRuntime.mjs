@@ -2,6 +2,7 @@
 // A language-model utterance is never trusted as a price, order ID or payment.
 import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
 import {findRequestedProducts} from "./conversationIntent.mjs";
+import {storeMenuUrl} from "./salesStrategy.mjs";
 export const AGENT_ACTIONS=[
  "greet","add_items","choose_option","finish","decline","pickup","delivery",
  "address","payment","confirm","cancel","new_order","order_status","question","chat"
@@ -157,6 +158,11 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
 export function safeAgentReply(text,result,ctx){
  const source=trim(text,1600);
  if(!source||/##|(?:\x60){3}|sou um humano|sou uma pessoa real/i.test(source))return "";
+ const menu=storeMenuUrl(ctx.store||{});
+ const urls=(source.match(/https?:\/\/[^\s]+/gi)||[]).map(u=>u.replace(/[),.!?]+$/,""));
+ if(urls.some(url=>url!==menu))return "";
+ // A follow-up is allowed only if the menu link was really sent.
+ if(String(result.reply||"").includes("https://next-delivery.base44.app/")&&!source.includes(menu))return "";
  // Prevent made-up monetary values in a freeform model reply; all totals/prices
  // must come from actual product or checkout data.
  const money=source.match(/R\$\s*\d+(?:[.,]\d{2})?/g)||[];
