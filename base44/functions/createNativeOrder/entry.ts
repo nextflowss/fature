@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { priceCart, OrderValidationError, toCents } from './pricing.mjs';
 import { checkCategories, isComplementAvailable } from './catalogRules.mjs';
 import { effectiveChannels, validPublicSlug } from './availabilityRules.mjs';
+import { reserveDailyTicket } from './dailyTicket.mjs';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -71,7 +72,7 @@ export default async function(req: Request): Promise<Response> {
       const existing = existingResult.items?.[0];
       if (existing) {
         if (existing.request_fingerprint !== requestFingerprint) return Response.json({ error: "Esta tentativa já foi usada para outro pedido. Reinicie a finalização." }, { status: 409 });
-        return Response.json({ ok: true, duplicate: true, order_id: existing.id, order_number: String(existing.id).slice(-6).toUpperCase(), status: existing.status, total: existing.total, estimated_delivery_time: store.estimated_delivery_time || null });
+        return Response.json({ ok: true, duplicate: true, order_id: existing.id, order_number: String(existing.id).slice(-6).toUpperCase(), status: existing.status, total: existing.total, ticket_number: existing.ticket_number || null, estimated_delivery_time: store.estimated_delivery_time || null });
       }
     }
     const open=effectiveChannels(store);
@@ -141,8 +142,13 @@ export default async function(req: Request): Promise<Response> {
         return Response.json({error:"A taxa ou disponibilidade do bairro foi alterada. Atualize o pedido."},{status:409});
     }
 
+    // Reserve a unique display number per store/business day before saving.
+    // Missing numbers on provider failure are safer than duplicate tickets.
+    const ticket = await reserveDailyTicket(base44.asServiceRole.entities.StoreProfile,latest.items[0]);
     const order = await base44.asServiceRole.entities.NativeOrder.create({
       organization_id: store.organization_id,
+      ticket_number: ticket.number,
+      ticket_day: ticket.day,
       store_slug: store.public_slug||store.slug,
       customer_name: customerName,
       customer_phone: customerPhone,
@@ -175,6 +181,7 @@ export default async function(req: Request): Promise<Response> {
       ok: true,
       order_id: order.id,
       order_number: String(order.id).slice(-6).toUpperCase(),
+      ticket_number: order.ticket_number,
       status: order.status,
       total,
       estimated_delivery_time: store.estimated_delivery_time || null,
