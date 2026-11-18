@@ -163,3 +163,46 @@ test("repetição de CONFIRMAR compartilha a chave idempotente da revisão salva
  assert.match(entry,/retryNonCheckoutSessionConflict/);
  assert.match(entry,/stableCheckoutRequestId/);
 });
+
+test("resposta curta 'coca lata' adiciona ao pedido mesmo com intenção chat equivocada",()=>{
+ const draft={...freshDraft(),cart:[structuredClone(coxinhaItem)]};
+ const r=step({stage:"cart",draft},"coca lata","chat");
+ assert.equal(r.stage,"complement");
+ assert.equal(r.draft.pending.product_id,"refri");
+ assert.match(r.reply,/normal.*Zero/);
+});
+test("entrega recebe rua antes do bairro e prossegue sem repetir dados",()=>{
+ const draft={...freshDraft(),cart:[structuredClone(coxinhaItem)],
+  channel:"delivery",upsell_shown:true,checkout_started:true};
+ let r=step({stage:"zone",draft},"Rua C, 11","chat");
+ assert.equal(r.stage,"zone");
+ assert.equal(r.draft.street,"Rua C");
+ assert.equal(r.draft.number,"11");
+ r=step(state(r),"Canaã I","chat");
+ assert.equal(r.stage,"name");
+ assert.equal(r.draft.zone_id,"zone1");
+ assert.equal(r.draft.district,"Canaã I");
+ assert.equal(r.draft.street,"Rua C");
+ r=step(state(r),"Jacob","chat");
+ assert.equal(r.stage,"payment");
+ r=step(state(r),"Pix","chat");
+ assert.equal(r.stage,"review");
+ assert.equal(r.draft.street,"Rua C");
+ assert.equal(r.draft.name,"Jacob");
+ assert.equal(r.draft.payment,"PIX");
+});
+test("variante e bairro ambíguos não são presumidos mesmo quando o modelo escolhe chat",()=>{
+ const d={...freshDraft(),cart:[structuredClone(coxinhaItem)],channel:"delivery"};
+ let r=step({stage:"zone",draft:d},"Canaa","chat");
+ assert.equal(r.stage,"zone");
+ assert.match(r.reply,/Canaã I/);
+ assert.match(r.reply,/Canaã II/);
+ r=step(state(r),"Canaã II","chat");
+ assert.equal(r.stage,"address");
+ assert.equal(r.draft.zone_id,"zone2");
+ let cola=step({stage:"product",draft:freshDraft()},"quero coca lata","chat");
+ assert.equal(cola.stage,"complement");
+ cola=step(state(cola),"coca","chat");
+ assert.equal(cola.stage,"complement");
+ assert.match(cola.reply,/normal.*Zero/i);
+});
