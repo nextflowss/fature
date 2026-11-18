@@ -121,7 +121,7 @@ test("não solicita chave PIX, nome completo de novo nem solicita confirmações
  const read=presentReview(d,ctx);
  assert.equal((read.match(/\?/g)||[]).length,1);
  assert.doesNotMatch(read,/Taxa de entrega/i);
- assert.match(read,/\*Total: R\$ 16,00\*/);
+ assert.match(read,/\*Total: R\$\s+16,00\*/);
 });
 
 test("instruções da skill proíbem loops e coletar Pix do cliente",()=>{
