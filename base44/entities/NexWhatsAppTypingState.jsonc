@@ -1,0 +1,51 @@
+{
+  "name": "NexWhatsAppTypingState",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "contact_key": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "composing",
+        "paused"
+      ]
+    },
+    "last_event_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "organization_id",
+    "contact_key",
+    "state",
+    "last_event_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
