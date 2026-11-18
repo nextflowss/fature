@@ -115,7 +115,7 @@ test("resumo da comanda tem formatação de WhatsApp, itens e total reais",()=>{
  const draft={...freshDraft(),cart:[{product_id:"a",quantity:1,selections:[]}],
   name:"Cliente Teste",channel:"pickup",payment:"PIX"};
  const txt=presentReview(draft,ctx);
- assert.match(txt,/🧾 \*Confira seu pedido\*/);
+ assert.match(txt,/🧾 \*Seu pedido\*/);
  assert.match(txt,/• \*1x Coxinha\*/);
  assert.match(txt,/\*Total: R\$\s?8,00\*/);
  assert.match(txt,/\*CONFIRMAR\*/);
