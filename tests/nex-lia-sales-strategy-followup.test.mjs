@@ -20,9 +20,12 @@ const base=()=>({store,products,categories,groups:[],zones:[],profile});
 test("Lia prioriza o link público e oferece atendimento na conversa sem um menu robótico",()=>{
  const message=storeWelcome(base());
  assert.ok(message.startsWith("Olá!"));
- assert.match(message,/📲 \*Veja nossas opções/);
+  assert.match(message,/👉 \*Veja nosso cardápio:/);
  assert.match(message,/https:\/\/next-delivery\.base44\.app\/dgustar/);
- assert.match(message,/montar o pedido.*WhatsApp/i);
+  assert.match(message,/montar seu pedido.*WhatsApp/i);
+  assert.match(message,/prefere que eu te indique algo gostoso/i);
+  assert.doesNotMatch(message,/Algumas opções para você conhecer|\n• /i);
+  assert.match(message,/\n\n👉 /);
  assert.doesNotMatch(message,/1\. Coxinha|Responda 1|\*1\* Bebida/);
  assert.ok(message.indexOf("next-delivery.base44.app")<message.indexOf("Se preferir"));
  assert.equal(storeMenuUrl({slug:"../../evil"}),"");
