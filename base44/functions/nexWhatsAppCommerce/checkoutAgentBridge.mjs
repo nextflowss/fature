@@ -1,0 +1,103 @@
+// The AI understands intentions; this layer ensures real checkout state wins.
+// Never infer a payment, customer identity or order status from model output.
+import {nextCommerceTurn,presentReview,paymentOptions} from "./commerceModel.mjs";
+import {
+ checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail
+} from "./checkoutConversationPolicy.mjs";
+const clean=s=>String(s||"").trim().slice(0,120);
+const validMethods=(ctx,mode)=>{
+ const known=paymentOptions(ctx.store||{});
+ return known.length?known:mode==="test"?["PIX","Dinheiro","Cartão"]:[];
+};
+const result=(stage,draft,reply)=>({stage,draft,reply,shouldCreate:false});
+const nameQuestion=()=> "Qual *nome* coloco na comanda? 😊";
+const channelQuestion=()=> "Você prefere *entrega* 🛵 ou *retirada* na loja?";
+const payQuestion=(ctx,mode)=> {
+ const methods=validMethods(ctx,mode);
+ return methods.length?
+  "Ótimo! 😊 E como prefere pagar? *"+methods.join("*, *")+"*.":
+  "As formas de pagamento ainda precisam ser cadastradas pela loja para continuar.";
+};
+export function repairRememberedCheckout(draft,ctx,mode){
+ const d={...draft};
+ const saved=cleanSavedName(d.name,validMethods(ctx,mode));
+ if(saved.name&&saved.name!==d.name)d.name=saved.name;
+ if(!d.payment&&saved.payment)d.payment=saved.payment;
+ if(d.payment==="Dinheiro"&&d.change_for>0)d.cash_change_answered=true;
+ return d;
+}
+export function checkoutContinuation(draft,ctx,mode="test"){
+ const d=repairRememberedCheckout(draft,ctx,mode);
+ const missing=nextMissingDetail(d,ctx,mode);
+ if(missing==="item")return result("cart",d,"O que mais você gostaria de pedir? 😊");
+ if(missing==="channel")return result("channel",d,channelQuestion());
+ if(missing==="zone"||missing==="district")return result(missing,d,"Em qual *bairro* será a entrega? 🛵");
+ if(missing==="address")return result("address",d,"Qual a *rua e número* para a entrega? 🛵");
+ if(missing==="name")return result("name",d,nameQuestion());
+ if(missing==="payment")return result("payment",d,payQuestion(ctx,mode));
+ if(missing==="change")return result("change",d,"Vai precisar de troco? 💵 Se sim, para quanto?");
+ try{return result("review",d,presentReview(d,ctx));}
+ catch{return result("cart",d,"Preciso conferir uma opção do pedido que mudou no cardápio. Pode me dizer qual item quer revisar?");}
+}
+export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
+ const original=clean(message);
+ const stage=previous.stage||"start";
+ const d=repairRememberedCheckout(previous.draft||{},ctx,mode);
+ const methods=validMethods(ctx,mode);
+ if(stage==="review"){
+  // An explicit approval is enough: only the canonical checkout may register.
+  if(checkoutApproval(original)){
+   return {handled:true,result:nextCommerceTurn({stage,draft:d},"CONFIRMAR",ctx,mode)};
+  }
+  if(hasPaymentIntent(original,stage)){
+   const newPayment=paymentFromText(original,methods);
+   if(newPayment&&newPayment!==d.payment){
+    d.payment=newPayment;
+    d.cash_change_answered=newPayment==="Dinheiro"?false:true;
+    const fresh=nextCommerceTurn({stage:"payment",draft:d},newPayment,ctx,mode);
+    return {handled:true,result:fresh};
+   }
+  }
+  return {handled:false,previous:{stage,draft:d}};
+ }
+ const paymentIntent=hasPaymentIntent(original,stage);
+ const method=paymentIntent?paymentFromText(original,methods):"";
+ const possibleName=(stage==="name"||Boolean(method))?nameFromText(original):"";
+ if(["name","payment","cart"].includes(stage)&&(
+  method||(stage==="name"&&possibleName)
+  )){
+  if(possibleName)d.name=possibleName;
+  if(method){
+   d.payment=method;
+   if(method!=="Dinheiro")d.cash_change_answered=true;
+   else d.cash_change_answered=false;
+  }
+  if(stage==="cart"&&!d.channel&&!d.checkout_started&&!d.name){
+   return {handled:false,previous:{stage,draft:d}};
+  }
+  d.checkout_started=true;
+  return {handled:true,result:checkoutContinuation(d,ctx,mode)};
+ }
+ // If the client says 'confirma' before a real review exists, show the
+ // single canonical review (or missing detail). Never submit a speculative cart.
+ if(stage==="cart"&&checkoutApproval(original)&&d.cart?.length){
+  d.checkout_started=true;
+  return {handled:true,result:checkoutContinuation(d,ctx,mode)};
+ }
+ // The customer can repeat 'retirada' without losing their earlier choice.
+ if((plan?.intent==="pickup"&&d.channel==="pickup")||
+  (plan?.intent==="delivery"&&d.channel==="delivery")){
+  d.checkout_started=true;
+  return {handled:true,result:checkoutContinuation(d,ctx,mode)};
+ }
+ return {handled:false,previous:{stage,draft:d}};
+}
+export function reconcileCompletedStep(step,ctx,mode="test"){
+ if(!step||step.shouldCreate||["review","submitting","done","product","complement","complement_pair","upsell"].includes(step.stage))return step;
+ const d=step.draft||{};
+ if(step.stage==="cart"&&(d.checkout_started||d.channel))return checkoutContinuation(d,ctx,mode);
+ if(step.stage==="name"&&d.name)return checkoutContinuation(d,ctx,mode);
+ if(step.stage==="payment"&&d.payment)return checkoutContinuation(d,ctx,mode);
+ if(step.stage==="channel"&&d.channel)return checkoutContinuation(d,ctx,mode);
+ return step;
+}
