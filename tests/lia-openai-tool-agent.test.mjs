@@ -46,7 +46,7 @@ function mockExchange(intent,reply,normalized=""){
  };
  return {mock,calls};
 }
-test("OpenAI recebe uma ferramenta real obrigatória, depois a saída verificada da loja",async()=>{
+test("OpenAI chama a ferramenta, mas a pergunta de checkout vem do estado verificado e não da reescrita",async()=>{
  const {mock,calls}=mockExchange("pickup","Claro! Para a retirada, me diz seu nome e como prefere pagar? 😊");
  const old=fromCart();
  const actual=await runAgentTurn({ctx:ctx(),previous:{...old,last_reply:"Quer acrescentar algum item?"},message:"RETIRADA",mode:"test",key:KEY,fetchImpl:mock});
@@ -58,16 +58,12 @@ test("OpenAI recebe uma ferramenta real obrigatória, depois a saída verificada
  assert.equal(actual.result.shouldCreate,false);
  assert.match(actual.result.reply,/nome/);
  assert.doesNotMatch(actual.result.reply,/Quer adicionar algum produto ou finalizar/i);
- assert.equal(calls.length,2);
+ // No second model call can overwrite a verified checkout question or re-ask a supplied fact.
+ assert.equal(calls.length,1);
  assert.equal(calls[0].tools[0].name,"operate_next_delivery");
  assert.equal(calls[0].tool_choice.name,"operate_next_delivery");
  assert.equal(calls[0].parallel_tool_calls,false);
- assert.ok(calls[1].input.some(x=>x.type==="function_call_output"&&x.call_id==="call-123"));
- const output=JSON.parse(calls[1].input.find(x=>x.type==="function_call_output").output);
- assert.equal(output.state.stage,"name");
- assert.equal(output.state.cart.items.length,2);
- assert.equal(output.state.cart.subtotal,16);
- assert.equal(output.state.fulfillment,"pickup");
+ assert.equal(quoteDraft(actual.result.draft,ctx()).subtotal,16);
 });
 test("OpenAI controla recusa e finalização sem a pergunta robótica se repetir",()=>{
  const previous=fromCart();
