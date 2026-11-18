@@ -66,6 +66,13 @@ export function canonicalConversationTurn({stage="start",draft={},message="",ctx
     const continued=checkoutContinuation(d,ctx,mode);
     return {...continued,reply:"Oi! 😊 Seu pedido continua salvo.\n\n"+continued.reply};
    }
+   if(stage==="cart"&&d.channel){
+    // An earlier session may already contain all checkout facts even though
+    // its stage is stale. Repair name/payment and continue from the REAL next
+    // missing detail instead of reopening the sales conversation.
+    const continued=checkoutContinuation(d,ctx,mode);
+    return {...continued,reply:"Oi! 😊 Seu pedido continua salvo.\n\n"+continued.reply};
+   }
    if(stage==="cart"||stage==="upsell")
     return result(stage,d,"Oi! 😊 Seu carrinho continua salvo. Quer acrescentar algo ou já podemos seguir?");
    return result(stage,d,"Oi! 😊 Continuamos seu pedido de onde paramos. Pode responder à última escolha.");
