@@ -72,14 +72,14 @@ export function agentStateSummary(ctx,stage,draft,extra={}){
 }
 function safeNormalizedOrder(original,rewritten,ctx){
  const catalog=publicCatalog(ctx.products||[],ctx.categories||[]);
- const foundOriginal=findRequestedProducts(original,catalog).map(x=>x.product_id);
+ const foundOriginal=findRequestedProducts(original,catalog);
  if(!rewritten||rewritten.length>280)return original;
  const normalized=findRequestedProducts(rewritten,catalog);
  if(!normalized.length)return original;
  if(foundOriginal.length){
   // The model is not allowed to add, delete or reorder explicitly recognized items.
   if(normalized.length!==foundOriginal.length||
-   normalized.some((x,i)=>String(x.product_id)!==String(foundOriginal[i])))return original;
+   normalized.some((x,i)=>String(x.product_id)!==String(foundOriginal[i].product_id)||x.quantity!==foundOriginal[i].quantity))return original;
  }else{
   // For ambiguous wording, let the model ground a product name to the catalog;
   // the final confirmed receipt remains the customer's approval.
