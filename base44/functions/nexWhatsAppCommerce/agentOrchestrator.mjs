@@ -72,7 +72,10 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
   (/[?]$/.test(t)&&/\b(custa|preco|valor|frete|taxa|pix|cartao|dinheiro|horario)\b/.test(t));
  if(factual){
   const answer=productOrFeeQuestion(message,{...ctx,products:publicCatalog(ctx.products||[],ctx.categories||[])});
-  if(answer)return {result:{stage,draft,shouldCreate:false,reply:answer},engine:"agent_tool",action:"verified_catalog_question"};
+  if(answer){
+   const concise=draft?.pending||(draft?.cart||[]).length?answer.replace(/\s*Quer que eu adicione ao pedido\?$/i,""):answer;
+   return {result:{stage,draft,shouldCreate:false,reply:concise},engine:"agent_tool",action:"verified_catalog_question"};
+  }
  }
  const support=postSaleIntent(message);
  if(support&&typeof resolveOrderStatus==="function"){
