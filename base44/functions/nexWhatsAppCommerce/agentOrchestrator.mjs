@@ -119,7 +119,7 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
  }
  // The checkout/receipt stays 100% server-generated. No model may fabricate an
  // order result or paraphrase a price already approved by the customer.
- if(result.shouldCreate===true||["review","done","submitting"].includes(result.stage)||result.lookupOrder){
+ if(result.shouldCreate===true||["channel","zone","district","address","name","payment","change","review","done","submitting"].includes(result.stage)||result.lookupOrder){
   return {result,engine:"agent_tool",action:toolTurn.plan.intent};
  }
  const verified={
