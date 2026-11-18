@@ -18,6 +18,7 @@ import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
 import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
 import {saveConfirmedCustomer} from "./customerMemoryWrites.mjs";
+import {handleCustomerIdentityMessage} from "./customerIdentityChanges.mjs";
 import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
 import {orderStatusNotice,claimOrderStatusNotification,statusNotificationEligible} from "./orderStatusNotifications.mjs";
@@ -133,9 +134,18 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  for(let index=0;index<inbound.length;index++){
   const text=inbound[index].text;
   let agent;
+  // Name changes require explicit WhatsApp confirmation. Moving a phone number
+  // requires independent proof from the new WhatsApp number.
+  if(channel==="whatsapp"){
+   const identity=await handleCustomerIdentityMessage({
+    svc,organizationId:org,phone,message:text,
+    stage:previous.stage,draft:previous.draft,mode
+   });
+   if(identity?.handled)agent={result:identity.result,engine:"agent_tool",action:"verified_profile"};
+  }
   // Post-sale changes use a verified backend operation, not a model-selected
   // intent. Keep the working cart/checkout and inbox sequencing unchanged.
-  if(channel==="whatsapp"&&!isUnfinishedCart(previous.stage,previous.draft)&&
+  if(!agent&&channel==="whatsapp"&&!isUnfinishedCart(previous.stage,previous.draft)&&
     (previous.draft?.post_sale_pending||postSaleAction(text))){
    let orders;
    try{orders=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});}
