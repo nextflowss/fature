@@ -36,7 +36,7 @@ export function checkoutContinuation(draft,ctx,mode="test"){
  if(missing==="name")return result("name",d,nameQuestion());
  if(missing==="payment")return result("payment",d,payQuestion(ctx,mode));
  if(missing==="change")return result("change",d,"Vai precisar de troco? 💵 Se sim, para quanto?");
- try{return result("review",d,presentReview(d,ctx));}
+ try{if(!d.request_id)d.request_id=crypto.randomUUID();return result("review",d,presentReview(d,ctx));}
  catch{return result("cart",d,"Preciso conferir uma opção do pedido que mudou no cardápio. Pode me dizer qual item quer revisar?");}
 }
 export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
