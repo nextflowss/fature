@@ -134,6 +134,34 @@ test("transcrição entregue é permanente, idempotente, redige dados e isola em
  assert.match(mem.messages.at(-2).text,/\[CPF\]/);
  assert.doesNotMatch(mem.messages.at(-2).text,/123.456.789-01|segredo/);
 });
+test("recupera conversas encerradas e atuais do MESMO contato sem misturar outro tenant",async()=>{
+ const state=memory(),api=svc(state);
+ const q={organizationId:"tenant-a",channel:"whatsapp",contactKey:"wa-0123"};
+ await recordDeliveredConversation(api,{...q,outboundId:"old-1",
+  inbound:[{id:"old-1",text:"prefiro suco sem leite"}],reply:"Entendi a preferência."});
+ assert.equal(state.conversations.length,1);
+ state.conversations[0].status="closed";
+ await recordDeliveredConversation(api,{...q,outboundId:"new-1",
+  inbound:[{id:"new-1",text:"me manda o cardápio"}],reply:"Veja nosso cardápio: https://next-delivery.base44.app/dgustar"});
+ assert.equal(state.conversations.length,2);
+ assert.equal(state.messages.length,4);
+ assert.equal(state.messages.filter(m=>m.conversation_id===state.conversations[0].id).length,2);
+ const loaded=await loadConversationMemory(api,{...q,message:"suco sem leite"});
+ assert.equal(loaded.recent.length,4);
+ assert.match(loaded.recent.map(x=>x.text).join(" "),/prefiro suco sem leite/);
+ const isolated=await loadConversationMemory(api,{...q,organizationId:"tenant-b",message:"suco"});
+ assert.equal(isolated.recent.length,0);
+});
+test("rajada de mensagens conserva feedback de cada correção explícita",async()=>{
+ const state=memory(),api=svc(state);
+ await recordDeliveredConversation(api,{organizationId:"tenant-a",channel:"whatsapp",contactKey:"c-234",
+  outboundId:"batch-2",inbound:[
+   {id:"batch-1",text:"esqueceu da coxinha?"},
+   {id:"batch-2",text:"você já perguntou meu nome"}
+  ],reply:"Ajustei o carrinho, e seu nome continua salvo."});
+ assert.equal(state.messages.length,3);
+ assert.deepEqual(state.feedback.map(x=>x.category),["missing_item","repeated_question"]);
+});
 test("corrigir erro cria sinal observável sem ensinar preços ou expor outro cliente",async()=>{
  const mem=memory(),api=svc(mem);
  const common={organizationId:"tenant-a",channel:"whatsapp",contactKey:"phone-123"};
