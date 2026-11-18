@@ -3,6 +3,8 @@
 import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
 import {findRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
+import {checkoutApproval} from "./checkoutConversationPolicy.mjs";
+import {checkUserCheckoutTurn,reconcileCompletedStep} from "./checkoutAgentBridge.mjs";
 export const AGENT_ACTIONS=[
  "greet","add_items","choose_option","finish","decline","pickup","delivery",
  "address","payment","confirm","cancel","new_order","order_status","question","chat"
@@ -25,7 +27,7 @@ const noMutation=(state,reply)=>({
  reply,stage:state.stage,draft:state.draft,shouldCreate:false
 });
 const current=(stage,draft)=>({stage:stage||"start",draft:{...freshDraft(),...(draft||{})}});
-const explicitlyConfirmed=message=>/^(confirmar|confirmo|confirmado|sim|sim pode confirmar|sim confirma|pode confirmar|tudo certo|esta certo|esta tudo certo|pode registrar|pode enviar o pedido|pode fazer o pedido|fechado|isso mesmo)$/i.test(normalizeText(message));
+const explicitlyConfirmed=checkoutApproval;
 export function parseAgentAction(payload){
  if(!payload||payload.type!=="function_call"||payload.name!=="operate_next_delivery"||
   typeof payload.call_id!=="string"||payload.call_id.length>130)throw Error("AGENT_TOOL_MISSING");
@@ -92,6 +94,9 @@ function safeNormalizedOrder(original,rewritten,ctx){
 export function applyAgentAction({previous={},message="",plan={},ctx={},mode="test"}){
  let state=current(previous.stage,previous.draft);
  const intent=AGENT_ACTIONS.includes(plan.intent)?plan.intent:"chat";
+ const grounded=checkUserCheckoutTurn({previous:state,message,plan:{intent},ctx,mode});
+ if(grounded.handled)return {...grounded.result,intent:"verified_checkout",applied_steps:0};
+ state=grounded.previous;
  let result=null,steps=0;
  const execute=(text)=>{
   if(steps++>=MAX_STEPS)throw Error("AGENT_ACTION_LIMIT");
@@ -138,8 +143,9 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
   else result=noMutation(state,"O pedido não foi enviado. Confirme apenas depois da comanda completa.");
  }else if(intent==="add_items"){
   const text=safeNormalizedOrder(message,plan.normalized_utterance,ctx);
-  if(["review","channel","payment","name","zone","district","address"].includes(state.stage))
-   state.stage="cart";
+  if(["review","channel","payment","name","zone","district","address"].includes(state.stage)){
+   state.stage="cart";state.draft.checkout_started=true;state.draft.upsell_shown=true;
+  }
   if(["complement","complement_pair","upsell"].includes(state.stage))
    result=noMutation(state,"Já estamos escolhendo uma opção; finalize essa escolha ou peça para cancelar.");
   else execute(text);
@@ -153,7 +159,8 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
   delete state.draft.preferred_channel;
   execute(preferred);
  }
- return {...result,intent,applied_steps:steps};
+ const reconciled=reconcileCompletedStep(result,ctx,mode);
+ return {...reconciled,intent,applied_steps:steps};
 }
 export function safeAgentReply(text,result,ctx){
  const source=trim(text,1600);
