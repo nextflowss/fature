@@ -1,6 +1,6 @@
 {
-  "name": "Lia - Ajuda após abrir o cardápio",
-  "description": "Verifica inatividade depois do link; somente um lembrete por conversa, quando habilitado pela loja e dentro da janela de atendimento.",
+  "name": "Sofia - Recuperacao de abandono de carrinho",
+  "description": "Uma abordagem opcional apos 5 minutos de silencio, para cardapio ou carrinho iniciado, com opt-out, horario comercial, isolamento por loja e verificacao de pedido concluido.",
   "trigger": {
     "config": {
       "trigger_type": "entity",
@@ -10,12 +10,12 @@
         "update"
       ]
     },
-    "condition": "${ .trigger.data.channel == \"whatsapp\" and .trigger.data.stage == \"product\" and .trigger.data.status == \"open\" and (.trigger.event_type == \"create\" or ((.trigger.changed_fields // []) | index(\"last_incoming_id\") != null)) }"
+    "condition": "${ .trigger.data.channel == \"whatsapp\" and (.trigger.data.stage == \"product\" or .trigger.data.stage == \"cart\" or .trigger.data.stage == \"complement\" or .trigger.data.stage == \"complement_pair\" or .trigger.data.stage == \"upsell\" or .trigger.data.stage == \"channel\" or .trigger.data.stage == \"zone\" or .trigger.data.stage == \"district\" or .trigger.data.stage == \"address\" or .trigger.data.stage == \"name\" or .trigger.data.stage == \"payment\" or .trigger.data.stage == \"change\" or .trigger.data.stage == \"review\") and .trigger.data.status == \"open\" and (.trigger.event_type == \"create\" or ((.trigger.changed_fields // []) | index(\"last_incoming_id\")) != null) }"
   },
   "definition": {
     "document": {
       "dsl": "1.0.0",
-      "name": "nex_cart_link_followup",
+      "name": "nex_conversation_abandonment_followup",
       "version": "1.0",
       "namespace": "base44"
     },
@@ -26,7 +26,7 @@
           "then": "offer_help",
           "x-base44": {
             "title": "Aguardar 5 minutos",
-            "description": "Somente para quem recebeu o cardápio"
+            "description": "Aguardar silencio antes de oferecer ajuda, respeitando regras"
           }
         }
       },

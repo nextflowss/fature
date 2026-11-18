@@ -61,7 +61,7 @@ export default function OrderCard({ order, organizationId, busy, canOperate, can
         <div className="shrink-0 text-right"><p className="text-[13px] font-bold">{moneyBR(order.total)}</p><p className="mt-0.5 text-[11px]">{orderTime(order.time)}</p></div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-        <span className="font-mono font-semibold">ID: {order.number}</span>
+        <span className="font-mono font-semibold">{order.ticketNumber ? `Senha ${order.ticketNumber} · ` : ""}ID: {order.number}</span>
         <span className="rounded bg-white/10 px-1.5 py-0.5 font-semibold text-slate-300">{order.sourceLabel}</span>
       </div>
       {order.table && <p className="text-[11px] font-semibold">{order.table}</p>}

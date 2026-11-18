@@ -15,16 +15,18 @@ export function localTradingHour(time,timezone="America/Fortaleza"){
 }
 export function followupEligibility({session,connection,profile,store,expectedIncomingId,now=Date.now()}={}){
  const reason=why=>({eligible:false,reason:why});
- if(!session||session.status!=="open"||session.channel!=="whatsapp"||session.stage!=="product")return reason("NOT_WAITING_FOR_MENU");
+ if(!session||session.status!=="open"||session.channel!=="whatsapp"||!["product","cart","complement","complement_pair","upsell","channel","zone","district","address","name","payment","change","review"].includes(session.stage))return reason("NOT_WAITING_FOR_MENU");
  if(!isFollowupEnabled(profile))return reason("STORE_OPT_IN_REQUIRED");
  if(!connection||!["test","live"].includes(connection.automation_mode)||connection.status!=="connected")return reason("AUTOMATION_OFF");
  if(!expectedIncomingId||session.last_incoming_id!==expectedIncomingId)return reason("NEWER_CUSTOMER_MESSAGE");
  if(session.last_sent_incoming_id!==expectedIncomingId||!isIso(session.last_sent_at))return reason("LINK_NOT_DELIVERED");
  const draft=session.draft||{};
- if(draft.followup_opt_out||draft.followup_sent_for||!draft.menu_link_shared)return reason("FOLLOWUP_NOT_APPLICABLE");
- if(!isIso(draft.menu_link_intent_at))return reason("LINK_INTENT_UNKNOWN");
+ const hasCart=(draft.cart||[]).length>0||Boolean(draft.pending)||(draft.queued_products||[]).length>0;
+ if(draft.followup_opt_out||draft.followup_sent_for)return reason("FOLLOWUP_NOT_APPLICABLE");
+ if(!hasCart&&!draft.menu_link_shared)return reason("FOLLOWUP_NOT_APPLICABLE");
+ if(!hasCart&&!isIso(draft.menu_link_intent_at))return reason("LINK_INTENT_UNKNOWN");
  if(!session.contact_phone)return reason("PHONE_UNAVAILABLE");
- if((draft.cart||[]).length||draft.pending||(draft.queued_products||[]).length)return reason("PURCHASE_ALREADY_STARTED");
+ if(session.stage==="product"&&hasCart)return reason("PURCHASE_ALREADY_STARTED");
  if(!isIso(session.last_message_at))return reason("MISSING_TIMESTAMP");
  const diff=now-Date.parse(session.last_message_at);
  if(diff<FOLLOWUP_MINUTES*60*1000)return reason("TOO_EARLY");

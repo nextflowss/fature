@@ -5,35 +5,56 @@ const normalized=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u03
 const money=value=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 const classOf=(product,categories)=>{
  const category=categories.find(c=>String(c.id)===String(product.category_id));
- const name=normalized(product.name);
- const type=normalized(category?.name);
+ const name=normalized(product.name),type=normalized(category?.name);
  if(/bebidas?|sucos?|refrigerantes?|refri|aguas?/.test(type)||/\b(suco|refri|refrigerante|coca|guarana|agua|mineral)\b/.test(name))return "beverage";
- if(/sobremesas?|doces?|bolos?|tortas?|sorvetes?/.test(type)||/\b(pudim|bolo|doce|torta|brigadeiro|sobremesa)\b/.test(name))return "dessert";
+ if(/sobremesas?|doces?|bolos?|tortas?|sorvetes?|acai|mousses?|pudins?/.test(type)||/\b(pudim|bolo|doce|torta|brigadeiro|sobremesa|mousse|sorvete|acai)\b/.test(name))return "dessert";
+ if(/salgados?|lanches?|pasteis?|pastel|coxinha|hamburguer|sanduiches?|esfihas?|pizzas?|refeicoes?|pratos?/.test(type)||
+  /\b(coxinha|pastel|salgado|hamburguer|sanduiche|esfiha|pizza|empada|quibe|kibe|tapioca|pao de queijo)\b/.test(name))return "savory";
  return "other";
 };
+const beverageType=p=>/\b(refrigerante|refri|coca|guarana|pepsi|sprite|fanta|soda)\b/.test(normalized(p.name))?"soda":
+ /\b(suco|natural|vitamina)\b/.test(normalized(p.name))?"juice":"other";
 export function crossSellSuggestions(draft,ctx){
- const products=Array.isArray(ctx.products)?ctx.products:[];
+ const products=(Array.isArray(ctx.products)?ctx.products:[]).filter(p=>
+  p?.active!==false&&p?.available!==false&&
+  (!p.paused_until||!Number.isFinite(Date.parse(p.paused_until))||Date.parse(p.paused_until)<=Date.now())&&
+  (p.stock_enabled!==true||Number(p.stock_quantity||0)>0));
  const categories=Array.isArray(ctx.categories)?ctx.categories:[];
  const cartIds=new Set((draft.cart||[]).map(i=>String(i.product_id)));
  const cartKinds=new Set(products.filter(p=>cartIds.has(String(p.id))).map(p=>classOf(p,categories)));
  const candidates=products.filter(p=>!cartIds.has(String(p.id)));
+ const sweetOnly=cartKinds.has("dessert")&&!cartKinds.has("savory");
+ const anyFood=cartKinds.has("dessert")||cartKinds.has("savory");
  const ordered=(kind)=>{
   const list=candidates.filter(p=>classOf(p,categories)===kind);
-  list.sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||
-   Number(/\b(suco|refri|pudim|bolo de pote)\b/.test(normalized(b.name)))-
-   Number(/\b(suco|refri|pudim|bolo de pote)\b/.test(normalized(a.name)))||
-   Number(a.price||0)-Number(b.price||0));
+  list.sort((a,b)=>{
+   const beverageRank=p=>kind==="beverage"?
+    (beverageType(p)==="soda"?0:beverageType(p)==="juice"?1:2):0;
+   return beverageRank(a)-beverageRank(b)||
+    Number(b.featured===true)-Number(a.featured===true)||
+    Number(a.sort_order||0)-Number(b.sort_order||0)||
+    Number(a.price||0)-Number(b.price||0);
+  });
   return list[0]||null;
  };
- if(ctx.store?.business_vertical==="services")return {beverage:null,dessert:null,other:null};
- const beverage=cartKinds.has("beverage")?null:ordered("beverage");
- const dessert=cartKinds.has("dessert")?null:ordered("dessert");
- const fallback=products.find(p=>p.featured===true&&!cartIds.has(String(p.id))&&!([beverage?.id,dessert?.id].includes(p.id)))||null;
- return {beverage,dessert,other:beverage||dessert?null:fallback};
+ if(ctx.store?.business_vertical==="services"||!(draft.cart||[]).length)return {beverage:null,dessert:null,other:null};
+ if(ctx.store?.business_vertical==="food"||anyFood){
+  const beverage=cartKinds.has("beverage")?null:ordered("beverage");
+  const beverageAlt=beverage&&!sweetOnly?candidates.filter(p=>
+   classOf(p,categories)==="beverage"&&beverageType(p)==="juice"&&String(p.id)!==String(beverage.id))
+   .sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||Number(a.sort_order||0)-Number(b.sort_order||0))[0]||null:null;
+  // A sweet-only basket needs a drink, not another dessert.
+  const dessert=cartKinds.has("dessert")?null:ordered("dessert");
+  return {beverage,beverageAlt,dessert:sweetOnly?null:dessert,other:null};
+ }
+ const fallback=candidates.find(p=>p.featured===true)||null;
+ return {beverage:null,dessert:null,other:fallback};
 }
 export function crossSellPrompt(offer,profile={}){
- const {beverage,dessert,other}=offer;
+ const {beverage,beverageAlt,dessert,other}=offer;
  const emoji=profile.use_emojis===false?"":" 😊";
+ if(beverage&&beverageAlt&&dessert)return "Para acompanhar, temos *"+beverage.name+"* ("+money(beverage.price)+") ou *"+beverageAlt.name+"* ("+money(beverageAlt.price)+") e, de sobremesa, *"+dessert.name+"* ("+money(dessert.price)+")."+emoji+"\nQuer acrescentar a bebida, a sobremesa ou ambos?";
+ if(beverage&&beverageAlt)return "Para acompanhar, prefere *"+beverage.name+"* ("+money(beverage.price)+") ou *"+beverageAlt.name+"* ("+money(beverageAlt.price)+")?"+emoji;
  if(beverage&&dessert)return "Para acompanhar, posso sugerir *"+beverage.name+"* ("+money(beverage.price)+
   ") e *"+dessert.name+"* ("+money(dessert.price)+")?"+emoji+
   "\n\nVocê prefere *a bebida*, *a sobremesa*, *os dois* ou seguimos *sem adicionais*?";
@@ -45,7 +66,16 @@ export function crossSellPrompt(offer,profile={}){
 export function selectCrossSell(text,offer){
  const t=normalized(text);
  if(/^(0|nao|n|sem|dispenso|sem extras|sem adicionais|nao obrigado|agora nao|pular|seguir|pode fechar)$/.test(t))return [];
- const a=offer.beverage,b=offer.dessert,c=offer.other;
+ const a=offer.beverage,b=offer.dessert,c=offer.other,alt=offer.beverageAlt;
+ if(alt){
+  const wantsJuice=/\b(suco|natural)\b/.test(t)||t.includes(normalized(alt.name));
+  const wantsSoda=/\b(refri|refrigerante|coca|guarana|fanta|pepsi)\b/.test(t);
+  const wantsDessert=b&&(/\b(sobremesa|doce|pudim|bolo|torta|brigadeiro)\b/.test(t)||t.includes(normalized(b.name)));
+  if(wantsJuice&&!wantsSoda)return [alt,...(wantsDessert?[b]:[])];
+  if(wantsSoda&&!wantsJuice)return [a,...(wantsDessert?[b]:[])];
+  if(t==="quero suco e sobremesa"||t==="suco e sobremesa")return [alt,b].filter(Boolean);
+ }
+
  if(a&&b){
   if(/^(3|os dois|ambos|os 2|bebida e sobremesa|quero os dois|pode botar os dois)$/.test(t))return [a,b];
   if(/^(1|sim|s|quero|bebida|a bebida|so a bebida|só a bebida)$/.test(t)||t===normalized(a.name)||t==="quero "+normalized(a.name))return [a];
@@ -98,29 +128,24 @@ export function parseFlavorMilk(text,groups,existingSelections=[]){
 export function confirmedOrderMessage(draft,ctx,created){
  const quote=ctx.quote(draft,ctx);
  const preparing=created?.status==="preparing";
- const status=preparing?"✅ *Pedido aceito e em preparação!*":
-  "✅ *Pedido registrado com sucesso!*";
- const details=quote.items.map(item=>{
-  const extras=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
-  return "• *"+item.quantity+"x "+item.name+"*"+(extras.length?"\n  "+extras.join(", "):"")+" — "+money(item.total);
- });
- const channel=draft.channel==="delivery"?
-  "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
-  "🏪 *Retirada:* na loja"+(ctx.store?.address_street?", "+ctx.store.address_street+", "+(ctx.store.address_number||""):"");
  const total=Number(created?.total);
  const finalTotal=Number.isFinite(total)&&total>=0?total:quote.total;
+ const identifier=String(created?.order_number||created?.order_id||"").slice(-10);
+ const ticket=Number(created?.ticket_number);
+ const channel=draft.channel==="delivery"?
+  "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district:
+  "🏪 *Retirada:* na loja"+(ctx.store?.address_street?", "+ctx.store.address_street+", "+(ctx.store.address_number||""):"");
  return [
-  status,
-  "🧾 *Comanda #"+String(created?.order_number||created?.order_id||"").slice(-10)+"*",
-  "",...details,"",
-  "*Subtotal:* "+money(quote.subtotal),
-  "*Entrega:* "+money(quote.fee||0),
-  "*Total: "+money(finalTotal)+"*",
-  "",channel,"*Nome:* "+draft.name,
-  "*Pagamento:* "+draft.payment+(draft.payment==="Dinheiro"&&draft.change_for?" (troco para "+money(draft.change_for)+")":""),
-  created?.estimated_delivery_time?"*Previsão informada pela loja:* "+String(created.estimated_delivery_time).slice(0,60):"",
-  preparing?"🍽️ Seu pedido já foi aceito pela equipe.":"⏳ Aguardando aceite da loja para iniciar o preparo.",
-  "Pagamento ainda não confirmado.",
-  "Obrigada pela preferência! 😊"
- ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
+  preparing?"✅ *Pedido aceito e em preparação!*":"✅ *Pedido registrado com sucesso!*",
+  Number.isSafeInteger(ticket)&&ticket>0?"🎫 *Senha "+ticket+"*":"",
+  "🧾 Comanda #"+identifier,
+  "",
+  "💰 *Total: "+money(finalTotal)+"*",
+  "💳 "+draft.payment+": "+(draft.payment==="Dinheiro"?"a pagar na entrega/retirada":"pagamento ainda não confirmado"),
+  channel,
+  created?.estimated_delivery_time?"🕒 *Previsão informada:* "+String(created.estimated_delivery_time).slice(0,60):"",
+  preparing?"🍽️ A loja aceitou seu pedido.":"⏳ Aguardando aceite da loja.",
+  "",
+  "Vou avisar quando o status mudar! 😊"
+ ].filter(Boolean).join("\n").trim();
 }

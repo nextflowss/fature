@@ -53,7 +53,8 @@ export function storeWelcome({store={},profile={},products=[],categories=[]}={})
   "Se preferir, eu também posso montar o pedido com você aqui no WhatsApp. O que gostaria de pedir?";
  return [intro,lead,preview,question].filter(Boolean).join("\n\n");
 }
-export function politeFollowUp({store={}}={}){
+export function politeFollowUp({store={},session=null}={}){
+ if(session?.stage&&session.stage!=="product")return "Oi! 😊 Seu pedido ficou em aberto. Posso ajudar a concluir? Se quiser continuar, seguimos de onde paramos, sem precisar repetir tudo.";
  const link=storeMenuUrl(store);
  const vertical=store.business_vertical||"food";
  const noun=vertical==="services"?"serviços":vertical==="retail"?"catálogo":"cardápio";

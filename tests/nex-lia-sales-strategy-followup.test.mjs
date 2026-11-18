@@ -115,7 +115,7 @@ test("resumo da comanda tem formatação de WhatsApp, itens e total reais",()=>{
  const draft={...freshDraft(),cart:[{product_id:"a",quantity:1,selections:[]}],
   name:"Cliente Teste",channel:"pickup",payment:"PIX"};
  const txt=presentReview(draft,ctx);
- assert.match(txt,/🧾 \*Seu pedido\*/);
+ assert.match(txt,/🧾 \*Confira seu pedido\*/);
  assert.match(txt,/• \*1x Coxinha\*/);
  assert.match(txt,/\*Total: R\$\s?8,00\*/);
  assert.match(txt,/\*CONFIRMAR\*/);
@@ -131,6 +131,9 @@ test("retomada respeita horário da própria loja além da janela geral",()=>{
  const localOpen={...store,enforce_opening_hours:true,opening_hours:longHours};
  assert.equal(followupEligibility({...scheduled,store:localOpen}).reason,"READY");
  assert.equal(followupEligibility({...scheduled,store:{...localOpen,online_closure_mode:"all"}}).reason,"STORE_CLOSED");
+  const cartSession={...scheduled.session,stage:"cart",draft:{...scheduled.session.draft,cart:[{product_id:"a"}],menu_link_shared:false}};
+  assert.equal(followupEligibility({...scheduled,session:cartSession}).reason,"READY");
+  assert.equal(followupEligibility({...scheduled,session:{...cartSession,draft:{...cartSession.draft,followup_opt_out:true}}}).eligible,false);
 });
 
 test("texto de retorno não presume que serviços ou varejo sejam restaurantes",()=>{

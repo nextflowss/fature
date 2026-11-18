@@ -294,14 +294,14 @@ export function presentReview(draft,ctx){
   "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
   "🏪 *Retirada:* na loja";
  return [
-  "🧾 *Seu pedido*",details,"",
-  ...(draft.channel==="delivery"?["*Subtotal:* "+money(q.subtotal),
-   "*Entrega:* "+(q.fee===null?"a confirmar":money(q.fee))]:[]),
+  "🧾 *Confira seu pedido*",details,"",
+  "*Subtotal:* "+money(q.subtotal),
+  ...(draft.channel==="delivery"?["*Entrega:* "+(q.fee===null?"a confirmar":money(q.fee))]:[]),
   "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*","",
-  address,"*Nome:* "+draft.name,"*Pagamento:* "+(draft.payment||"a confirmar"),
-  draft.payment==="Dinheiro"&&draft.change_for?"*Troco para:* "+money(draft.change_for)+(q.total===null?"":" — *Troco:* "+money(draft.change_for-q.total)):"",
-  "",q.total===null?"Ainda não consigo registrar sem a taxa de entrega.":
-   "Posso registrar? 😊\nResponda *CONFIRMAR* para concluir."
+  address,"👤 *Nome:* "+draft.name,"💳 *Pagamento:* "+(draft.payment||"a confirmar"),
+  draft.payment==="Dinheiro"&&draft.change_for?"Troco para "+money(draft.change_for)+(q.total===null?"":" (troco: "+money(draft.change_for-q.total)+")"):"",
+  "",q.total===null?"Preciso confirmar a taxa de entrega antes de registrar.":
+   "*Tudo certinho?* 😊 Responda *CONFIRMAR* para concluir."
  ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
 }
 
@@ -437,7 +437,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
     const offer=crossSellSuggestions(d,ctx);
     d.upsell_shown=true;
     if(offer.beverage||offer.dessert||offer.other){
-     d.upsell_offer={beverage_id:offer.beverage?.id||"",dessert_id:offer.dessert?.id||"",other_id:offer.other?.id||""};
+     d.upsell_offer={beverage_id:offer.beverage?.id||"",beverage_alt_id:offer.beverageAlt?.id||"",dessert_id:offer.dessert?.id||"",other_id:offer.other?.id||""};
      return commit(crossSellPrompt(offer,ctx.profile),"upsell");
     }
    }
@@ -461,11 +461,12 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   const saved=d.upsell_offer||{};
   const offer={
    beverage:ctx.products.find(p=>String(p.id)===String(saved.beverage_id))||null,
+   beverageAlt:ctx.products.find(p=>String(p.id)===String(saved.beverage_alt_id))||null,
    dessert:ctx.products.find(p=>String(p.id)===String(saved.dessert_id))||null,
    other:ctx.products.find(p=>String(p.id)===String(saved.other_id))||null
   };
   const selected=declineExtraItems(msg)?[]:selectCrossSell(original,offer);
-  if(selected===null)return commit("Sem problema! Prefere a bebida, a sobremesa ou seguimos com o pedido como está? 😊","upsell");
+  if(selected===null)return commit("Prefere uma das bebidas, a sobremesa ou seguimos sem adicionais? 😊","upsell");
   d.upsell_queue=selected.map(p=>String(p.id));
   d.upsell_return_to_checkout=true;
   return finishUpsellQueue();

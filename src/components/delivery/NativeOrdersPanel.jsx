@@ -136,7 +136,7 @@ export default function NativeOrdersPanel({ selectedOrganization, currentUser })
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="font-mono text-sm font-bold text-white">#{String(order.id).slice(-6).toUpperCase()}</p>
+                      <p className="font-mono text-sm font-bold text-white">{order.ticket_number ? `Senha ${order.ticket_number} · ` : ""}#{String(order.id).slice(-6).toUpperCase()}</p>
                       <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${cfg.tone}`}>
                         <StatusIcon className="h-3 w-3" />{cfg.label}
                       </span>

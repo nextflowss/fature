@@ -1,0 +1,43 @@
+{
+  "name": "Sofia - Atualizacoes de status do pedido",
+  "description": "Avisa o cliente uma unica vez por transicao real de status de pedido nativo, com isolamento por empresa e protecao contra duplicidades.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "NativeOrder",
+      "events": [
+        "update"
+      ]
+    },
+    "condition": "${ .trigger.event_type == \"update\" and ((.trigger.changed_fields // []) | index(\"status\")) != null and (.trigger.data.status == \"preparing\" or .trigger.data.status == \"ready\" or .trigger.data.status == \"out_for_delivery\" or .trigger.data.status == \"completed\" or .trigger.data.status == \"cancelled\") }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sofia_native_order_status_notification",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_status_notification": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "nexWhatsAppCommerce",
+            "args": {
+              "action": "order_status_notification",
+              "organization_id": "${ .trigger.data.organization_id }",
+              "order_id": "${ .trigger.entity_id }",
+              "expected_status": "${ .trigger.data.status }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Avisar status real",
+            "description": "Funcao valida tenant, status e numero antes do envio"
+          }
+        }
+      }
+    ]
+  }
+}

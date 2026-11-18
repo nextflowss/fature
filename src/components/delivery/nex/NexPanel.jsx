@@ -160,7 +160,7 @@ function LearningPanel({organizationId,profile,data,refresh}){
     enabled:!followupEnabled,expected_updated_date:profile.updated_date
    });
    if(res.data?.ok!==true)throw new Error(res.data?.error||"Não foi possível atualizar o lembrete.");
-   toast.success(followupEnabled?"Lembrete pausado.":"Lembrete ativado para clientes que receberam o link.");
+   toast.success(followupEnabled?"Lembrete pausado.":"Lembrete ativado para cardápio e carrinho sem resposta.");
    await refresh();
   }catch(e){toast.error(errorMessage(e));}finally{setBusy(false);}
  };
@@ -193,8 +193,8 @@ function LearningPanel({organizationId,profile,data,refresh}){
      <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-bold text-white"><ShieldCheck className="h-4 w-4 text-emerald-300"/>Memória permanente</h3><span className="rounded-full bg-white/10 px-2 py-1 text-xs text-slate-200">{rules.length}</span></div>
      <p className="text-xs leading-5 text-slate-400">Orientações que o Nex usa nos próximos atendimentos da sua empresa.</p>
      <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3">
-      <p className="text-xs font-semibold text-slate-100">Retomar quem abriu o cardápio</p>
-      <p className="mt-1 text-[11px] leading-5 text-slate-300">Uma única mensagem após 5 minutos sem resposta, somente se o sistema não encontrar um pedido feito pelo link com aquele telefone. Respeita horários e não impede novos pedidos.</p>
+      <p className="text-xs font-semibold text-slate-100">Retomar quem abriu o cardápio ou abandonou o carrinho</p>
+      <p className="mt-1 text-[11px] leading-5 text-slate-300">Uma mensagem de ajuda após 5 minutos sem resposta, para quem recebeu o link ou começou o pedido. Antes de enviar, confere se houve compra; respeita o horário da loja, pedidos concluídos e clientes que recusaram lembretes.</p>
       <button type="button" aria-pressed={followupEnabled} disabled={busy} onClick={toggleFollowup}
        className={"mt-3 min-h-9 rounded-lg px-3 text-xs font-semibold disabled:opacity-50 "+(followupEnabled?"border border-amber-300/30 bg-amber-300/10 text-amber-100":"bg-cyan-300 text-slate-950")}>
        {followupEnabled?"Pausar lembrete automático":"Ativar lembrete automático"}

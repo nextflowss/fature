@@ -17,7 +17,9 @@ import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs"
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
 import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
-import {explainPostSale} from "./postSaleSupport.mjs";
+import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
+import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
+import {orderStatusNotice,claimOrderStatusNotification,statusNotificationEligible} from "./orderStatusNotifications.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -129,7 +131,27 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  let result=null,createdOrder=false;
  for(let index=0;index<inbound.length;index++){
   const text=inbound[index].text;
-  const agent=await runAgentTurn({
+  let agent;
+  // Post-sale changes use a verified backend operation, not a model-selected
+  // intent. Keep the working cart/checkout and inbox sequencing unchanged.
+  if(channel==="whatsapp"&&!isUnfinishedCart(previous.stage,previous.draft)&&
+    (previous.draft?.post_sale_pending||postSaleAction(text))){
+   let orders;
+   try{orders=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});}
+   catch{orders={verified:false,orders:[]};}
+   const priorProposal=conversation?.draft?.post_sale_pending;
+   const presented=Boolean(priorProposal&&
+    conversation?.last_sent_incoming_id===conversation?.last_incoming_id&&
+    (priorProposal.action==="cancel_request"||(priorProposal.total!==null&&priorProposal.total!==undefined&&Number.isFinite(Number(priorProposal.total)))));
+   const allowMutation=presented&&index===inbound.length-1;
+   const post=await processPostSale({svc,ctx,org,phone,message:text,previous,verifiedOrders:orders,mode,allowMutation});
+   if(post?.handled){
+    const next=post.result;
+    next.draft={...previous.draft,...next.draft};
+    agent={result:next,engine:"agent_tool",action:"verified_post_sale"};
+   }
+  }
+  if(!agent)agent=await runAgentTurn({
    ctx,previous,message:text,mode,
    key:Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"",
    model:Deno.env.get("NEXTDELIVERY_OPENAI_MODEL")||"",
@@ -169,7 +191,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
     if(!response?.ok||!response.order_id)throw new Error(response?.error||"ORDER_NOT_CONFIRMED");
     try{result.reply=confirmedOrderMessage(result.draft,{...ctx,quote:quoteDraft},response);}
     catch{
-     result.reply="✅ *Pedido registrado!*\nComanda #"+String(response.order_number||response.order_id).slice(-10)+
+     result.reply="✅ *Pedido registrado!*\n"+(response.ticket_number?"🎫 *Senha "+response.ticket_number+"*\n":"")+"Comanda #"+String(response.order_number||response.order_id).slice(-10)+
       "\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
       "\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
     }
@@ -381,6 +403,61 @@ async function handleInboxDrain(body,b44){
  return ok(output);
 }
 
+async function handleOrderStatusNotification(body,b44){
+ // NativeOrder workflow is trusted only after authenticated admin verification.
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user||user.role!=="admin")return error("FORBIDDEN",403);
+ const org=cleaned(body.organization_id,120);
+ const id=cleaned(body.order_id,120);
+ const expected=cleaned(body.expected_status,45);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!id||
+  !["preparing","ready","out_for_delivery","completed","cancelled"].includes(expected))
+  return error("INVALID_STATUS_EVENT");
+ const svc=b44.asServiceRole.entities;
+ const orderRows=items(await svc.NativeOrder.filter({id,organization_id:org},{limit:2}));
+ if(orderRows.length!==1)return ok({skipped:true,reason:"ORDER_NOT_FOUND"});
+ const order=orderRows[0];
+ if(!statusNotificationEligible(order,expected))return ok({skipped:true,reason:"NOT_ACTIONABLE"});
+ const [conn,store]=await Promise.all([
+  unique(svc.NexWhatsAppConnection,{organization_id:org,active:true}),
+  unique(svc.StoreProfile,{organization_id:org})
+ ]);
+ if(!store||!conn||conn.status!=="connected"||!["live","test"].includes(conn.automation_mode))
+  return ok({skipped:true,reason:"AUTOMATION_OFF"});
+ const phone=canonicalBrazilianPhone(order.customer_phone);
+ if(!phone)return ok({skipped:true,reason:"PHONE_INVALID"});
+ if(conn.automation_mode==="test"&&!matchesTestPhone(phone,conn.test_phone))
+  return ok({skipped:true,reason:"OUTSIDE_TEST_PHONE"});
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.serverConfigured||!cfg.encryptionKey||cfg.encryptionKey.length<32)
+  return error("STATUS_NOTIFICATION_UNAVAILABLE",503);
+ // Decrypt and validate BEFORE claiming. Failed credentials must not mark a notice as delivered.
+ const token=await decryptToken(conn,cfg.encryptionKey);
+ const message=orderStatusNotice(order);
+ if(!message)return ok({skipped:true,reason:"NO_NOTICE"});
+ const claimed=await claimOrderStatusNotification(svc.NativeOrder,order,expected);
+ if(!claimed)return ok({skipped:true,reason:"ALREADY_CLAIMED"});
+ try{
+  await providerJson(fetch,cfg.baseUrl,"/send/text",{
+   method:"POST",token,
+   body:{number:phone,text:message,linkPreview:false,delay:400}
+  });
+  const sentAt=new Date().toISOString();
+  await svc.NativeOrder.updateMany({
+   id,organization_id:org,status:expected,status_notification_claim:expected
+  },{$set:{status_last_notified:expected,status_notified_at:sentAt}}).catch(()=>undefined);
+  await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
+   {$set:{last_outbound_at:sentAt}}).catch(()=>undefined);
+  return ok({sent:true});
+ }catch(failure){
+  await svc.NativeOrder.updateMany({
+   id,organization_id:org,status:expected,status_notification_claim:expected
+  },{$set:{status_notification_claim:"failed:"+expected}}).catch(()=>undefined);
+  console.warn("nex_order_status_notice_failed",cleaned(failure?.code||"SEND_FAILED",50));
+  return error("STATUS_NOTIFICATION_SEND_FAILED",502);
+ }
+}
+
 async function handleFollowUp(body,b44){
  // Workflow calls this function as an app admin. Do not expose service-role
  // customer search or messaging to an anonymous HTTP caller.
@@ -409,7 +486,8 @@ async function handleFollowUp(body,b44){
  // Missing, malformed or truncated lookup results must NOT trigger outreach.
  const firstLookup=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
  if(!firstLookup.verified)return ok({skipped:true,reason:firstLookup.reason});
- if(customerOrdersSince(firstLookup.orders,phone,session.draft?.menu_link_intent_at).length)
+ const followupAnchor=session.stage==="product"?session.draft?.menu_link_intent_at:session.last_message_at;
+ if(customerOrdersSince(firstLookup.orders,phone,followupAnchor).length)
   return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
  const cfg=serverConfig(k=>Deno.env.get(k)||"");
  if(!cfg.encryptionKey||!cfg.serverConfigured)return error("FOLLOWUP_UNAVAILABLE",503);
@@ -421,15 +499,15 @@ async function handleFollowUp(body,b44){
  },{$set:{draft:{...session.draft,followup_sent_for:expected}}});
  if(claimed?.updated!==1)return ok({skipped:true,reason:"SESSION_CHANGED"});
  const latest=await svc.NexCommerceSession.get(session.id);
- if(latest.last_incoming_id!==expected||latest.status!=="open"||latest.stage!=="product")
+ if(latest.last_incoming_id!==expected||latest.status!=="open"||latest.stage!==session.stage)
   return ok({skipped:true,reason:"CUSTOMER_REPLIED"});
  // Recheck after taking the session claim: the customer might have checked
  // out via the public menu while the timer was waking up.
  const secondLookup=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
  if(!secondLookup.verified)return ok({skipped:true,reason:secondLookup.reason});
- if(customerOrdersSince(secondLookup.orders,phone,session.draft?.menu_link_intent_at).length)
+ if(customerOrdersSince(secondLookup.orders,phone,followupAnchor).length)
   return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
- const text=politeFollowUp({store});
+ const text=politeFollowUp({store,session});
  try{
   const token=await decryptToken(conn,cfg.encryptionKey);
   await providerJson(fetch,cfg.baseUrl,"/send/text",{
@@ -463,6 +541,7 @@ export default async function(req:Request):Promise<Response>{
   const b44=createClientFromRequest(req);
   if(body.EventType)return await handleWebhook(req,body,b44);
   if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
+  if(body.action==="order_status_notification")return await handleOrderStatusNotification(body,b44);
   if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);
  }catch(failure){
