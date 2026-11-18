@@ -3,6 +3,8 @@
 import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
 import {findRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
+import {checkoutApproval,nextMissingDetail} from "./checkoutConversationPolicy.mjs";
+import {checkUserCheckoutTurn,reconcileCompletedStep} from "./checkoutAgentBridge.mjs";
 export const AGENT_ACTIONS=[
  "greet","add_items","choose_option","finish","decline","pickup","delivery",
  "address","payment","confirm","cancel","new_order","order_status","question","chat"
@@ -25,7 +27,7 @@ const noMutation=(state,reply)=>({
  reply,stage:state.stage,draft:state.draft,shouldCreate:false
 });
 const current=(stage,draft)=>({stage:stage||"start",draft:{...freshDraft(),...(draft||{})}});
-const explicitlyConfirmed=message=>/^(confirmar|confirmo|confirmado|sim|sim pode confirmar|sim confirma|pode confirmar|tudo certo|esta certo|esta tudo certo|pode registrar|pode enviar o pedido|pode fazer o pedido|fechado|isso mesmo)$/i.test(normalizeText(message));
+const explicitlyConfirmed=checkoutApproval;
 export function parseAgentAction(payload){
  if(!payload||payload.type!=="function_call"||payload.name!=="operate_next_delivery"||
   typeof payload.call_id!=="string"||payload.call_id.length>130)throw Error("AGENT_TOOL_MISSING");
@@ -67,6 +69,9 @@ export function agentStateSummary(ctx,stage,draft,extra={}){
   district:draft.district||"",
   name:trim(draft.name,80),
   payment:draft.payment||"",
+  missing_detail:nextMissingDetail(draft,ctx),
+  upsell_already_offered:Boolean(draft.upsell_shown),
+  checkout_started:Boolean(draft.checkout_started),
   last_question:trim(extra.lastQuestion,240),
   ...(extra.after?{last_action:extra.after}:{})
  };
@@ -92,6 +97,9 @@ function safeNormalizedOrder(original,rewritten,ctx){
 export function applyAgentAction({previous={},message="",plan={},ctx={},mode="test"}){
  let state=current(previous.stage,previous.draft);
  const intent=AGENT_ACTIONS.includes(plan.intent)?plan.intent:"chat";
+ const grounded=checkUserCheckoutTurn({previous:state,message,plan:{intent},ctx,mode});
+ if(grounded.handled)return {...grounded.result,intent:"verified_checkout",applied_steps:0};
+ state=grounded.previous;
  let result=null,steps=0;
  const execute=(text)=>{
   if(steps++>=MAX_STEPS)throw Error("AGENT_ACTION_LIMIT");
@@ -105,7 +113,8 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  };
  if(intent==="order_status")return {...noMutation(state,"Consultando o seu pedido no sistema."),lookupOrder:true,intent};
  if(intent==="question"||intent==="chat"){
-  return {...noMutation(state,"Pergunta livre; responda apenas com os dados autorizados da loja."),intent};
+  const kept=reconcileCompletedStep(noMutation(state,"Pergunta livre; responda apenas com os dados autorizados da loja."),ctx,mode);
+  return {...kept,intent};
  }
  if(intent==="greet"){
   if(["start","done"].includes(state.stage))execute("oi");
@@ -138,8 +147,9 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
   else result=noMutation(state,"O pedido não foi enviado. Confirme apenas depois da comanda completa.");
  }else if(intent==="add_items"){
   const text=safeNormalizedOrder(message,plan.normalized_utterance,ctx);
-  if(["review","channel","payment","name","zone","district","address"].includes(state.stage))
-   state.stage="cart";
+  if(["review","channel","payment","name","zone","district","address"].includes(state.stage)){
+   state.stage="cart";state.draft.checkout_started=true;state.draft.upsell_shown=true;
+  }
   if(["complement","complement_pair","upsell"].includes(state.stage))
    result=noMutation(state,"Já estamos escolhendo uma opção; finalize essa escolha ou peça para cancelar.");
   else execute(text);
@@ -153,11 +163,22 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
   delete state.draft.preferred_channel;
   execute(preferred);
  }
- return {...result,intent,applied_steps:steps};
+ const reconciled=reconcileCompletedStep(result,ctx,mode);
+ return {...reconciled,intent,applied_steps:steps};
 }
 export function safeAgentReply(text,result,ctx){
  const source=trim(text,1600);
  if(!source||/##|(?:\x60){3}|sou um humano|sou uma pessoa real/i.test(source))return "";
+ const d=result.draft||{};
+ const isCatalogGreeting=String(result.reply||"").includes("https://next-delivery.base44.app/");
+ const maxLength=isCatalogGreeting?850:320;
+ if(source.length>maxLength||(source.match(/\?/g)||[]).length>1)return "";
+ // The customer pays the store. Never collect a customer's Pix key, bank
+ // details or demand repeated payment/name confirmation.
+ if(/\b(chave\s*(?:do|de|para|do seu|da sua)?\s*pix|seu pix|sua chave pix|cpf|senha|numero do cartao|n[uú]mero do cart[aã]o)\b/i.test(source))return "";
+ if(d.name&&result.stage!=="name"&&/confirme? (?:seu|o seu) nome|nome completo|qual (?:o |é o )?seu nome/i.test(source))return "";
+ if(d.channel&&result.stage!=="channel"&&/(?:prefere|quer).*(?:entrega.*retirada|retirada.*entrega)/i.test(source))return "";
+ if(d.payment&&result.stage!=="payment"&&/(?:forma de pagamento.*\?|(?:vai|quer) pagar.*\?|pagamento (?:ser[aá]|é).*pix.*\?)/i.test(source))return "";
  const menu=storeMenuUrl(ctx.store||{});
  const urls=(source.match(/https?:\/\/[^\s]+/gi)||[]).map(u=>u.replace(/[),.!?]+$/,""));
  if(urls.some(url=>url!==menu))return "";
