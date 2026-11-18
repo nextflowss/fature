@@ -54,6 +54,11 @@ test("one availability rule for timed, indefinite, category and stock pauses",()
  const ctx=rows();
  assert.equal(isPaused({paused_until:PAUSE},NOW),true);
  assert.equal(isPaused({paused_until:ENDED},NOW),false);
+ // Array.filter passes (row, index); expired pauses must remain available.
+ assert.deepEqual([{active:true,paused_until:ENDED}].filter(isCategoryOpen).length,1);
+ assert.deepEqual([{active:true,paused_until:ENDED}].filter(isOptionAvailable).length,1);
+ assert.deepEqual([{active:true,paused_until:ENDED}].filter(isComplementAvailable).length,1);
+ assert.deepEqual([{active:true,available:true,paused_until:ENDED}].filter(isSellable).length,1);
  assert.equal(isCategoryOpen(ctx.categories.find(c=>c.id==="pause"),NOW),false);
  assert.equal(isSellable(ctx.products.find(p=>p.id==="cola"),NOW),false);
  assert.equal(isSellable(ctx.products.find(p=>p.id==="pudim2"),NOW),false);
