@@ -20,9 +20,11 @@ import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
 import {saveConfirmedCustomer} from "./customerMemoryWrites.mjs";
 import {handleCustomerIdentityMessage} from "./customerIdentityChanges.mjs";
 import {isJuiceProduct,summarizeJuiceChoices} from "./juicePreparationLearning.mjs";
+import {loadSalesPopularity} from "./salesPopularity.mjs";
 import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
 import {orderStatusNotice,claimOrderStatusNotification,statusNotificationEligible} from "./orderStatusNotifications.mjs";
+import {canNotifyOrderStatus} from "./statusPermissions.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -93,7 +95,7 @@ async function loadContext(svc,org,phone){
   svc.DeliveryZone.filter({organization_id:org,active:true},{limit:200}),
  ]);
  if(!store)throw new Error("STORE_NOT_CONFIGURED");
- const customerProfile=phone?await loadVerifiedCustomerProfile(svc.Customer,org,phone,items(zones),svc.CustomerAddress):null;
+ const customerProfile=phone?await loadVerifiedCustomerProfile(svc.Customer,org,phone,items(zones),svc.CustomerAddress,svc.NativeOrder):null;
  return {store,profile:profile||profileFallback,customerProfile,
   products:items(products).filter(item=>store.business_vertical==="services"?item.item_kind==="service":item.item_kind!=="service"),
   groups:items(groups),
@@ -125,6 +127,13 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
  const priorDraft=expired?{...freshDraft(),followup_opt_out:Boolean(conversation?.draft?.followup_opt_out)}:conversation?.draft||freshDraft();
+ // Read bounded, tenant-scoped sales evidence only near an actual upsell.
+ // Ranking is advisory and the authoritative active catalog still controls
+ // availability and prices at each turn.
+ if(["cart"].includes(stageBefore)&&Array.isArray(priorDraft.cart)&&priorDraft.cart.length&&
+  !priorDraft.upsell_shown){
+  ctx.salesPopularity=await loadSalesPopularity(svc,org);
+ }
  // Learn defaults only from tenant-scoped, already recorded orders.
  // One bounded read when choosing a juice flavor; no writes or generated prices.
  const pendingProduct=ctx.products.find(p=>String(p.id)===String(priorDraft?.pending?.product_id||""));
@@ -453,15 +462,17 @@ async function handleInboxDrain(body,b44){
 }
 
 async function handleOrderStatusNotification(body,b44){
- // NativeOrder workflow is trusted only after authenticated admin verification.
- const user=await b44.auth.me().catch(()=>null);
- if(!user||user.role!=="admin")return error("FORBIDDEN",403);
+ // Invoked after a verified NativeOrder status change. Tenant staff may notify
+ // only for the transition they have permission to perform; entity and org
+ // are still re-read under service role before any WhatsApp send.
  const org=cleaned(body.organization_id,120);
  const id=cleaned(body.order_id,120);
  const expected=cleaned(body.expected_status,45);
  if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!id||
   !["preparing","ready","out_for_delivery","completed","cancelled"].includes(expected))
   return error("INVALID_STATUS_EVENT");
+ const user=await b44.auth.me().catch(()=>null);
+ if(!await canNotifyOrderStatus(b44,user,org,expected))return error("FORBIDDEN",403);
  const svc=b44.asServiceRole.entities;
  const orderRows=items(await svc.NativeOrder.filter({id,organization_id:org},{limit:2}));
  if(orderRows.length!==1)return ok({skipped:true,reason:"ORDER_NOT_FOUND"});

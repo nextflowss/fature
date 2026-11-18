@@ -40,7 +40,8 @@ test("conversa de venda completa mostra produtos e usa complementos na ordem, co
  assert.equal(history[5].stage,"zone");
  assert.match(history[5].reply,/bairro/i);
  assert.equal(history[6].stage,"address");
- assert.match(history[6].reply,/Centro.*R\$/);
+ assert.match(history[6].reply,/A taxa fica em \*R\$/);
+ assert.match(history[6].reply,/rua e número/);
  assert.equal(history[8].stage,"payment");
  assert.equal(history[9].stage,"change");
  assert.equal(history[10].stage,"review");assert.match(history[10].reply,/R\$\s?42,00/);

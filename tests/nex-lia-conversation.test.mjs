@@ -68,8 +68,8 @@ test("Lia conclui pedido composto sem repetições e mostra comanda antes de con
  assert.equal(last.stage,"review");
  assert.match(last.reply,/Coxinha/);
  assert.match(last.reply,/Sucos Naturais/);
- assert.match(last.reply,/Frango com Catupiry/);
- assert.match(last.reply,/Acerola, Sem leite/);
+ assert.match(last.reply,/Frango c\/ Catupiry/);
+ assert.match(last.reply,/Acerola s\/ Leite/);
  assert.match(last.reply,/CONFIRMAR/);
  assert.equal(quoteDraft(last.draft,{...ctx,products:ctx.products}).total,16);
  assert.equal(last.shouldCreate,false);

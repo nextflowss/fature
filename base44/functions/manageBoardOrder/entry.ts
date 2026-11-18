@@ -44,7 +44,20 @@ export default async function(req: Request): Promise<Response> {
       { $set: change }
     );
     if (updated.updated !== 1) return Response.json({ error: "Outra pessoa modificou o pedido. Atualize e tente novamente." }, { status: 409 });
-    return Response.json({ ok: true, action });
+    let notification_status;
+    if(action==="cancel"){
+      try {
+        const response=await base44.functions.invoke("nexWhatsAppCommerce",{
+          action:"order_status_notification",organization_id:organization,order_id:id,expected_status:"cancelled"
+        });
+        const sent=response?.data||response;
+        notification_status=sent?.sent===true?"sent":sent?.skipped===true?"skipped":"failed";
+      }catch(error){
+        notification_status="failed";
+        console.warn("native_cancel_notification_failed",String(error?.name||"SEND_ERROR").slice(0,40));
+      }
+    }
+    return Response.json({ ok: true, action, ...(notification_status?{notification_status}:{}) });
   } catch (e) {
     console.error("manageBoardOrder_failed", e);
     return Response.json({ error: "Não foi possível atualizar o pedido." }, { status: 500 });
