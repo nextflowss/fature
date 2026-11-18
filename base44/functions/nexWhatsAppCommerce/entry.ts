@@ -157,8 +157,8 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
    result.reply="Recebi outra mensagem após sua confirmação. Vou manter a comanda para revisar; confirme novamente apenas quando estiver correta.";
   }
   if(result.shouldCreate){
-   result.request.client_request_id=result.draft.request_id=
-    conversation?.draft?.request_id||await stableCheckoutRequestId({
+   result.request.client_request_id = result.draft.request_id =
+    conversation?.draft?.request_id || await stableCheckoutRequestId({
      organizationId:org,contactKey:contact,sessionId:conversation?.id,
      checkoutAnchor:conversation?.last_incoming_id
     });
