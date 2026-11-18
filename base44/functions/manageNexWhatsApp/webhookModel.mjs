@@ -42,7 +42,7 @@ export function verifiedWebhook(row){
 }
 export function webhookConfiguration(url,existing=null){
  return { ...(existing?.id?{action:"update",id:existing.id}:{action:"add"}),enabled:true,url,
-  events:["messages"],excludeMessages:["wasSentByApi","fromMeYes","isGroupYes"],
+  events:["messages","presence"],excludeMessages:["wasSentByApi","fromMeYes","isGroupYes"],
   addUrlEvents:false,addUrlTypesMessages:false};
 }
 export function checkoutReady(store){
