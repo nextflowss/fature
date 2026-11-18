@@ -6,6 +6,7 @@ import {publicCatalog,freshDraft} from "./commerceModel.mjs";
 import {applyAgentAction,agentStateSummary,safeAgentReply} from "./agentRuntime.mjs";
 import {postSaleIntent,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {productOrFeeQuestion} from "./commerceModel.mjs";
+import {isRecommendationRequest,recommendFromCatalog} from "./salesRecommendations.mjs";
 import {requestAgentToolPlan,requestAgentNaturalReply} from "./openaiAgentClient.mjs";
 import {hasApiKey,configuredModel} from "./openaiClient.mjs";
 const clip=(value,len=250)=>String(value||"").trim().slice(0,len);
@@ -31,6 +32,7 @@ export function agentInstructions(ctx,{forReply=false,mode="test"}={}){
   "Escreva como uma atendente real, profissional, cordial, breve, com *negrito* nativo e 0-2 emojis naturais.",
   "Ex.: cliente em carrinho diz RETIRADA -> escolha pickup; NÃO fique perguntando se quer acrescentar; aceite a retirada e pergunte o próximo dado necessário.",
   "Ex.: cliente responde finaliza -> ação finish; se responde não à sugestão -> decline; sem repetir. Não descarte itens do carrinho.",
+   "Quando a pessoa disser \"me indica aí\" ou pedir ajuda para escolher, sugira produtos reais com nome e preço. Não devolva apenas uma pergunta genérica.",
   "Ex.: cliente faz pergunta livre -> escolha question e responda de acordo com contexto, sem mexer no carrinho.",
   "Pedidos reais só podem ser criados pelo checkout oficial mediante confirmação após revisão de comanda.",
   mode==="test"?"Estamos em modo de TESTE: não registre pedidos ou cobranças reais.":"Estamos em modo produção; respeite a confirmação antes de registrar.",
@@ -68,6 +70,18 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
  const stage=previous.stage||"start",draft=previous.draft||freshDraft();
  const history=keepHistory(draft.agent_history);
  const t=String(message||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ // Explicit requests for suggestions must produce useful, factual options,
+ // without asking the person to choose a category before recommending.
+ // Preserve a pending checkout/complement stage and never add items here.
+ if(isRecommendationRequest(message)&&
+   !["complement","complement_pair","zone","district","address","name","payment","change","review","submitting","post_sale_confirm"].includes(stage)){
+  const available=publicCatalog(ctx.products||[],ctx.categories||[]);
+  const answer=recommendFromCatalog(message,{...ctx,products:available},draft);
+  const newStage=["start","done"].includes(stage)?"product":stage;
+  return {result:{stage:newStage,draft,shouldCreate:false,reply:answer},
+   engine:"agent_tool",action:"verified_catalog_recommendation"};
+ }
+
  const factual=/^(?:quanto|qual|quais|tem |voces tem|voce tem|ainda tem|vende |aceita |que horas|horario)/.test(t)||
   (/[?]$/.test(t)&&/\b(custa|preco|valor|frete|taxa|pix|cartao|dinheiro|horario)\b/.test(t));
  if(factual){
@@ -136,7 +150,7 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
   const safe=safeAgentReply(natural,result,ctx);
   if(safe)result.reply=safe;
   else if(["question","chat"].includes(toolTurn.plan.intent))
-   result.reply="Vou conferir o que temos no cardápio para te orientar. 😊 Pode me dizer qual produto ou informação precisa?";
+   result.reply="Quero te ajudar a escolher. 😊 Me conta o que está procurando e vemos as opções disponíveis.";
  }catch(error){
   if(["question","chat"].includes(toolTurn.plan.intent))
    result.reply=agentUnavailableMessage(ctx,error?.code||"OPENAI_ERROR");
