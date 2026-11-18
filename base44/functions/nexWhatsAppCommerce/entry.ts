@@ -481,7 +481,8 @@ async function handleFollowUp(body,b44){
  // Missing, malformed or truncated lookup results must NOT trigger outreach.
  const firstLookup=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
  if(!firstLookup.verified)return ok({skipped:true,reason:firstLookup.reason});
- if(customerOrdersSince(firstLookup.orders,phone,session.draft?.menu_link_intent_at).length)
+ const followupAnchor=session.stage==="product"?session.draft?.menu_link_intent_at:session.last_message_at;
+ if(customerOrdersSince(firstLookup.orders,phone,followupAnchor).length)
   return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
  const cfg=serverConfig(k=>Deno.env.get(k)||"");
  if(!cfg.encryptionKey||!cfg.serverConfigured)return error("FOLLOWUP_UNAVAILABLE",503);
@@ -499,9 +500,9 @@ async function handleFollowUp(body,b44){
  // out via the public menu while the timer was waking up.
  const secondLookup=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
  if(!secondLookup.verified)return ok({skipped:true,reason:secondLookup.reason});
- if(customerOrdersSince(secondLookup.orders,phone,session.draft?.menu_link_intent_at).length)
+ if(customerOrdersSince(secondLookup.orders,phone,followupAnchor).length)
   return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
- const text=politeFollowUp({store});
+ const text=politeFollowUp({store,session});
  try{
   const token=await decryptToken(conn,cfg.encryptionKey);
   await providerJson(fetch,cfg.baseUrl,"/send/text",{
