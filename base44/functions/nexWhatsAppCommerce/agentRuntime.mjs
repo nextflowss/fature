@@ -4,7 +4,7 @@ import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from
 import {findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
 import {colaVariant} from "./beverageCatalogAlias.mjs";
-import {checkoutApproval,nextMissingDetail} from "./checkoutConversationPolicy.mjs";
+import {checkoutApproval,nextMissingDetail,streetNumberFromText} from "./checkoutConversationPolicy.mjs";
 import {checkUserCheckoutTurn,reconcileCompletedStep} from "./checkoutAgentBridge.mjs";
 export const AGENT_ACTIONS=[
  "greet","add_items","choose_option","finish","decline","pickup","delivery",
@@ -143,9 +143,18 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
   !["complement","complement_pair"].includes(state.stage);
  const pendingGroup=(ctx.groups||[]).find(g=>Array.isArray(g.product_ids)&&
   g.product_ids.map(String).includes(String(state.draft.pending?.product_id||""))&&colaVariant(g,message));
- const choiceOverride=["complement","complement_pair"].includes(state.stage)&&Boolean(pendingGroup)&&
-  ["chat","question","add_items"].includes(declared);
- const intent=forceAdd?"add_items":choiceOverride?"choose_option":declared;
+ const shortAnswer=!/\?|^(quanto|qual|quais|como|tem|voces tem|vende|preco|valor|saber)\b/.test(normalizeText(message));
+ const choiceOverride=["complement","complement_pair"].includes(state.stage)&&shortAnswer&&
+  (Boolean(pendingGroup)||["chat","question"].includes(declared));
+ const zoneAnswer=state.stage==="zone"&&shortAnswer&&
+  (ctx.zones||[]).some(z=>normalizeText(z.name).includes(normalizeText(message))&&normalizeText(message).length>=3);
+ const districtAnswer=state.stage==="district"&&shortAnswer&&normalizeText(message).length>=3&&
+  !/\d/.test(message);
+ const streetAnswer=state.stage==="address"&&Boolean(streetNumberFromText(message));
+ const channelAnswer=state.stage==="channel"&&/^(entrega|delivery|retirada|retirar|buscar|balcao)$/i.test(normalizeText(message));
+ const forcedIntent=forceAdd?"add_items":choiceOverride?"choose_option":zoneAnswer||districtAnswer||streetAnswer?"address":
+  channelAnswer?(/\bretirada|retirar|buscar|balcao\b/.test(normalizeText(message))?"pickup":"delivery"):declared;
+ const intent=forcedIntent;
  const grounded=checkUserCheckoutTurn({previous:state,message,plan:{intent},ctx,mode});
  if(grounded.handled)return {...guardRequestedBeforeSubmit(grounded.result,ctx,mode),intent:"verified_checkout",applied_steps:0};
  state=grounded.previous;
