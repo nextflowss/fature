@@ -17,7 +17,8 @@ import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs"
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
 import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
-import {explainPostSale} from "./postSaleSupport.mjs";
+import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
+import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -129,7 +130,22 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  let result=null,createdOrder=false;
  for(let index=0;index<inbound.length;index++){
   const text=inbound[index].text;
-  const agent=await runAgentTurn({
+  let agent;
+  // Post-sale changes use a verified backend operation, not a model-selected
+  // intent. Keep the working cart/checkout and inbox sequencing unchanged.
+  if(channel==="whatsapp"&&!isUnfinishedCart(previous.stage,previous.draft)&&
+    (previous.draft?.post_sale_pending||postSaleAction(text))){
+   let orders;
+   try{orders=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});}
+   catch{orders={verified:false,orders:[]};}
+   const post=await processPostSale({svc,ctx,org,phone,message:text,previous,verifiedOrders:orders,mode});
+   if(post?.handled){
+    const next=post.result;
+    next.draft={...previous.draft,...next.draft};
+    agent={result:next,engine:"agent_tool",action:"verified_post_sale"};
+   }
+  }
+  if(!agent)agent=await runAgentTurn({
    ctx,previous,message:text,mode,
    key:Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"",
    model:Deno.env.get("NEXTDELIVERY_OPENAI_MODEL")||"",
@@ -169,7 +185,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
     if(!response?.ok||!response.order_id)throw new Error(response?.error||"ORDER_NOT_CONFIRMED");
     try{result.reply=confirmedOrderMessage(result.draft,{...ctx,quote:quoteDraft},response);}
     catch{
-     result.reply="✅ *Pedido registrado!*\nComanda #"+String(response.order_number||response.order_id).slice(-10)+
+     result.reply="✅ *Pedido registrado!*\n"+(response.ticket_number?"🎫 *Senha "+response.ticket_number+"*\n":"")+"Comanda #"+String(response.order_number||response.order_id).slice(-10)+
       "\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
       "\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
     }
