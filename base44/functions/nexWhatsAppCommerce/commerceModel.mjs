@@ -312,7 +312,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  let stage=previous.stage||"start";
  const original=clean(incoming,1200);
  const msg=normalizeText(original);
- const commit=(reply,newStage=stage,meta={})=>({reply:warmReply(reply,newStage,ctx.profile),stage:newStage,draft:d,shouldCreate:false,...meta});
+ const commit=(reply,newStage=stage,meta={})=>{if(newStage==="review"&&!d.request_id)d.request_id=crypto.randomUUID();return {reply:warmReply(reply,newStage,ctx.profile),stage:newStage,draft:d,shouldCreate:false,...meta};};
  const askChannel=()=>"Perfeito! 😊 Você prefere receber por *entrega* 🛵 ou fazer a *retirada* na loja?";
  const finishUpsellQueue=()=>{
   while(d.upsell_queue.length){
