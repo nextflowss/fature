@@ -98,18 +98,28 @@ function matchesOption(text,option){
 export function flavorMilkPrompt(groups,profile={},selections=[]){
  const flavor=groups.find(g=>/sabor/.test(normalized(g.name)));
  const milk=groups.find(g=>/leite/.test(normalized(g.name)));
- const flavorText=flavor.options.filter(isOptionAvailable)
+ const flavorOptions=(flavor?.options||[]).filter(isOptionAvailable);
+ const milkOptions=(milk?.options||[]).filter(isOptionAvailable);
+ if(!flavorOptions.length||!milkOptions.length)
+  return "Uma das opções de preparo deste produto está temporariamente indisponível. A loja precisa confirmar as alternativas.";
+ const flavorText=flavorOptions
   .map(o=>String(o.name)+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join(", ");
- const milkText=milk.options.filter(isOptionAvailable).map(o=>o.name).join(" / ");
- const exampleFlavor=(flavor.options||[]).find(isOptionAvailable)?.name||"";
- const selected=(g)=>{const recorded=selections.find(x=>String(x.group_id)===String(g.id));return (g.options||[]).find(o=>isOptionAvailable(o)&&recorded?.option_ids?.includes(String(o.id)))?.name||"";};
+ const milkNames=milkOptions.map(o=>String(o.name));
+ const milkPrompt=milkNames.length===1?
+  "A opção de preparo disponível é *"+milkNames[0]+"*.":
+  "Você prefere "+milkNames.map(x=>"*"+x+"*").join(" ou ")+"?";
+ const exampleFlavor=flavorOptions[0]?.name||"";
+ const exampleMilk=milkNames[0]||"";
+ const selected=(g)=>{const recorded=selections.find(x=>String(x.group_id)===String(g.id));
+  return (g.options||[]).find(o=>isOptionAvailable(o)&&recorded?.option_ids?.includes(String(o.id)))?.name||"";};
  const chosenFlavor=selected(flavor),chosenMilk=selected(milk);
  const friendly=profile.use_emojis===false?"":" 😊";
- if(chosenFlavor&&!chosenMilk)return "Perfeito, o suco vai ser de *"+chosenFlavor+"*. Prefere *com leite* ou *sem leite*?"+friendly;
+ if(chosenFlavor&&!chosenMilk)return "Perfeito, o suco vai ser de *"+chosenFlavor+"*. "+milkPrompt+friendly;
  if(!chosenFlavor&&chosenMilk)return "Anotei o preparo *"+chosenMilk+"*. Qual sabor você prefere?"+friendly+"\n"+flavorText;
- if(profile.tone==="casual")return "Qual *sabor* você prefere para o suco?"+friendly+"\nTemos: "+flavorText+".\nE prefere *com leite* ou *sem leite*? Pode me dizer tudo junto.";
+ if(profile.tone==="casual")return "Qual *sabor* você prefere para o suco?"+friendly+
+  "\nTemos: "+flavorText+".\n"+milkPrompt+" Pode me dizer tudo junto.";
  return "Para o suco, qual *sabor* você prefere?"+friendly+"\n*Sabores:* "+flavorText+
-  "\nVocê prefere *com leite* ou *sem leite*?"+(exampleFlavor?" Pode responder junto, como *"+exampleFlavor+" com leite*.":"");
+  "\n"+milkPrompt+(exampleFlavor&&exampleMilk?" Pode responder junto, como *"+exampleFlavor+" "+exampleMilk.toLowerCase()+"*.":"");
 }
 export function parseFlavorMilk(text,groups,existingSelections=[]){
  if(!flavorMilkPair(groups))return null;
