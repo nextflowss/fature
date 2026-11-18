@@ -272,6 +272,39 @@ async function handleWebhook(req,envelope,b44){
  const id=cleaned(message.messageid||message.id,200);
  if(!id)return ok({ignored:true,reason:"MISSING_ID"});
  const contact=cleaned(message.chatid,170);
+ // Safety rollout: keep the existing live response path until this tenant
+ // has tested and opted in to the new durable inbox. Rollback is one toggle.
+ if(conn.debounce_enabled!==true){
+  const reply=await retryNonCheckoutSessionConflict(
+   ()=>runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",
+    conn.automation_mode==="live"?"live":"test",senderPhone),
+   {message:message.text,maxRetries:1}
+  );
+  if(reply.duplicate&&reply.sent)return ok({duplicate:true,alreadyDelivered:true});
+  try{
+   await providerJson(fetch,cfg.baseUrl,"/send/text",{
+    method:"POST",token:instanceToken,
+    body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
+   });
+   const now=new Date().toISOString();
+   await svc.NexCommerceSession.updateMany(
+    {id:reply.sessionId,organization_id:org,channel:"whatsapp",contact_key:contact,last_incoming_id:id},
+    {$set:{last_sent_incoming_id:id,last_sent_at:now}}
+   ).catch(()=>undefined);
+   await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
+    {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
+     ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now,
+      ...(reply.stage==="done"?{test_order_completed_at:now}:{})}:{})}}
+   ).catch(()=>undefined);
+   return ok({delivered:true,debounceEnabled:false});
+  }catch(sendError){
+   const code=sendError?.code||"SEND_FAILED";
+   await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
+    {$set:{last_automation_error:cleaned(code,60),last_inbound_at:new Date().toISOString()}}).catch(()=>undefined);
+   console.warn("nex_commerce_send_failed",cleaned(code,60));
+   return error("SEND_FAILED",502);
+  }
+ }
  const queued=await enqueueWhatsApp(svc,{
   organization_id:org,contact_key:contact,incoming_id:id,
   body:message.text,customer_label:message.senderName||"",
