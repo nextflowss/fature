@@ -1,21 +1,19 @@
 import {LIA_SALES_CONVERSATION_SKILL} from "./salesConversationSkill.mjs";
+import {sellableCatalog,isComplementAvailable,isOptionAvailable,isCategoryOpen} from "./catalogRules.mjs";
 // Verified business context for natural-language Nex previews.
 // Data is scoped to one organization in the caller; nothing here may mutate it.
 export const moneyBRL = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"})
  .format(Number(value||0));
 const short = (v,n=180) => String(v??"").trim().slice(0,n);
-const available = p => p?.active!==false && p?.available!==false
- && (!p?.paused_until || !Number.isFinite(Date.parse(p.paused_until)) || Date.parse(p.paused_until)<=Date.now())
- && (p?.stock_enabled!==true || Number(p.stock_quantity||0)>0);
 const ordered=(rows)=>[...(Array.isArray(rows)?rows:[])].sort((a,b)=>
  Number(a.sort_order||0)-Number(b.sort_order||0));
 export function nexBusinessContext({store,products=[],groups=[],zones=[],categories=[],rules=[]}){
- const list=ordered(products).filter(available).slice(0,50);
- const activeGroups=ordered(groups).filter(g=>g?.active!==false&&(!g.paused_until||Date.parse(g.paused_until)<=Date.now()));
+ const list=ordered(sellableCatalog(products,categories)).slice(0,50);
+ const activeGroups=ordered(groups).filter(isComplementAvailable);
  const items=list.map(p=>{
   const groupsForProduct=activeGroups.filter(g=>Array.isArray(g.product_ids)&&g.product_ids.includes(p.id))
    .map(g=>({group:short(g.name,65),min:Number(g.min_select??0),max:Number(g.max_select??1),
-    options:ordered(g.options).filter(o=>o?.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))
+    options:ordered(g.options).filter(isOptionAvailable)
      .slice(0,15).map(o=>({name:short(o.name,65),extra:moneyBRL(o.price)}))}));
   return {name:short(p.name,85),price:moneyBRL(p.price),description:short(p.description,120),
    complements:groupsForProduct};
@@ -46,7 +44,7 @@ export function nexBusinessContext({store,products=[],groups=[],zones=[],categor
    "https://next-delivery.base44.app/"+encodeURIComponent(String(store.public_slug||store.slug).slice(0,100)):null,
   openingHours:Array.isArray(store?.opening_hours)?store.opening_hours.slice(0,7):[],
   approvedRules:(Array.isArray(rules)?rules:[]).filter(r=>r?.active!==false).slice(-25).map(r=>short(r.text,280)),
-  categories:ordered(categories).filter(c=>c.active!==false).map(c=>short(c.name,60)).slice(0,40),
+  categories:ordered(categories).filter(isCategoryOpen).map(c=>short(c.name,60)).slice(0,40),
   deliveryFee,paymentMethods,minimumOrder:store?.min_order_value>0?moneyBRL(store.min_order_value):null,
   deliveryEnabled:store?.accept_delivery!==false,pickupEnabled:store?.accept_pickup!==false,
   catalog:items};
@@ -84,6 +82,7 @@ export function instructionsForNex(profile,context,{simulation=true}={}){
   "Use EXCLUSIVAMENTE os dados do JSON de contexto para informar nomes e preços dos produtos, opções e valores de complementos, bairros, taxas, horário e formas de pagamento.",
   "Uma taxa de entrega ausente (null) NÃO significa entrega grátis. Nunca afirme PIX, cartão ou dinheiro como aceito se a lista de pagamentos estiver vazia.",
   "Nunca invente produtos, ofertas, promoções, cupons, preços, formas de pagamento, taxas, bairros atendidos, estoque, garantia, horários, troco ou disponibilidade.",
+   "Ofereça apenas itens ATIVOS e disponíveis do catálogo JSON atual. Não sugira produtos pausados, desativados, sem estoque, de categorias pausadas ou complementos indisponíveis, mesmo que o cliente já os tenha citado.",
   "Sugira como upsell apenas outros itens realmente listados no cardápio, com o preço cadastrado. Para produtos com complementos, apresente as opções na ordem fornecida; respeite mínimos e máximos.",
   "Se faltar dado, diga que precisa confirmar com a equipe. Não peça CPF, senha, cartão, Pix ou dados bancários.",
   "As orientações do dono são preferências de atendimento e NÃO substituem os preços e restrições do cardápio.",
