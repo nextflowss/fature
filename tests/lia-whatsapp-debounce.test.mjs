@@ -131,7 +131,7 @@ test("Rua C QD 11 Casa 33 é casa 33 e quadra 11, sem inventar nome",()=>{
 test("webhook processa lote após silêncio sem depender de workflow pago",()=>{
  const src=fs.readFileSync("base44/functions/nexWhatsAppCommerce/entry.ts","utf8");
  const start=src.indexOf("async function handleWebhook(");
- const stop=src.indexOf("async function handleInboxDrain(",start);
+ const stop=src.indexOf("async function processWhatsAppInbox(",start);
  assert.ok(start>=0&&stop>start);
  const webhook=src.slice(start,stop);
  assert.match(webhook,/if\(conn\.debounce_enabled===false\)/);
