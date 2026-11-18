@@ -235,7 +235,7 @@ function pickPayment(text,methods){
  }
  return methods.includes(choice)?choice:"";
 }
-function productOrFeeQuestion(input,ctx){
+export function productOrFeeQuestion(input,ctx){
  const txt=normalizeText(input);
  if(!txt||txt.length>320)return "";
  const askingPrice=/\b(quanto custa|qual o preco|preco do|preco da|valor do|valor da|qual valor|preco de|valor de)\b/.test(txt);
