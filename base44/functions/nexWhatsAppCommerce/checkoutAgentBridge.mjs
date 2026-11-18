@@ -44,6 +44,17 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  const stage=previous.stage||"start";
  const d=repairRememberedCheckout(previous.draft||{},ctx,mode);
  const methods=validMethods(ctx,mode);
+ // WhatsApp webhooks can arrive in a burst: a customer may send "Rua C, 11"
+ // and "Jacob" before the prior response reaches their phone. Remember a
+ // clear standalone name even if the address turn is currently in flight.
+ if(stage==="address"&&!d.name&&!/^\s*(rua|avenida|av\.?|travessa|estrada|alameda|quadra|condominio|residencial)\b/i.test(original)
+  &&!/\d/.test(original)){
+  const name=nameFromText(original);
+  if(name){
+   d.name=name;
+   return {handled:true,result:result("address",d,"Obrigada, *"+name+"*! 😊 Só falta a *rua e número* para entrega.")};
+  }
+ }
  if(stage==="review"){
   // An explicit approval is enough: only the canonical checkout may register.
   if(checkoutApproval(original)){
