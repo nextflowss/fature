@@ -41,7 +41,7 @@ test("pedido aceito: detalha cada item, complemento, taxa, endereço e previsão
  const text=orderStatusNotice(order({status:"preparing"}),store);
  assert.match(text,/^👨‍🍳 \*PEDIDO ACEITO!\*/);
  assert.match(text,/\*Resumo do pedido\*/);
- assert.match(text,/1x Coxinha \(Frango com Catupiry\) · R\$\s?8,00/);
+ assert.match(text,/1x Coxinha \(Frango c\/ Catupiry\) · R\$\s?8,00/);
  assert.match(text,/1x Coca-Cola Zero 350ml · R\$\s?6,00/);
  assert.match(text,/Itens: R\$\s?14,00 \| Entrega: R\$\s?5,00/);
  assert.match(text,/\*Total: R\$\s?19,00\*/);
