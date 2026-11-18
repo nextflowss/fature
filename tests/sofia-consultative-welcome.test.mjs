@@ -130,8 +130,8 @@ test("real agent tool preserves official welcome layout without a second rewrite
   }]})};
  };
  const result=await runAgentTurn({ctx,previous:{stage:"start",draft:freshDraft()},message:"oi",mode:"test",key,fetchImpl:fake});
- assert.equal(calls,1);
- assert.equal(result.action,"greet");
+ assert.equal(calls,0); // saudação simples responde pelo motor verificado
+ assert.equal(result.action,"verified_conversation_recovery");
  assert.equal(result.result.reply,storeWelcome(ctx));
  assert.match(result.result.reply,/\n\n👉 \*Veja nosso cardápio/);
  assert.equal(result.result.shouldCreate,false);

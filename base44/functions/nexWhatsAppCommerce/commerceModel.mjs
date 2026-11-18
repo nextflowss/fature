@@ -355,7 +355,7 @@ export function presentReview(draft,ctx){
 
 export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="test"){
  const ctx={products:publicCatalog(rawContext.products||[],rawContext.categories||[]),learning:rawContext.juiceLearning||{},
-  salesPopularity:rawContext.salesPopularity||{},
+  salesPopularity:rawContext.salesPopularity||{},avoidUpsell:rawContext.conversationMemory?.preferences?.avoidUpsell===true,
   groups:rawContext.groups||[],categories:rawContext.categories||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
   store:rawContext.store||{},profile:rawContext.profile||{}};
  const d={...freshDraft(),...(previous.draft||{})};
@@ -506,7 +506,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   if(finishCartIntent(msg)||declineExtraItems(msg)){
    if(!d.cart.length)return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
    if(declineExtraItems(msg))return commit(askChannel(),"channel");
-   if(!d.upsell_shown){
+   if(!d.upsell_shown&&!ctx.avoidUpsell){
     const offer=crossSellSuggestions(d,ctx);
     d.upsell_shown=true;
     if(offer.beverage||offer.dessert||offer.other){

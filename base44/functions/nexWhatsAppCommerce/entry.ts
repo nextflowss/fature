@@ -18,6 +18,7 @@ import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
 import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
 import {saveConfirmedCustomer} from "./customerMemoryWrites.mjs";
+import {loadConversationMemory,recordDeliveredConversation} from "./conversationMemory.mjs";
 import {handleCustomerIdentityMessage} from "./customerIdentityChanges.mjs";
 import {isJuiceProduct,summarizeJuiceChoices} from "./juicePreparationLearning.mjs";
 import {loadSalesPopularity} from "./salesPopularity.mjs";
@@ -123,6 +124,12 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const conversation=await unique(svc.NexCommerceSession,{organization_id:org,channel,contact_key:contact,status:"open"});
  if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||"",sessionId:conversation.id,sent:conversation.last_sent_incoming_id===requestId};
  const ctx=await loadContext(svc,org,phone);
+ // Recover a bounded, tenant-scoped context. The full delivered transcript
+ // is stored independently of a short-lived checkout session.
+ ctx.conversationMemory=await loadConversationMemory(svc,{
+  organizationId:org,channel,contactKey:contact,
+  message:Array.isArray(message)?message.at(-1)?.text||"":message
+ });
  const lastActivity=Date.parse(String(conversation?.last_message_at||""));
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
@@ -266,7 +273,9 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
   previous={stage:result.stage,draft:result.draft,last_reply:result.reply};
  }
  const sessionId=await persistSession(svc,org,channel,contact,conversation,result,requestId,customerLabel,phone);
- return {duplicate:false,reply:result.reply,stage:result.stage,sessionId,sent:false,createdOrder};
+ return {duplicate:false,reply:result.reply,stage:result.stage,sessionId,sent:false,createdOrder,
+  inbound:inbound.map(row=>({id:row.id,text:row.text})),previousReply:conversation?.last_reply||"",
+  stageBefore,stageAfter:result.stage};
 }
 async function handlePreview(req,body,b44){
  const user=await b44.auth.me().catch(()=>null);
@@ -311,6 +320,11 @@ async function handlePreview(req,body,b44){
  const message=cleaned(body.message,1200);
  if(!message)return error("MESSAGE_REQUIRED");
  const result=await runTurn(svc,b44,org,contact,"preview",cleaned(body.request_id,150)||crypto.randomUUID(),message,"Simulação","test","");
+ if(!result.duplicate)try{
+  await recordDeliveredConversation(svc,{organizationId:org,channel:"preview",contactKey:contact,
+   inbound:result.inbound,reply:result.reply,outboundId:result.inbound?.at(-1)?.id,
+   previousReply:result.previousReply,stageBefore:result.stageBefore,stageAfter:result.stageAfter});
+ }catch{console.warn("nex_conversation_memory_write_failed","PREVIEW");}
  return ok({reply:result.reply,stage:result.stage,duplicate:result.duplicate,simulated:true});
 }
 async function handleWebhook(req,envelope,b44){
@@ -371,6 +385,11 @@ async function handleWebhook(req,envelope,b44){
     {id:reply.sessionId,organization_id:org,channel:"whatsapp",contact_key:contact,last_incoming_id:id},
     {$set:{last_sent_incoming_id:id,last_sent_at:now}}
    ).catch(()=>undefined);
+   try{
+    await recordDeliveredConversation(svc,{organizationId:org,channel:"whatsapp",contactKey:contact,
+     inbound:reply.inbound,reply:reply.reply,outboundId:id,previousReply:reply.previousReply,
+     stageBefore:reply.stageBefore,stageAfter:reply.stageAfter});
+   }catch{console.warn("nex_conversation_memory_write_failed","DIRECT");}
    await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
     {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
      ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now,
@@ -425,6 +444,11 @@ async function processWhatsAppInbox(svc,b44,org,contact,conn,cfg,source){
     {id:answer.sessionId,organization_id:org,channel:"whatsapp",contact_key:contact,last_incoming_id:lastId},
     {$set:{last_sent_incoming_id:lastId,last_sent_at:now}}
    );
+   try{
+    await recordDeliveredConversation(svc,{organizationId:org,channel:"whatsapp",contactKey:contact,
+     inbound:answer.inbound,reply:answer.reply,outboundId:lastId,previousReply:answer.previousReply,
+     stageBefore:answer.stageBefore,stageAfter:answer.stageAfter});
+   }catch{console.warn("nex_conversation_memory_write_failed","INBOX");}
    await svc.NexWhatsAppConnection.updateMany(
     {id:conn.id,organization_id:org,active:true},
     {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",

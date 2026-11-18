@@ -37,7 +37,9 @@ async function responseRequest({key,model,body,fetchImpl=fetch}){
  if(!Array.isArray(data.output))throw new NexOpenAIError("OPENAI_RESPONSE_INVALID","Resposta de ferramenta ausente.");
  return data;
 }
-const limitHistory=(history)=>safeHistory(history,8).slice(-8);
+// Recent messages plus explicitly verified long-term preferences are the safe
+// bounded AI context; the complete transcript remains in the tenant database.
+const limitHistory=(history)=>safeHistory(history,18).slice(-18);
 export async function requestAgentToolPlan({key,model,instructions,history=[],message,state,fetchImpl=fetch}){
  if(!validInput(state))throw new NexOpenAIError("AGENT_INPUT","Estado de conversa inválido.");
  const input=[...limitHistory(history),{
