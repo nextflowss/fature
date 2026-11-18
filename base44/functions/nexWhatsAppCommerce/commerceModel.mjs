@@ -238,8 +238,8 @@ function quote(draft,ctx){
 export function quoteDraft(draft,ctx){return quote(draft,ctx);}
 function cartText(draft,ctx){
  const q=quote(draft,ctx);
- return line([q.items.map(item=>compactItemLine(item,{bullet:true,separator:" — "})).join("\n"),
-  "*Subtotal:* "+money(q.subtotal)]);
+ return q.items.map(item=>compactItemLine(item,{bullet:true,separator:" — "})).join("\n\n")+
+  "\n\n*Subtotal:* "+money(q.subtotal);
 }
 function findZone(text,zones){
  return matchRegisteredDeliveryZone(text,zones);
@@ -327,7 +327,7 @@ function parseAddress(text){
 }
 export function presentReview(draft,ctx){
  const q=quote(draft,ctx);
- const details=orderItemLines(q.items).join("\n");
+ const details=orderItemLines(q.items).join("\n\n");
  const address=draft.channel==="delivery"?
   orderDeliveryAddress({
    address_street:draft.street,
