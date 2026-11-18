@@ -20,7 +20,7 @@ export default async function(req:Request):Promise<Response>{
   try{b=JSON.parse(raw);}catch{return fail("Dados inválidos.",400,"INVALID_JSON");}
   const org=clean(b.organization_id,120);
   const op=clean(b.operation,32);
-  if(!org||!["status","diagnose","provision","connect","refresh","disconnect","webhook_state","webhook_errors","enable_test","enable_live","disable_auto"].includes(op))
+  if(!org||!["status","diagnose","provision","connect","refresh","disconnect","webhook_state","webhook_errors","enable_test","enable_live","enable_typing","disable_auto"].includes(op))
     return fail("Empresa ou ação inválida.",400,"INVALID_OPERATION");
   if(!(await ownerAuthorized(b44,user,org)))
     return fail("Somente o proprietário desta empresa pode conectar e desconectar o WhatsApp.",403,"FORBIDDEN");
@@ -147,7 +147,7 @@ export default async function(req:Request):Promise<Response>{
     }));
     return Response.json({...state(),recentErrors:errors});
   }
-  if(op==="webhook_state"||op==="enable_test"||op==="enable_live"){
+  if(op==="webhook_state"||op==="enable_test"||op==="enable_live"||op==="enable_typing"){
     if(conn.status!=="connected")return fail("Conecte o número antes de configurar o atendimento.",409,"WHATSAPP_NOT_CONNECTED");
     const callback=await callbackFor(cfg.encryptionKey,conn,org);
     const previousCallback=await legacyCallbackFor(cfg.encryptionKey,conn,org);
@@ -180,8 +180,22 @@ export default async function(req:Request):Promise<Response>{
       }});
     }
     const webhookReady=verifiedWebhook(matched);
+    const presenceReady=webhookReady&&Array.isArray(matched.events)&&matched.events.includes("presence");
+    if(op==="enable_typing"){
+      if(!webhookReady)return fail("Ative e valide o webhook de mensagens antes de habilitar a digitação.",409,"WEBHOOK_NOT_VERIFIED");
+      if(!presenceReady){
+        // Upgrade only this tenant's exact signed callback on its own instance.
+        await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"POST",token,
+         body:webhookConfiguration(callback,matched)});
+        const updatedRows=await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token});
+        const updated=matchedWebhook(updatedRows,callback);
+        if(!verifiedWebhook(updated)||!updated.events.includes("presence"))
+         return fail("A UAZAPI ainda não confirmou o evento de digitação. O atendimento continua disponível.",502,"PRESENCE_NOT_VERIFIED");
+      }
+      return Response.json({...state(),typingSubscribed:true});
+    }
     if(op==="webhook_state")return Response.json({...state(),webhook:{
-      ready:webhookReady,profileReady,paymentsReady:readiness.payments,deliveryReady:readiness.delivery,
+      ready:webhookReady,presenceReady,profileReady,paymentsReady:readiness.payments,deliveryReady:readiness.delivery,
       serviceMode,
       tested,canGoLive:webhookReady&&profileReady&&readiness.ready&&tested,
       warning:!profileReady?"Configure o nome do atendente em Nex IA.":
@@ -203,7 +217,7 @@ export default async function(req:Request):Promise<Response>{
       return fail("Informe o telefone de teste com DDI 55, DDD e número.",400,"TEST_PHONE_REQUIRED");
     if(sameWhatsAppNumber(testPhone,conn.numero_conectado))
       return fail("O telefone de teste é o mesmo WhatsApp conectado à loja (inclusive considerando o nono dígito). Use outro número para testar.",400,"TEST_PHONE_IS_STORE");
-    if(!webhookReady){
+    if(!webhookReady||!presenceReady){
       // Action add/update affects only THIS instance's webhook. Never touch
       // UAZAPI global webhook or another app's existing webhook.
       // Reuse only this instance\'s exact old signed callback ID on domain migration.
