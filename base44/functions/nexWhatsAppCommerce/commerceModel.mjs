@@ -4,6 +4,7 @@ import { priceCart, OrderValidationError } from "./pricing.mjs";
 import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "./catalogRules.mjs";
 import { effectiveChannels } from "./availabilityRules.mjs";
 import {findRequestedProducts,findDetailedRequestedProducts} from "./conversationIntent.mjs";
+import {colaVariant,colaQuestion} from "./beverageCatalogAlias.mjs";
 import {declineExtraItems,finishCartIntent} from "./salesConversationSkill.mjs";
 import {warmReply} from "./conversationVoice.mjs";
 import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
@@ -96,6 +97,11 @@ export function findProduct(text,products){
 }
 export function parseOptionSelection(text,group){
  const value=normalizeText(text);
+ const coke=colaVariant(group,text);
+ if(coke){
+  if(coke.ambiguous)return {error:colaQuestion(group,text)};
+  return {ids:[coke.id]};
+ }
  const options=activeOptions(group);
  const min=Number(group.min_select??0);
  const max=Number(group.max_select??1);
@@ -128,6 +134,8 @@ function prefillSingleOption(group,detail){
  const text=normalizeText(detail).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
  const available=activeOptions(group);
  if(!text||!available.length)return null;
+ const coke=colaVariant(group,detail);
+ if(coke)return coke.ambiguous?null:{group_id:String(group.id),option_ids:[coke.id]};
  const field=normalizeText(group.name);
  if(/\bleite\b/.test(field)){
   const choice=/\bsem leite\b/.test(text)?"sem leite":/\bcom leite\b/.test(text)?"com leite":"";
@@ -149,7 +157,9 @@ function inferProductSelections(groups,detail){
  return groups.map(g=>prefillSingleOption(g,detail)).filter(Boolean);
 }
 
-export function presentGroup(group,profile={}){
+export function presentGroup(group,profile={},hint=""){
+ const cola=colaQuestion(group,hint);
+ if(cola)return cola;
  const opts=activeOptions(group),min=Number(group.min_select??0),max=Number(group.max_select??1);
  if(!opts.length)return "Essa opção não está disponível agora. Posso te ajudar com outra escolha?";
  const show=o=>"*"+o.name+"*"+(Number(o.price)>0?" (+"+money(o.price)+")":"");
@@ -323,6 +333,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  const selectItem=(selected,quantity,fromQueue=false,detail="")=>{
   const associated=activeGroups(ctx.groups,selected.id);
   d.pending={product_id:String(selected.id),quantity,selections:inferProductSelections(associated,detail)};
+  d.pending_hint=String(detail||"").slice(0,130);
   d.complement_index=0;
   if(associated.length){
    // The customer's first message may already contain the exact flavor.
@@ -332,7 +343,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    d.complement_index=associated.findIndex(g=>!selectedGroups.has(String(g.id)));
    const intro=fromQueue?"Agora, para *"+selected.name+"*: ":quantity+"x *"+selected.name+"* anotado. ";
    return commit(intro+(flavorMilkPair(associated)?
-    flavorMilkPrompt(associated,ctx.profile,d.pending.selections):"\n"+presentGroup(associated[d.complement_index],ctx.profile)),
+    flavorMilkPrompt(associated,ctx.profile,d.pending.selections):"\n"+presentGroup(associated[d.complement_index],ctx.profile,detail)),
     flavorMilkPair(associated)?"complement_pair":"complement");
   }
   return finishPending();
@@ -348,7 +359,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  const finishPending=()=>{
   const item=d.pending;
   if(!item)return commit("Vamos escolher o item novamente.","product");
-  d.cart.push(item);d.pending=null;d.complement_index=0;
+  d.cart.push(item);d.pending=null;d.pending_hint="";d.complement_index=0;
   try{quote(d,ctx);}catch(e){
    d.cart.pop();
    return commit("Não consegui validar as opções desse item. Escolha novamente no cardápio.","product");
@@ -380,7 +391,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    d.menu_link_shared=Boolean(storeMenuUrl(ctx.store));
    return commit(presentProducts(ctx.products,ctx.profile,ctx.store),"product");
   }
-  const mentioned=findDetailedRequestedProducts(original,ctx.products);
+  const mentioned=findDetailedRequestedProducts(original,ctx.products,ctx.groups);
   const selected=mentioned.length?ctx.products.find(p=>String(p.id)===mentioned[0].product_id):
    findProduct(original,ctx.products);
   if(!selected)return commit("Não encontrei essa opção no catálogo atual. Posso te ajudar a escolher? 😊\n\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
@@ -400,7 +411,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   const g=associated[d.complement_index];
   if(!d.pending||!g)return commit("Vamos escolher o produto novamente.\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
   const parsed=parseOptionSelection(original,g);
-  if(parsed.error)return commit(parsed.error+"\n"+presentGroup(g,ctx.profile),"complement");
+  if(parsed.error)return commit(colaQuestion(g,original)||parsed.error+"\n"+presentGroup(g,ctx.profile,d.pending_hint),"complement");
   d.pending.selections.push({group_id:String(g.id),option_ids:parsed.ids});
   d.complement_index+=1;
   const next=associated.findIndex((item,index)=>index>=d.complement_index&&!d.pending.selections.some(x=>String(x.group_id)===String(item.id)));
@@ -431,7 +442,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    }
    return commit(askChannel(),"channel");
   }
-  const mentioned=findDetailedRequestedProducts(original,ctx.products);
+  const mentioned=findDetailedRequestedProducts(original,ctx.products,ctx.groups);
   if(mentioned.length){
    if(mentioned.length>1)d.queued_products=mentioned.slice(1);
    const selected=ctx.products.find(p=>String(p.id)===mentioned[0].product_id);
