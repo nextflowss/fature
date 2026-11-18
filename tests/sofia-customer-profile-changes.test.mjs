@@ -65,7 +65,7 @@ test("troca de telefone exige confirmacao antiga e mensagem do novo numero com c
  assert.doesNotMatch(replay.result.reply,/associado ao seu cadastro/);
 });
 test("sem numero validado nao altera dados e o modo simulacao nunca escreve",async()=>{
- const invalid=await send(oldPhone,"mudar meu telefone para 123");
+ const invalid=await send(newPhone,"mudar meu telefone para 123");
  assert.match(invalid.result.reply,/número diferente e válido/);
  assert.equal(records[0].phone,newPhone);
  const testRequest=await send(newPhone,"mudar meu nome para Ana",{},"test");
