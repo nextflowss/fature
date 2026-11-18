@@ -4,6 +4,8 @@ import {businessDay,nextTicketNumber,reserveDailyTicket} from "../base44/functio
 import {postSaleAction,locatePostSaleOrder,processPostSale} from "../base44/functions/nexWhatsAppCommerce/postSaleWorkflow.mjs";
 import {orderStatusNotice,statusNotificationEligible,claimOrderStatusNotification} from "../base44/functions/nexWhatsAppCommerce/orderStatusNotifications.mjs";
 import {crossSellSuggestions,crossSellPrompt,selectCrossSell} from "../base44/functions/nexWhatsAppCommerce/salesPlaybook.mjs";
+import {applyAgentAction} from "../base44/functions/nexWhatsAppCommerce/agentRuntime.mjs";
+import {freshDraft} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
 import {followupEligibility} from "../base44/functions/nexWhatsAppCommerce/followUpPolicy.mjs";
 const today=new Date().toISOString();
 const phone="5598987654321";
@@ -121,4 +123,21 @@ test("follow-up: abandoned carts only once and only if opted-in and in business 
  assert.equal(followupEligibility(data).eligible,true);
  assert.equal(followupEligibility({...data,session:{...session,draft:{...session.draft,followup_sent_for:"x"}}}).eligible,false);
  assert.equal(followupEligibility({...data,session:{...session,draft:{...session.draft,followup_opt_out:true}}}).eligible,false);
+});
+
+
+test("single upsell preserves an early pickup choice without asking pickup twice",()=>{
+ const ctx={store,categories:[{id:"s",name:"Salgados"},{id:"b",name:"Bebidas"},{id:"d",name:"Doces"}],
+  products:[
+   {id:"sal",name:"Coxinha",price:11,category_id:"s",active:true,available:true},
+   {id:"ref",name:"Coca-Cola Lata",price:6,category_id:"b",active:true,available:true},
+   {id:"doce",name:"Pudim",price:9,category_id:"d",active:true,available:true}],
+  groups:[],zones:[]};
+ const before={stage:"cart",draft:{...freshDraft(),cart:[{product_id:"sal",quantity:1,selections:[]}]}};
+ const offered=applyAgentAction({previous:before,message:"retirada",plan:{intent:"pickup",normalized_utterance:"retirada"},ctx,mode:"test"});
+ assert.equal(offered.stage,"upsell");
+ assert.equal(offered.draft.preferred_channel,"retirada");
+ const done=applyAgentAction({previous:offered,message:"sem adicionais",plan:{intent:"decline",normalized_utterance:"sem adicionais"},ctx,mode:"test"});
+ assert.equal(done.draft.channel,"pickup");
+ assert.notEqual(done.stage,"channel");
 });
