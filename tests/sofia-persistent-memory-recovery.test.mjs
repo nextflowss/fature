@@ -58,6 +58,22 @@ test("Oi durante revisão não apaga carrinho, nem pergunta genericamente",()=>{
  assert.match(reply.reply,/CONFIRMAR/);
  assert.doesNotMatch(reply.reply,/me conta o que voc[eê] procura/i);
 });
+test("saudação em sabor pendente recupera opções atuais sem reiniciar primeiro item",()=>{
+ const withGroup={...ctx,groups:[{id:"sabor",product_ids:["co"],name:"Sabor da Coxinha",active:true,
+  min_select:1,max_select:1,options:[{id:"f",name:"Frango c/ Catupiry",price:0,active:true},
+  {id:"x",name:"Especial pausado",price:0,active:true,paused_until:"2099-01-01T00:00:00Z"}]}]};
+ const draft={...freshDraft(),pending:{product_id:"co",quantity:1,selections:[]},complement_index:0};
+ const greeting=canonicalConversationTurn({stage:"complement",draft,message:"oi",ctx:withGroup});
+ assert.equal(greeting.stage,"complement");
+ assert.equal(greeting.draft.pending.product_id,"co");
+ assert.match(greeting.reply,/Sabor de Coxinha/);
+ assert.match(greeting.reply,/Frango c\/ Catupiry/);
+ assert.doesNotMatch(greeting.reply,/Especial pausado/);
+ const newOrder=canonicalConversationTurn({stage:"complement",draft,message:"quero fazer um pedido",ctx:withGroup});
+ assert.equal(newOrder.stage,"complement");
+ assert.equal(newOrder.draft.confirm_new_order,true);
+ assert.equal(newOrder.draft.pending.product_id,"co");
+});
 test("novo pedido no checkout exige escolha, mas continua e recomeça sem registrar",()=>{
  const ask=canonicalConversationTurn({stage:"review",draft:checkout,message:"quero fazer um pedido",ctx});
  assert.equal(ask.stage,"review");
