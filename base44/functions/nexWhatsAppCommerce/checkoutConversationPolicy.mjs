@@ -31,6 +31,7 @@ export function explicitFulfillmentChoice(message){
  const raw=String(message||"");
  if(raw.length>130||/[?¿]/.test(raw))return "";
  const t=norm(raw);
+ if(/\bnao\s+(?:quero|vou|prefiro|mude|mudar|troque|trocar|pode|preciso)\b/.test(t))return "";
  const destination=t.match(/\b(?:para|pra|pro)\s+(?:a\s+|o\s+)?(entrega|delivery|retirada|retirar|buscar|balcao)\s*$/);
  const standalone=t.match(/^(?:(?:eu\s+)?(?:quero|prefiro|escolho|vou|vai ser|sera|e|pode ser|opcao|fazer)\s+)*(entrega|delivery|retirada|retirar|buscar|balcao)(?:\s+(?:na loja|em casa|no balcao))?$/);
  const intent=destination?.[1]||standalone?.[1]||"";
