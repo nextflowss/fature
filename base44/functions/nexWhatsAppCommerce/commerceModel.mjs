@@ -458,14 +458,31 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  }
  if(stage==="upsell"){
   const saved=d.upsell_offer||{};
+  const lookup=id=>id?ctx.products.find(p=>String(p.id)===String(id))||null:null;
+  const main=lookup(saved.beverage_id),alternative=lookup(saved.beverage_alt_id);
   const offer={
-   beverage:ctx.products.find(p=>String(p.id)===String(saved.beverage_id))||null,
-   beverageAlt:ctx.products.find(p=>String(p.id)===String(saved.beverage_alt_id))||null,
-   dessert:ctx.products.find(p=>String(p.id)===String(saved.dessert_id))||null,
-   other:ctx.products.find(p=>String(p.id)===String(saved.other_id))||null
+   beverage:main||alternative,
+   beverageAlt:main?alternative:null,
+   dessert:lookup(saved.dessert_id),
+   other:lookup(saved.other_id)
   };
+  const wasRemoved=["beverage_id","beverage_alt_id","dessert_id","other_id"].some(key=>
+   saved[key]&&!lookup(saved[key]));
+  if(wasRemoved){
+   // The menu changed after the earlier suggestion. Never quietly replace
+   // a confirmed choice, and never repeat a paused item in the new message.
+   d.upsell_offer={beverage_id:offer.beverage?.id||"",
+    beverage_alt_id:offer.beverageAlt?.id||"",dessert_id:offer.dessert?.id||"",
+    other_id:offer.other?.id||""};
+   if(!offer.beverage&&!offer.dessert&&!offer.other){
+    d.upsell_queue=[];return finishUpsellQueue();
+   }
+   return commit("Uma das opções que te ofereci ficou indisponível. 😊\n"+
+    crossSellPrompt(offer,ctx.profile),"upsell");
+  }
   const selected=declineExtraItems(msg)?[]:selectCrossSell(original,offer);
-  if(selected===null)return commit("Prefere uma das bebidas, a sobremesa ou seguimos sem adicionais? 😊","upsell");
+  if(selected===null)return commit(crossSellPrompt(offer,ctx.profile)||
+   "Esse adicional não está disponível no momento. Vamos seguir com seu pedido?","upsell");
   d.upsell_queue=selected.map(p=>String(p.id));
   d.upsell_return_to_checkout=true;
   return finishUpsellQueue();
