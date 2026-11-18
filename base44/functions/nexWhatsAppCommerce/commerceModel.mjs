@@ -1,7 +1,7 @@
 // Pure WhatsApp commerce assistant: all monetary values come from persisted products.
 // This module never creates orders, modifies prices or communicates with UAZAPI.
 import { priceCart, OrderValidationError } from "./pricing.mjs";
-import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } from "./catalogRules.mjs";
+import { sellableCatalog, isComplementAvailable, isOptionAvailable } from "./catalogRules.mjs";
 import { effectiveChannels } from "./availabilityRules.mjs";
 import {findRequestedProducts,findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {colaVariant,colaQuestion} from "./beverageCatalogAlias.mjs";
@@ -50,8 +50,7 @@ export function freshDraft(){
   reference:"",name:"",payment:"",change_for:0,cash_change_answered:false,upsell_shown:false,upsell_id:"",upsell_queue:[],upsell_return_to_checkout:false,queued_products:[],request_id:""};
 }
 export function publicCatalog(products=[],categories=[]){
- const categoryMap=new Map(categories.map(c=>[String(c.id),c]));
- return products.filter(p=>isSellable(p)&&validMoney(p.price)&&(!p.category_id||isCategoryOpen(categoryMap.get(String(p.category_id)))))
+ return sellableCatalog(products,categories)
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name||"").localeCompare(String(b.name||""),"pt-BR"));
 }
 export function activeGroups(groups,productId){
