@@ -57,7 +57,7 @@ test("suco aceita sabor e com/sem leite na mesma resposta, preserva opções e p
  assert.equal(last.stage,"review");
  assert.equal(last.draft.cart.length,3);
  assert.deepEqual(last.draft.cart[1].selections.map(r=>r.option_ids[0]),["acerola","without"]);
- assert.match(last.reply,/Acerola, Sem leite/);
+ assert.match(last.reply,/Acerola s\/ Leite/);
  assert.match(last.reply,/R\$\s?29,00/);
  assert.match(last.reply,/CONFIRMAR/);
  assert.equal(quoteDraft(last.draft,ctx).total,29);
