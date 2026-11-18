@@ -20,7 +20,7 @@ export default async function(req:Request):Promise<Response>{
   try{b=JSON.parse(raw);}catch{return fail("Dados inválidos.",400,"INVALID_JSON");}
   const org=clean(b.organization_id,120);
   const op=clean(b.operation,32);
-  if(!org||!["status","diagnose","provision","connect","refresh","disconnect","webhook_state","webhook_errors","enable_test","enable_live","enable_typing","disable_auto"].includes(op))
+  if(!org||!["status","diagnose","provision","connect","refresh","disconnect","webhook_state","webhook_errors","enable_test","enable_live","enable_typing","enable_debounce_test","disable_debounce","disable_auto"].includes(op))
     return fail("Empresa ou ação inválida.",400,"INVALID_OPERATION");
   if(!(await ownerAuthorized(b44,user,org)))
     return fail("Somente o proprietário desta empresa pode conectar e desconectar o WhatsApp.",403,"FORBIDDEN");
@@ -33,7 +33,7 @@ export default async function(req:Request):Promise<Response>{
   let conn=records[0]||null;
   const state=()=>({ok:true,provider:"uazapi",serverConfigured:cfg.serverConfigured,
     provisioningConfigured:cfg.provisioningConfigured,connection:publicConnection(conn),
-    agentRepliesEnabled:conn?.automation_mode==="live",webhookMode:conn?.automation_mode||"off",
+    agentRepliesEnabled:conn?.automation_mode==="live",webhookMode:conn?.automation_mode||"off",debounceEnabled:conn?.debounce_enabled===true,
     webhookConfigured:Boolean(conn?.webhook_id),testPhoneLast4:clean(conn?.test_phone||"",20).slice(-4),
     testReplySentAt:clean(conn?.test_reply_sent_at,50),testOrderCompletedAt:clean(conn?.test_order_completed_at,50),lastInboundAt:clean(conn?.last_inbound_at,50),
     lastOutboundAt:clean(conn?.last_outbound_at,50),lastAutomationError:clean(conn?.last_automation_error,80)});
@@ -135,6 +135,16 @@ export default async function(req:Request):Promise<Response>{
     if(changed.updated!==1)throw new UazapiFailure(409,"A conexão mudou em outra sessão. Atualize o status.","VERSION_CONFLICT");
     conn={...conn,...patch,updated_date:now};
   };
+  if(op==="enable_debounce_test"){
+    if(conn.status!=="connected"||conn.automation_mode!=="test")
+      return fail("A espera inteligente só pode ser habilitada primeiro em modo de teste.",409,"TEST_MODE_REQUIRED");
+    await update({debounce_enabled:true});
+    return Response.json({...state(),debounceEnabled:true,debounceActivated:true});
+  }
+  if(op==="disable_debounce"){
+    await update({debounce_enabled:false});
+    return Response.json({...state(),debounceEnabled:false,debounceDisabled:true});
+  }
   if(op==="webhook_errors"){
     if(!conn||conn.status!=="connected")return fail("O número ainda não está conectado.",409,"WHATSAPP_NOT_CONNECTED");
     const result=await providerJson(fetch,cfg.baseUrl,"/webhook/errors",{method:"GET",token});
