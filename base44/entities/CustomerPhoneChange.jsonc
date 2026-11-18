@@ -1,0 +1,85 @@
+{
+  "name": "CustomerPhoneChange",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "customer_id": {
+      "type": "string"
+    },
+    "old_phone": {
+      "type": "string"
+    },
+    "new_phone": {
+      "type": "string"
+    },
+    "code_hash": {
+      "type": "string"
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "awaiting_new",
+        "completed",
+        "expired",
+        "cancelled"
+      ]
+    },
+    "attempts": {
+      "type": "integer"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "organization_id",
+    "customer_id",
+    "old_phone",
+    "new_phone",
+    "code_hash",
+    "requested_at",
+    "expires_at",
+    "status",
+    "attempts"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
