@@ -19,7 +19,7 @@ export function customerProfileFromRows(rows,phone,zones=[]){
  const cleanName=isPlausibleName(uniqueName)?String(uniqueName).trim():"";
  const good=candidates.filter(row=>row.street&&row.number&&row.district);
  const addressKeys=new Set(good.map(identityKey).map(key=>key.split("|").slice(1).join("|")));
- const singleAddress=stores.size===1&&addressKeys.size===1;
+ const singleAddress=stores.size===1&&names.length===1&&addressKeys.size===1;
  let address=null;
  if(singleAddress){
   const row=[...good].sort((a,b)=>Date.parse(b.last_order_at||0)-Date.parse(a.last_order_at||0))[0];
