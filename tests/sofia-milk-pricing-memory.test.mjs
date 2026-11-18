@@ -50,7 +50,8 @@ test("Sofia presents separate numbered options and never repeats recorded flavor
  assert.equal(next.draft.pending.product_id,"juice");
  next=(await engine(next,"Bacuri")).result;
  assert.equal(next.stage,"complement");
- assert.match(next.reply,/\*Preparo de Sucos Naturais\*\n\nCom leite ou sem leite\?/);
+ assert.match(next.reply,/^Com leite \(\+R\$\s?2,00\) ou sem leite\?/);
+ assert.doesNotMatch(next.reply,/Preparo de Sucos Naturais/);
  assert.doesNotMatch(next.reply,/Qual sabor|reconfirme|confirme o suco/i);
  assert.deepEqual(next.draft.pending.selections.map(s=>s.option_ids[0]),["ba"]);
  next=(await engine(next,"com leite")).result;
@@ -91,7 +92,7 @@ test("Acerola and Cajá default to no milk for Dgustar and never default to paid
  let pending=nextCommerceTurn({stage:"product",draft:freshDraft()},"quero um suco",other,"test");
  pending=sent(pending,"acerola",other);
  assert.equal(pending.stage,"complement");
- assert.match(pending.reply,/Com leite ou sem leite/);
+ assert.match(pending.reply,/Com leite.*ou sem leite/);
 });
 test("explicit with milk always overrides the default no-milk shortcut",()=>{
  let r=nextCommerceTurn({stage:"product",draft:freshDraft()},"quero suco",ctx,"test");
