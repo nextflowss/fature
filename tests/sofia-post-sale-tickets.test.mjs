@@ -7,6 +7,9 @@ import {crossSellSuggestions,crossSellPrompt,selectCrossSell} from "../base44/fu
 import {applyAgentAction} from "../base44/functions/nexWhatsAppCommerce/agentRuntime.mjs";
 import {freshDraft} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
 import {followupEligibility} from "../base44/functions/nexWhatsAppCommerce/followUpPolicy.mjs";
+import {applyAgentAction} from "../base44/functions/nexWhatsAppCommerce/agentRuntime.mjs";
+import {freshDraft} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
+import {explainPostSale} from "../base44/functions/nexWhatsAppCommerce/postSaleSupport.mjs";
 const today=new Date().toISOString();
 const phone="5598987654321";
 const store={organization_id:"company-a",display_name:"Dgustar",business_vertical:"food",
@@ -140,4 +143,30 @@ test("single upsell preserves an early pickup choice without asking pickup twice
  const done=applyAgentAction({previous:offered,message:"sem adicionais",plan:{intent:"decline",normalized_utterance:"sem adicionais"},ctx,mode:"test"});
  assert.equal(done.draft.channel,"pickup");
  assert.notEqual(done.stage,"channel");
+});
+
+test("pickup chosen in cart preserves the cross-sell before checkout",()=>{
+ const products=[
+  {id:"sal",name:"Coxinha",price:11,category_id:"s",available:true,active:true},
+  {id:"ref",name:"Coca-Cola Lata",price:6,category_id:"b",available:true,active:true},
+  {id:"suco",name:"Suco Natural",price:8,category_id:"b",available:true,active:true},
+  {id:"doce",name:"Pudim",price:9,category_id:"d",available:true,active:true}
+ ];
+ const ctx={store,categories:[{id:"s",name:"Salgados"},{id:"b",name:"Bebidas"},{id:"d",name:"Doces"}],
+  products,profile:{display_name:"Sofia",use_emojis:true},groups:[],zones:[]};
+ const draft={...freshDraft(),cart:[{product_id:"sal",quantity:1,selections:[]}]};
+ const choosing=applyAgentAction({previous:{stage:"cart",draft},message:"retirada",plan:{intent:"pickup",normalized_utterance:"retirada"},ctx,mode:"test"});
+ assert.equal(choosing.stage,"upsell");
+ assert.equal(choosing.draft.preferred_channel,"retirada");
+ assert.equal(choosing.draft.upsell_shown,true);
+ assert.match(choosing.reply,/Coca-Cola|Suco Natural/);
+ const declined=applyAgentAction({previous:{stage:choosing.stage,draft:choosing.draft},message:"não quero",plan:{intent:"decline",normalized_utterance:"não quero"},ctx,mode:"test"});
+ assert.equal(declined.draft.channel,"pickup");
+ assert.notEqual(declined.stage,"upsell");
+ assert.equal(declined.draft.upsell_shown,true);
+});
+test("status reply includes ticket without hiding original order number",()=>{
+ const msg=explainPostSale({kind:"status",order:{...order(),status:"preparing"},store,verified:true});
+ assert.match(msg,/Senha 11/);
+ assert.match(msg,/#F1A33F/);
 });
