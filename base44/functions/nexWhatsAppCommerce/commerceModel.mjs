@@ -288,7 +288,7 @@ export function presentReview(draft,ctx){
    "*Entrega:* "+(q.fee===null?"a confirmar":money(q.fee))]:[]),
   "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*","",
   address,"*Nome:* "+draft.name,"*Pagamento:* "+(draft.payment||"a confirmar"),
-  draft.payment==="Dinheiro"&&draft.change_for?"*Troco para:* "+money(draft.change_for):"",
+  draft.payment==="Dinheiro"&&draft.change_for?"*Troco para:* "+money(draft.change_for)+(q.total===null?"":" — *Troco:* "+money(draft.change_for-q.total)):"",
   "",q.total===null?"Ainda não consigo registrar sem a taxa de entrega.":
    "Posso registrar? 😊\nResponda *CONFIRMAR* para concluir."
  ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
