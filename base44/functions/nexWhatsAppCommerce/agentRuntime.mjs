@@ -5,7 +5,7 @@ import {findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
 import {resemblesRegisteredDeliveryZone} from "./deliveryZoneNames.mjs";
 import {colaVariant} from "./beverageCatalogAlias.mjs";
-import {checkoutApproval,nextMissingDetail,streetNumberFromText} from "./checkoutConversationPolicy.mjs";
+import {checkoutApproval,nextMissingDetail,streetNumberFromText,explicitFulfillmentChoice} from "./checkoutConversationPolicy.mjs";
 import {checkUserCheckoutTurn,reconcileCompletedStep} from "./checkoutAgentBridge.mjs";
 export const AGENT_ACTIONS=[
  "greet","add_items","choose_option","finish","decline","pickup","delivery",
@@ -129,7 +129,12 @@ function guardRequestedBeforeSubmit(result,ctx,mode){
 
 export function applyAgentAction({previous={},message="",plan={},ctx={},mode="test"}){
  let state=current(previous.stage,previous.draft);
- const declared=AGENT_ACTIONS.includes(plan.intent)?plan.intent:"chat";
+ const selectedChannel=explicitFulfillmentChoice(message);
+ // The model cannot select delivery or pickup based only on a previous order
+ // or saved customer address. This turn must actually say the method.
+ const modelIntent=AGENT_ACTIONS.includes(plan.intent)?plan.intent:"chat";
+ const declared=["delivery","pickup"].includes(modelIntent)&&modelIntent!==selectedChannel?
+  (selectedChannel||"chat"):modelIntent;
  const catalog=publicCatalog(ctx.products||[],ctx.categories||[]);
  const mentioned=findDetailedRequestedProducts(message,catalog,ctx.groups||[]);
  const actualMissing=mentionedMissingFromCart(mentioned,state.draft);
@@ -151,9 +156,10 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  const districtAnswer=state.stage==="district"&&shortAnswer&&normalizeText(message).length>=3&&
   !/\d/.test(message);
  const streetAnswer=state.stage==="address"&&Boolean(streetNumberFromText(message));
- const channelAnswer=state.stage==="channel"&&/^(entrega|delivery|retirada|retirar|buscar|balcao)$/i.test(normalizeText(message));
+ const channelAnswer=Boolean(selectedChannel)&&
+  ["cart","upsell","channel","zone","district","address","name","payment","change","review"].includes(state.stage);
  const forcedIntent=forceAdd?"add_items":choiceOverride?"choose_option":zoneAnswer||districtAnswer||streetAnswer?"address":
-  channelAnswer?(/\bretirada|retirar|buscar|balcao\b/.test(normalizeText(message))?"pickup":"delivery"):declared;
+  channelAnswer?selectedChannel:declared;
  const intent=forcedIntent;
  const grounded=checkUserCheckoutTurn({previous:state,message,plan:{intent},ctx,mode});
  if(grounded.handled)return {...guardRequestedBeforeSubmit(grounded.result,ctx,mode),intent:"verified_checkout",applied_steps:0};
