@@ -62,29 +62,26 @@ test("Nex responde consultas de preços, taxas e formas sem adicionar produto ou
  assert.match(unknown.reply,/precisa ser confirmada/);
  assert.doesNotMatch(unknown.reply,/R\$\s?0,00/);
 });
-test("OpenAI só atende perguntas livres; jamais determina checkout, complementos ou totais",()=>{
- const ctx=fixture();
- let s={stage:"start",draft:freshDraft()};
- const question=nextCommerceTurn(s,"o que você recomenda para lanchar?",ctx,"test");
- assert.equal(question.stage,"product");
- assert.equal(shouldUseOpenAI("start",question,"o que você recomenda para lanchar?"),true);
- assert.equal(question.shouldCreate,false);
- const selection=nextCommerceTurn({stage:"product",draft:freshDraft()},"1",ctx,"test");
- assert.equal(selection.stage,"complement");
- assert.equal(shouldUseOpenAI("product",selection,"1"),false);
- const before=play(messages.slice(0,-1),ctx,"live");
+test("OpenAI escolhe ferramentas em todas as mensagens, mas checkout e preços continuam validados",()=>{
+ const ctx=fixture(),before=play(messages.slice(0,-1),ctx,"live");
  const final=nextCommerceTurn({stage:before.stage,draft:before.draft},"CONFIRMAR",ctx,"live");
  assert.equal(final.shouldCreate,true);
- assert.equal(shouldUseOpenAI("review",final,"CONFIRMAR"),false);
+ assert.equal(shouldUseOpenAI("review",final,"CONFIRMAR"),false); // legacy model remains pure
  const backend=read("base44/functions/nexWhatsAppCommerce/entry.ts");
- assert.match(backend,/shouldUseOpenAI\(stageBefore,result,message\)/);
- assert.match(backend,/NEXTDELIVERY_OPENAI_API_KEY/);
- assert.match(backend,/result.reply=response.text.slice/);
- assert.match(backend,/Any currency amount must come from the canonical guided menu/);
- assert.match(backend,/if\(!\/R\\\$\\s\*\\d\/\.test\(response\.text\)\)/);
+ const orchestrator=read("base44/functions/nexWhatsAppCommerce/agentOrchestrator.mjs");
+ const runtime=read("base44/functions/nexWhatsAppCommerce/agentRuntime.mjs");
+ const transport=read("base44/functions/nexWhatsAppCommerce/openaiAgentClient.mjs");
+ assert.match(backend,/const agent=await runAgentTurn\(/);
  assert.match(backend,/if\(result.shouldCreate\)/);
- assert.match(backend,/nex_wa_openai_fallback/);
+ assert.match(backend,/createNativeOrder/);
+ assert.doesNotMatch(backend,/if\(shouldUseOpenAI\(stageBefore/);
+ assert.match(orchestrator,/requestAgentToolPlan/);
+ assert.match(orchestrator,/requestAgentNaturalReply/);
+ assert.match(transport,/function_call_output/);
+ assert.match(runtime,/explicitlyConfirmed/);
+ assert.match(runtime,/AGENT_ACTION_LIMIT/);
 });
+
 test("nenhuma venda, baixa ou cobrança é criada em qualquer estágio do teste",()=>{
  const result=play(messages);
  assert.equal(result.shouldCreate,false);
