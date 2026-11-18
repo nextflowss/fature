@@ -71,29 +71,33 @@ export async function loadConversationMemory(svc,{organizationId,channel,contact
  const q=scope({organizationId,channel,contactKey});
  if(!q.organization_id||!q.contact_key)return {recent:[],relevant:[],preferences:{},conversationId:""};
  try{
-  const matches=rows(await svc.NexConversation.filter(q,{limit:3}));
-  if(matches.length>1)return {recent:[],relevant:[],preferences:{},conversationId:"",ambiguous:true};
-  const conversation=matches[0]||null;
-  const [transcript,learning]=await Promise.all([
-   conversation?svc.NexConversationMessage.filter({
-    organization_id:q.organization_id,conversation_id:conversation.id
-   },{sort:"-created_date",limit:160}):Promise.resolve([]),
+  const conversations=rows(await svc.NexConversation.filter(q,{sort:"-last_message_at",limit:12}));
+  const [transcripts,learning]=await Promise.all([
+   Promise.all(conversations.filter(x=>x?.id).slice(0,8).map(row=>
+    svc.NexConversationMessage.filter({
+     organization_id:q.organization_id,conversation_id:row.id
+    },{sort:"-created_date",limit:100}))),
    svc.NexCommerceLearning.filter(q,{sort:"-last_observed_at",limit:20})
   ]);
-  const all=rows(transcript);
+  // Different sessions of the SAME tenant/contact are one customer history.
+  // The full records remain durable, while the active AI window is bounded.
+  const all=transcripts.flatMap(rows).sort((a,b)=>
+   Date.parse(b.created_date||0)-Date.parse(a.created_date||0)).slice(0,400);
   const recent=sanitizedHistory(all.slice(0,34));
   const relevant=relevantMessages(all.slice(34),message,4);
-  return {conversationId:conversation?.id||"",recent,relevant,preferences:formatLearningMemory(rows(learning)),
-   countLoaded:all.length};
+  return {conversationId:conversations.find(x=>x.status==="open")?.id||conversations[0]?.id||"",
+   recent,relevant,preferences:formatLearningMemory(rows(learning)),countLoaded:all.length};
  }catch{return {recent:[],relevant:[],preferences:{},conversationId:"",unavailable:true};}
 }
 async function findConversation(svc,q){
- const existing=rows(await svc.NexConversation.filter(q,{limit:3}));
- if(existing.length>1)throw Error("AMBIGUOUS_CONVERSATION");
+ const active={...q,status:"open"};
+ const existing=rows(await svc.NexConversation.filter(active,{limit:3}));
+ if(existing.length>1)throw Error("AMBIGUOUS_OPEN_CONVERSATION");
  if(existing.length===1)return existing[0];
- // The per-contact inbox provides the sender lock; double-check before create.
- const reread=rows(await svc.NexConversation.filter(q,{limit:3}));
- if(reread.length>1)throw Error("AMBIGUOUS_CONVERSATION");
+ // A closed historical conversation is never overwritten. Keep it available
+ // for retrieval, and create a separate open transcript for this new session.
+ const reread=rows(await svc.NexConversation.filter(active,{limit:3}));
+ if(reread.length>1)throw Error("AMBIGUOUS_OPEN_CONVERSATION");
  return reread[0]||await svc.NexConversation.create({...q,status:"open",last_message_at:now()});
 }
 async function insertMessage(svc,q,conversationId,role,text,id){
@@ -134,10 +138,12 @@ export async function recordDeliveredConversation(svc,{organizationId,channel,co
  await insertMessage(svc,q,conversation.id,"assistant",reply,"reply:"+short(outboundId,185));
  // Corrections and preferences are bounded, explicit and tenant-local; no
  // prompt rewrites, no external sends and no changes to checkout data.
- const last=entries.at(-1);
- if(last){
-  try{await storeSignal(svc,q,conversation.id,last.id,last.text,reply,previousReply,stageBefore,stageAfter)}
-  catch{ /* A feedback failure never retries an acknowledged WhatsApp send. */ }
+ for(const [index,entry] of entries.entries()){
+  try{
+   await storeSignal(svc,q,conversation.id,entry.id,entry.text,
+    index===entries.length-1?reply:"",index===entries.length-1?previousReply:"",
+    stageBefore,stageAfter);
+  }catch{ /* A feedback failure never retries an acknowledged WhatsApp send. */ }
  }
  await svc.NexConversation.updateMany({id:conversation.id,...q},
   {$set:{last_message_at:now(),status:"open"}}).catch(()=>undefined);
