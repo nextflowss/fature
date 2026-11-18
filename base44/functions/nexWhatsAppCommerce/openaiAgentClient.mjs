@@ -69,7 +69,7 @@ export async function requestAgentNaturalReply({key,model,instructions,toolTurn,
  }];
  const result=await responseRequest({key,model,fetchImpl,body:{
   instructions:String(instructions||"").slice(0,15000),
-  input,tool_choice:"none",max_output_tokens:420
+  input,max_output_tokens:420
  }});
  const text=extractResponseText(result);
  if(!text)throw new NexOpenAIError("AGENT_REPLY_EMPTY","A IA não respondeu após consultar o sistema.");
