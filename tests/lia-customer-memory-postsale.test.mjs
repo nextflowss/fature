@@ -102,3 +102,15 @@ test("order-status tool executes without an OpenAI key and never mutates or rese
  assert.match(cancel.result.reply,/Não cancelei sua compra/);
  assert.equal(lookups,2);assert.equal(fetches,0);
 });
+
+test("pergunta de preço em meio ao checkout responde sem limpar escolhas e sem chamar IA",async()=>{
+ const d=activeCart();
+ d.pending={product_id:"co",quantity:1,selections:[]};
+ let invokes=0;
+ const answer=await runAgentTurn({ctx:catalog,previous:{stage:"complement",draft:d},message:"Qual o valor da coxinha?",
+  mode:"test",key:"",fetchImpl:async()=>{invokes++;throw Error("unexpected provider request")}});
+ assert.equal(invokes,0);
+ assert.equal(answer.result.stage,"complement");
+ assert.match(answer.result.reply,/Coxinha custa R\$\s*8,00/);
+ assert.equal(answer.result.draft.pending.product_id,"co");
+});
