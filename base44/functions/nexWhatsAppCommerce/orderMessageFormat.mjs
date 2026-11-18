@@ -1,5 +1,6 @@
 // Customer-facing WhatsApp order layouts. Only the title and closing sentence use emojis.
 // Formatting does not mutate an order, payment, status or the original persisted values.
+import {compactItemLine} from "./itemDisplay.mjs";
 const clean=(value,max=250)=>String(value??"").trim().slice(0,max);
 const validAmount=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))&&Number(value)>=0;
 export const orderMoney=value=>validAmount(value)?
@@ -17,16 +18,8 @@ export function orderIdentifier(order){
 export function orderItemLines(items){
  if(!Array.isArray(items))return [];
  return items.filter(item=>item&&clean(item.name)).map(item=>{
-  const number=Number(item.quantity);
-  const qty=Number.isSafeInteger(number)&&number>0?number:1;
-  const complements=(Array.isArray(item.selected_complements)?item.selected_complements:[])
-   .flatMap(group=>Array.isArray(group?.options)?group.options:[])
-   .map(option=>clean(option?.name,120)).filter(Boolean);
-  const selection=complements.length?" ("+complements.join(", ")+")":"";
-  const amount=orderMoney(item.total);
   const note=clean(item.notes,180);
-  return qty+"x "+clean(item.name,200)+selection+
-   (amount?" · "+amount:"")+(note?" · Obs: "+note:"");
+  return compactItemLine(item,{separator:" · "})+(note?" · Obs: "+note:"");
  });
 }
 
