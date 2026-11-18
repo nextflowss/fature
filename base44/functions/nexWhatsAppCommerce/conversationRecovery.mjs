@@ -1,6 +1,6 @@
 // Deterministic recovery for routine WhatsApp navigation. Never submit an
 // order, change totals or lose an unfinished cart because of a greeting.
-import {freshDraft,nextCommerceTurn,presentProducts,presentReview,greetingIntent,normalizeText} from "./commerceModel.mjs";
+import {freshDraft,nextCommerceTurn,presentProducts,presentReview,presentGroup,activeGroups,greetingIntent,normalizeText} from "./commerceModel.mjs";
 import {checkoutContinuation} from "./checkoutAgentBridge.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
 const result=(stage,draft,reply)=>({stage,draft,reply,shouldCreate:false});
@@ -20,6 +20,8 @@ export const wantsNewOrder=input=>{
 const newConfirmation=input=>/^(?:novo|novo pedido|outro|outro pedido|comecar novo|comecar outro|quero novo|quero outro|sim novo)$/.test(normalizeText(input));
 const continueConfirmation=input=>/^(?:continuar|continuar pedido|continuar o pedido|anterior|pedido anterior|o anterior|seguir com o anterior)$/.test(normalizeText(input));
 const hasCart=d=>Array.isArray(d?.cart)&&d.cart.length>0;
+const hasPending=d=>Boolean(d?.pending?.product_id)||(Array.isArray(d?.queued_products)&&d.queued_products.length>0);
+const hasUnfinished=d=>hasCart(d)||hasPending(d);
 export function canonicalConversationTurn({stage="start",draft={},message="",ctx={},lastReply="",mode="test"}){
  const d={...freshDraft(),...draft};
  const t=normalizeText(message);
@@ -47,7 +49,7 @@ export function canonicalConversationTurn({stage="start",draft={},message="",ctx
   return result(stage,d,"Você prefere *continuar o pedido anterior* ou *começar um novo*? 😊");
  }
  if(wantsNewOrder(message)){
-  if(hasCart(d)&&!["done","start"].includes(stage)){
+  if(hasUnfinished(d)&&!["done","start"].includes(stage)){
    d.confirm_new_order=true;
    return result(stage,d,"Você tem um pedido em andamento. Quer *continuar* ou *começar um novo*? 😊");
   }
@@ -61,7 +63,16 @@ export function canonicalConversationTurn({stage="start",draft={},message="",ctx
    try{return result(stage,d,"Olá! 😊 Seu pedido continua aguardando confirmação.\n\n"+presentReview(d,ctx))}
    catch{return result(stage,d,"Oi! 😊 Seu pedido continua em aberto. Quer *continuar* ou *começar um novo*?");}
   }
-  if(hasCart(d)&&stage!=="done"){
+  if(hasUnfinished(d)&&stage!=="done"){
+   if(["complement","complement_pair"].includes(stage)&&d.pending?.product_id){
+    const groups=activeGroups(ctx.groups||[],d.pending.product_id)
+     .sort((a,b)=>Number(/sabor/i.test(b.name))-Number(/sabor/i.test(a.name)));
+    const selected=new Set((d.pending.selections||[]).map(x=>String(x.group_id)));
+    const pending=groups.find(g=>!selected.has(String(g.id)));
+    const product=(ctx.products||[]).find(p=>String(p.id)===String(d.pending.product_id));
+    if(pending)return result(stage,d,"Oi! 😊 Vamos continuar sua escolha.\n\n"+
+     presentGroup(pending,ctx.profile||{},"",product?.name||""));
+   }
    if(["channel","zone","district","address","name","payment","change"].includes(stage)){
     const continued=checkoutContinuation(d,ctx,mode);
     return {...continued,reply:"Oi! 😊 Seu pedido continua salvo.\n\n"+continued.reply};
