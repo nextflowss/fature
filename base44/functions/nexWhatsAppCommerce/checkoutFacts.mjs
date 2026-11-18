@@ -42,3 +42,27 @@ export function streetLooksLikeSpeech(input){
  // An answer such as "já mandei" or a person's name is not a street.
  return !road.test(text)||personal.test(text)&&!extractVerifiedStreet(text);
 }
+
+// Capture verified address fragments across separate WhatsApp messages.
+// "Rua C" + "numero 33 quadra 11" must be reconstructable without guessing.
+export function extractAddressFragments(text,{street=""}={}){
+ const input=tidy(text).slice(0,150);
+ if(!input)return null;
+ const complete=extractVerifiedStreet(input);
+ if(complete)return {street:complete.street,number:complete.number,...(complete.reference?{reference:complete.reference}:{})};
+ const quadra=input.match(/(?:^|[\s,;])(?:qd\.?|quadra)\s*(\d{1,5}[A-Za-z]?)(?=$|[\s,;.])/i);
+ const home=input.match(/(?:^|[\s,;])(?:casa|n[uú]mero|num\.?|n[º°])\s*(\d{1,6}[A-Za-z]?)(?=$|[\s,;.])/i);
+ let prefix=input;
+ const starts=[quadra?.index,home?.index].filter(n=>Number.isInteger(n));
+ if(starts.length)prefix=input.slice(0,Math.min(...starts)).replace(/[,;\s]+$/,"").trim();
+ const found=prefix.match(/^((?:rua|r\.?|avenida|av\.?|travessa|alameda|estrada|rodovia|loteamento|vila)\s+[\p{L}\p{N}'-]+(?:\s+[\p{L}\p{N}'-]+){0,7})$/iu);
+ const unsafe=/\b(?:pr[oó]ximo|proxima|perto|mercado|pagar|pagamento|cliente|pedido|meu nome|me chamo|mandei|enviei|quero|obrigado|obrigada|confirmar|com pix)\b/i;
+ const result={};
+ if(found&&!unsafe.test(found[1]))result.street=tidy(found[1]);
+ if(home)result.number=home[1];
+ // A bare number is a house number only when the customer has already
+ // supplied a verified street AND we're asking for their delivery address.
+ if(!home&&!quadra&&street&&/^\d{1,6}[A-Za-z]?$/.test(input))result.number=input;
+ if(quadra)result.reference="Quadra "+quadra[1];
+ return Object.keys(result).length?result:null;
+}

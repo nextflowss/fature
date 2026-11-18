@@ -274,7 +274,7 @@ async function handleWebhook(req,envelope,b44){
  const contact=cleaned(message.chatid,170);
  // Safety rollout: keep the existing live response path until this tenant
  // has tested and opted in to the new durable inbox. Rollback is one toggle.
- if(conn.debounce_enabled!==true){
+ if(conn.debounce_enabled===false){
   const reply=await retryNonCheckoutSessionConflict(
    ()=>runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",
     conn.automation_mode==="live"?"live":"test",senderPhone),
@@ -310,31 +310,17 @@ async function handleWebhook(req,envelope,b44){
   body:message.text,customer_label:message.senderName||"",
   contact_phone:senderPhone,source_timestamp:Number(message.messageTimestamp)||Date.now()
  });
- // The provider requires fast ACK. The entity workflow processes the batch
- // only after silence; do not call OpenAI or send WhatsApp here.
- return ok({queued:!queued.duplicate,duplicate:queued.duplicate});
+ // Process after verified quiet time without relying on scheduled-workflow
+ // credits. Overlapping webhooks join the same contact-scoped inbox.
+ const outcome=await processWhatsAppInbox(svc,b44,org,contact,conn,cfg,queued.record);
+ if(outcome.status==="overflow")return error("INBOX_OVERFLOW",503);
+ if(outcome.status==="busy")console.warn("nex_inbox_contact_busy",org);
+ return ok({queued:!queued.duplicate,duplicate:queued.duplicate,
+  processing:outcome.status,count:outcome.count||0});
 }
-async function handleInboxDrain(body,b44){
- const user=await b44.auth.me().catch(()=>null);
- if(!user||user.role!=="admin")return error("FORBIDDEN",403);
- const inboxId=cleaned(body.inbox_id,120);
- if(!inboxId)return error("INBOX_ID_REQUIRED",400);
- const svc=b44.asServiceRole.entities;
- const source=await svc.NexWhatsAppInbox.get(inboxId).catch(()=>null);
- if(!source||!source.organization_id||!validJid(source.contact_key))return error("INBOX_NOT_FOUND",404);
- if(source.status!=="pending")return ok({skipped:true,reason:"ALREADY_HANDLED"});
- if(Date.now()-Date.parse(String(source.received_at||""))>3*60*1000){
-  await svc.NexWhatsAppInbox.updateMany({id:source.id,organization_id:source.organization_id,status:"pending"},
-   {$set:{status:"failed",last_error:"EXPIRED_INBOX_EVENT",body:"",contact_phone:"",customer_label:""}}).catch(()=>undefined);
-  return ok({skipped:true,reason:"STALE_EVENT"});
- }
- const org=source.organization_id,contact=source.contact_key;
- const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
- if(!conn||conn.status!=="connected"||!["test","live"].includes(conn.automation_mode)){
-  return ok({skipped:true,reason:"AUTOMATION_PAUSED"});
- }
- const cfg=serverConfig(k=>Deno.env.get(k)||"");
- if(!cfg.encryptionKey||cfg.encryptionKey.length<32||!cfg.serverConfigured)return error("INBOX_UNAVAILABLE",503);
+// Work directly in the authenticated webhook: the workflow scheduler can be
+// unavailable on low-credit workspaces. This is the primary processing path.
+async function processWhatsAppInbox(svc,b44,org,contact,conn,cfg,source){
  const output=await drainWhatsAppInbox(svc,{
   organizationId:org,contactKey:contact,
   runBatch:async(batch,lastId)=>{
@@ -367,8 +353,31 @@ async function handleInboxDrain(body,b44){
    ).catch(()=>undefined);
   }
  });
+ return output;
+}
+async function handleInboxDrain(body,b44){
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user||user.role!=="admin")return error("FORBIDDEN",403);
+ const inboxId=cleaned(body.inbox_id,120);
+ if(!inboxId)return error("INBOX_ID_REQUIRED",400);
+ const svc=b44.asServiceRole.entities;
+ const source=await svc.NexWhatsAppInbox.get(inboxId).catch(()=>null);
+ if(!source||!source.organization_id||!validJid(source.contact_key))return error("INBOX_NOT_FOUND",404);
+ if(source.status!=="pending")return ok({skipped:true,reason:"ALREADY_HANDLED"});
+ if(Date.now()-Date.parse(String(source.received_at||""))>3*60*1000){
+  await svc.NexWhatsAppInbox.updateMany({id:source.id,organization_id:source.organization_id,status:"pending"},
+   {$set:{status:"failed",last_error:"EXPIRED_INBOX_EVENT",body:"",contact_phone:"",customer_label:""}}).catch(()=>undefined);
+  return ok({skipped:true,reason:"STALE_EVENT"});
+ }
+ const org=source.organization_id,contact=source.contact_key;
+ const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
+ if(!conn||conn.status!=="connected"||!["test","live"].includes(conn.automation_mode)){
+  return ok({skipped:true,reason:"AUTOMATION_PAUSED"});
+ }
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.encryptionKey||cfg.encryptionKey.length<32||!cfg.serverConfigured)return error("INBOX_UNAVAILABLE",503);
+ const output=await processWhatsAppInbox(svc,b44,org,contact,conn,cfg,source);
  if(output.status==="overflow")return error("INBOX_OVERFLOW",503);
- if(output.status==="busy")console.info("nex_inbox_busy",JSON.stringify({organization_id:org,count:output.pending}));
  return ok(output);
 }
 

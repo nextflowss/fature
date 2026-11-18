@@ -1,7 +1,7 @@
 // The AI understands intentions; this layer ensures real checkout state wins.
 // Never infer a payment, customer identity or order status from model output.
 import {nextCommerceTurn,presentReview,paymentOptions} from "./commerceModel.mjs";
-import {extractCheckoutBundle} from "./checkoutFacts.mjs";
+import {extractCheckoutBundle,extractAddressFragments} from "./checkoutFacts.mjs";
 import {useStoredDeliveryAddress,wantsSavedAddress,refusesSavedAddress} from "./customerContext.mjs";
 import {
  checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText,isPlausibleName
@@ -39,7 +39,11 @@ export function checkoutContinuation(draft,ctx,mode="test"){
   return result(missing,d,"Vi que este número já tem um endereço cadastrado. 😊 Quer *usar o mesmo endereço* ou prefere informar outro bairro?");
  }
  if(missing==="zone"||missing==="district")return result(missing,d,"Em qual *bairro* será a entrega? 🛵");
- if(missing==="address")return result("address",d,"Qual a *rua e número* para a entrega? 🛵");
+ if(missing==="address"){
+  if(d.street&&!d.number)return result("address",d,"Anotei *"+d.street+"*. Qual o *número da casa*? Se houver quadra, pode informar também. 🛵");
+  if(d.number&&!d.street)return result("address",d,"Anotei o número *"+d.number+"*. Qual é a *rua*? 🛵");
+  return result("address",d,"Qual é a *rua e o número da casa* para a entrega? Pode enviar separados. 🛵");
+ }
  if(missing==="name")return result("name",d,nameQuestion());
  if(missing==="payment")return result("payment",d,payQuestion(ctx,mode));
  if(missing==="change")return result("change",d,"Vai precisar de troco? 💵 Se sim, para quanto?");
@@ -91,6 +95,32 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
     if(d.payment!==paid)d.cash_change_answered=paid!=="Dinheiro";
     d.payment=paid;
    }
+   d.checkout_started=true;
+   return {handled:true,result:checkoutContinuation(d,ctx,mode)};
+  }
+ }
+ // Street/house/block may be sent in successive messages. These are verified
+ // address fragments, not arbitrary prose copied into the street field.
+ if(d.channel==="delivery"&&["zone","district","address","name","payment","cart"].includes(stage)){
+  const parts=extractAddressFragments(original,{street:d.street});
+  if(parts){
+   if(parts.street)d.street=parts.street;
+   if(parts.number)d.number=parts.number;
+   if(parts.reference)d.reference=parts.reference;
+   d.checkout_started=true;
+   return {handled:true,result:checkoutContinuation(d,ctx,mode)};
+  }
+ }
+ // A payment sent while the customer is typing the address must be retained.
+ // Require an isolated, unequivocal method; e.g. a street named "Rua Pix"
+ // is never a payment instruction.
+ const isolatedPayment=/^(?:pix|dinheiro|em dinheiro|cart[aã]o|cart[aã]o de cr[eé]dito|cart[aã]o de d[eé]bito|cr[eé]dito|d[eé]bito|vou pagar (?:no|com|por|em) (?:pix|dinheiro|cart[aã]o)|pago (?:no|com|por|em) (?:pix|dinheiro|cart[aã]o))$/i.test(original);
+ if(isolatedPayment&&d.channel&&Array.isArray(d.cart)&&d.cart.length&&
+  ["zone","district","address","name","payment","cart"].includes(stage)){
+  const method=paymentFromText(original,methods);
+  if(method){
+   d.payment=method;
+   d.cash_change_answered=method!=="Dinheiro";
    d.checkout_started=true;
    return {handled:true,result:checkoutContinuation(d,ctx,mode)};
   }

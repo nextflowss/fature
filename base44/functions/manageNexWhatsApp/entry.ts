@@ -33,7 +33,7 @@ export default async function(req:Request):Promise<Response>{
   let conn=records[0]||null;
   const state=()=>({ok:true,provider:"uazapi",serverConfigured:cfg.serverConfigured,
     provisioningConfigured:cfg.provisioningConfigured,connection:publicConnection(conn),
-    agentRepliesEnabled:conn?.automation_mode==="live",webhookMode:conn?.automation_mode||"off",debounceEnabled:conn?.debounce_enabled===true,
+    agentRepliesEnabled:conn?.automation_mode==="live",webhookMode:conn?.automation_mode||"off",debounceEnabled:conn?.debounce_enabled!==false,
     webhookConfigured:Boolean(conn?.webhook_id),testPhoneLast4:clean(conn?.test_phone||"",20).slice(-4),
     testReplySentAt:clean(conn?.test_reply_sent_at,50),testOrderCompletedAt:clean(conn?.test_order_completed_at,50),lastInboundAt:clean(conn?.last_inbound_at,50),
     lastOutboundAt:clean(conn?.last_outbound_at,50),lastAutomationError:clean(conn?.last_automation_error,80)});
@@ -190,7 +190,19 @@ export default async function(req:Request):Promise<Response>{
       }});
     }
     const webhookReady=verifiedWebhook(matched);
-    const presenceReady=webhookReady&&Array.isArray(matched.events)&&matched.events.includes("presence");
+    let presenceReady=webhookReady&&Array.isArray(matched.events)&&matched.events.includes("presence");
+    // Transparently add typing activity to THIS instance's signed callback.
+    // The 3-second silence fallback still works if the provider rejects it.
+    if(op==="webhook_state"&&webhookReady&&!presenceReady){
+      try{
+        await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"POST",token,
+         body:webhookConfiguration(callback,matched)});
+        const verified=matchedWebhook(await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token}),callback);
+        presenceReady=verifiedWebhook(verified)&&Array.isArray(verified.events)&&verified.events.includes("presence");
+      }catch(e){
+        console.warn("nex_uazapi_presence_optional",clean(e?.code||"UNSUPPORTED",40));
+      }
+    }
     if(op==="enable_typing"){
       if(!webhookReady)return fail("Ative e valide o webhook de mensagens antes de habilitar a digitação.",409,"WEBHOOK_NOT_VERIFIED");
       if(!presenceReady){
