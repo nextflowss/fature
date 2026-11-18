@@ -1,0 +1,22 @@
+{
+ "name":"NexAgentFeedback",
+ "type":"object",
+ "properties":{
+   "organization_id":{"type":"string"},
+   "channel":{"type":"string","enum":["whatsapp","preview"]},
+   "contact_key":{"type":"string"},
+   "conversation_id":{"type":"string"},
+   "message_id":{"type":"string"},
+   "category":{"type":"string","enum":["missing_item","repeated_question","generic_loop","catalog_link_missed","channel_change_failed","cash_change_failed"]},
+   "stage_before":{"type":"string"},
+   "stage_after":{"type":"string"},
+   "status":{"type":"string","enum":["observed","reviewed","fixed"],"default":"observed"}
+ },
+ "required":["organization_id","channel","contact_key","message_id","category"],
+ "rls":{
+   "create":{"user_condition":{"role":"admin"}},
+   "read":{"user_condition":{"role":"admin"}},
+   "update":{"user_condition":{"role":"admin"}},
+   "delete":{"user_condition":{"role":"admin"}}
+ }
+}
