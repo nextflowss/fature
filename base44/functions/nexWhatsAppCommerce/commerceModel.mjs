@@ -174,7 +174,8 @@ function inferProductSelections(groups,detail){
 }
 
 export function isVerifiedPendingSelection(stage,draft,message,rawContext={}){
- if(!["complement","complement_pair"].includes(stage)||!draft?.pending?.product_id)return false;
+ if(!["complement","complement_pair"].includes(stage)||!draft?.pending?.product_id||
+  /\?/.test(String(message||""))||/^(quanto|qual|quais|tem|voces tem|voce tem)\b/i.test(normalizeText(message)))return false;
  const groups=itemChoiceGroups(rawContext.groups||[],draft.pending.product_id);
  const selected=new Set((draft.pending.selections||[]).map(x=>String(x.group_id)));
  const target=stage==="complement"?
