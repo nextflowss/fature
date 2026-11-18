@@ -49,6 +49,18 @@ export function checkoutContinuation(draft,ctx,mode="test"){
  if(missing==="name")return result("name",d,nameQuestion());
  if(missing==="payment")return result("payment",d,payQuestion(ctx,mode));
  if(missing==="change")return result("change",d,"Vai precisar de troco? 💵 Se sim, para quanto?");
+ // An earlier cash tender must still cover the recomputed total after
+ // delivery/pickup changes. Do not approve an outdated amount.
+ if(d.payment==="Dinheiro"&&Number(d.change_for)>0){
+  try{
+   const priced=quoteDraft(d,ctx);
+   if(priced.total!==null&&Number(d.change_for)<priced.total){
+    d.change_for=0;d.cash_change_answered=false;
+    const total=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(priced.total);
+    return result("change",d,"O total atualizado ficou em *"+total+"*. Para qual valor precisa de troco?");
+   }
+  }catch{return result("cart",d,"O valor do pedido mudou. Vou precisar revisar os itens antes da confirmação.");}
+ }
  try{if(!d.request_id)d.request_id=crypto.randomUUID();return result("review",d,presentReview(d,ctx));}
  catch{return result("cart",d,"Preciso conferir uma opção do pedido que mudou no cardápio. Pode me dizer qual item quer revisar?");}
 }
