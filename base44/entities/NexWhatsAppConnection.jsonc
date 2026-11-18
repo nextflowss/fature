@@ -103,6 +103,11 @@
     },
     "last_automation_error": {
       "type": "string"
+    },
+    "debounce_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Opt-in da fila segura de mensagens WhatsApp: habilitar primeiro em modo teste, após validação."
     }
   },
   "required": [
