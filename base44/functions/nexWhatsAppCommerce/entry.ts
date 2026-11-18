@@ -274,7 +274,7 @@ async function handleWebhook(req,envelope,b44){
  const contact=cleaned(message.chatid,170);
  // Safety rollout: keep the existing live response path until this tenant
  // has tested and opted in to the new durable inbox. Rollback is one toggle.
- if(conn.debounce_enabled!==true){
+ if(conn.debounce_enabled===false){
   const reply=await retryNonCheckoutSessionConflict(
    ()=>runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",
     conn.automation_mode==="live"?"live":"test",senderPhone),
