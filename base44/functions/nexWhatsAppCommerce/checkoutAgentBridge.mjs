@@ -51,6 +51,15 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  const stage=previous.stage||"start";
  const d=repairRememberedCheckout(previous.draft||{},ctx,mode);
  const methods=validMethods(ctx,mode);
+ // Even if the LLM calls the utterance "chat", a reply to the troco
+ // question must finish the checkout rather than looping on payment.
+ if(stage==="change"&&d.payment==="Dinheiro"){
+  const normalized=original.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  if(/^(nao|n|sem troco|nao precisa|nao quero|nao obrigado|nao obrigada)$/.test(normalized)||
+    /^\d{1,6}(?:[.,]\d{1,2})?(?:\s*(?:reais|r\$))?$/.test(normalized)){
+   return {handled:true,result:nextCommerceTurn({stage,draft:d},original,ctx,mode)};
+  }
+ }
  if(d.channel==="delivery"&&["zone","district","address","name"].includes(stage)&&ctx.customerProfile?.address){
   if(wantsSavedAddress(original)){
    const reused=useStoredDeliveryAddress(d,ctx.customerProfile);
@@ -98,7 +107,7 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  // WhatsApp webhooks can arrive in a burst: a customer may send "Rua C, 11"
  // and "Jacob" before the prior response reaches their phone. Remember a
  // clear standalone name even if the address turn is currently in flight.
- if(stage==="address"&&!d.name&&!/^\s*(rua|avenida|av\.?|travessa|estrada|alameda|quadra|condominio|residencial)\b/i.test(original)
+ if(stage==="address"&&!d.name&&!/\b(rua|avenida|av\.?|travessa|estrada|alameda|quadra|condominio|residencial|bairro)\b/i.test(original)
   &&!/\d/.test(original)){
   const name=nameFromText(original);
   if(name){
