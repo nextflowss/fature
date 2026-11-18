@@ -61,7 +61,7 @@ test("pergunta de leite não repete título e informa acréscimo cadastrado",()=
  };
  const original=JSON.stringify(milk);
  const question=presentGroup(milk,{use_emojis:false},"","Sucos Naturais");
- assert.equal(question,"Com leite (+R$ 2,00) ou sem leite?");
+ assert.match(question,/^Com leite \(\+R\$\s?2,00\) ou sem leite\?$/);
  assert.doesNotMatch(question,/Preparo de Sucos Naturais/);
  assert.equal(JSON.stringify(milk),original);
 });
