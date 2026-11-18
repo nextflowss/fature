@@ -128,7 +128,7 @@ test("Rua C QD 11 Casa 33 é casa 33 e quadra 11, sem inventar nome",()=>{
  assert.match(name.reply,/José Sousa/);
  assert.match(name.reply,/PIX/);
 });
-test("webhook enfileira sem chamar OpenAI e configuração da instância inclui presença",()=>{
+test("webhook processa lote após silêncio sem depender de workflow pago",()=>{
  const src=fs.readFileSync("base44/functions/nexWhatsAppCommerce/entry.ts","utf8");
  const start=src.indexOf("async function handleWebhook(");
  const stop=src.indexOf("async function handleInboxDrain(",start);
@@ -140,9 +140,11 @@ test("webhook enfileira sem chamar OpenAI e configuração da instância inclui 
  const safeQueue=webhook.slice(webhook.indexOf(" const queued=await enqueueWhatsApp"));
  assert.doesNotMatch(safeQueue,/runTurn\(/);
  assert.doesNotMatch(safeQueue,/\/send\/text/);
- const workflow=fs.readFileSync("base44/workflows/Lia - Responder apos silencio.jsonc","utf8");
- assert.match(workflow,/PT3S/);
- assert.match(workflow,/process_inbox/);
+ assert.match(webhook,/const outcome=await processWhatsAppInbox/);
+ assert.doesNotMatch(webhook,/invoke_backend_function/);
+ assert.equal(fs.existsSync("base44/workflows/Lia - Responder apos silencio.jsonc"),false);
+ const defaults=fs.readFileSync("base44/functions/nexWhatsAppCommerce/whatsappInboxModel.mjs","utf8");
+ assert.match(defaults,/WHATSAPP_QUIET_MS=3200/);
 });
 
 test("debounce and typing are automatic defaults; merchants do not see manual switches",()=>{
