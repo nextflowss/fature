@@ -68,6 +68,9 @@ export function agentStateSummary(ctx,stage,draft,extra={}){
   queued_count:(draft.queued_products||[]).length,
   fulfillment:draft.channel||"",
   district:draft.district||"",
+  street:trim(draft.street,120),
+  house_number:trim(draft.number,30),
+  zone_selected:Boolean(draft.zone_id),
   name:trim(draft.name,80),
   payment:draft.payment||"",
   missing_detail:nextMissingDetail(draft,ctx),
@@ -133,7 +136,10 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  const actualMissing=mentionedMissingFromCart(mentioned,state.draft);
  // When the customer says "faltou a coca", keep the tool-based architecture
  // but correct an incorrect LLM "chat/question" intent using catalog evidence.
- const forceAdd=customerClearlyOrders(message)&&actualMissing.length>0&&
+ const nounOrder=["product","cart","review"].includes(state.stage)&&mentioned.length>0&&
+  !/\b(nao|sem|tira|retira|remove|esquece)\b/.test(normalizeText(message))&&
+  !/\?|\b(quanto|preco|valor|tem|vende|saber|disponivel|qual e)\b/.test(normalizeText(message));
+ const forceAdd=(customerClearlyOrders(message)||nounOrder)&&actualMissing.length>0&&
   !["complement","complement_pair"].includes(state.stage);
  const pendingGroup=(ctx.groups||[]).find(g=>Array.isArray(g.product_ids)&&
   g.product_ids.map(String).includes(String(state.draft.pending?.product_id||""))&&colaVariant(g,message));
@@ -143,7 +149,7 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  const grounded=checkUserCheckoutTurn({previous:state,message,plan:{intent},ctx,mode});
  if(grounded.handled)return {...guardRequestedBeforeSubmit(grounded.result,ctx,mode),intent:"verified_checkout",applied_steps:0};
  state=grounded.previous;
- if((intent==="add_items"||forceAdd)&&customerClearlyOrders(message)){
+ if((intent==="add_items"||forceAdd)&&(customerClearlyOrders(message)||nounOrder)){
   const tracked=Array.isArray(state.draft.requested_product_ids)?state.draft.requested_product_ids:[];
   state.draft.requested_product_ids=[...new Set([...tracked,...mentioned.map(x=>String(x.product_id))])].slice(0,18);
  }
@@ -263,7 +269,7 @@ export function safeAgentReply(text,result,ctx){
   payment:/pagamento|pix|dinheiro|cart[aã]o/i,
   change:/troco/i,
   complement_pair:/leite|sabor/i,
-  complement:/sabor|op[cç][aã]o|recheio|tamanho|preparo|escolha/i
+  complement:/sabor|op[cç][aã]o|recheio|tamanho|preparo|escolha|coca|zero|normal/i
  };
  if(required[stage]&&!required[stage].test(source))return "";
  return source;
