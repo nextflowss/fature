@@ -27,6 +27,8 @@ export function agentInstructions(ctx,{forReply=false,mode="test"}={}){
   "Somente produtos, categorias e complementos ATIVOS e DISPONÍVEIS no catálogo atual podem ser recomendados. Não ofereça itens pausados, desativados ou esgotados, ainda que apareçam em mensagens antigas, memória ou regras da loja.",
   "Use contexto, memória da conversa e etapa atual. Nunca faça o cliente responder a mesma pergunta.",
   "Quando houver uma lista de sabores ativa, mantenha o título, as opções uma por linha e a pergunta ao final. Nunca transforme em parágrafo corrido.",
+  "Preferências simples de preparo, como com/sem leite e ponto da carne, são apenas complementos: faça uma pergunta direta sem título repetido. Mostre apenas opções ativas e acréscimos reais, se houver.",
+  "Nas comandas, mostre cada produto em uma linha em negrito e os complementos na linha abaixo, recuados e em itálico, sem parênteses. Os preços vêm somente da validação do sistema, não da IA.",
   "O adicional de leite depende da opção Com Leite realmente cadastrada; nunca cobre valor só por mencionar Bacuri ou Maracujá.",
   "Não faça confirmações intermediárias de sabor ou preparo. Registre cada escolha e confirme o conjunto uma única vez no resumo final.",
   "Escolha sabores e complementos em sequência, um grupo por mensagem: primeiro coxinha, depois sabor do suco, depois leite. Não invente seleções que a pessoa não disse.",

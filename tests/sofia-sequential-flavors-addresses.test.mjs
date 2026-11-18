@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {nextCommerceTurn,freshDraft,quoteDraft} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
+import {nextCommerceTurn,freshDraft,quoteDraft,presentGroup} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
 import {applyAgentAction} from "../base44/functions/nexWhatsAppCommerce/agentRuntime.mjs";
 import {
  customerProfileFromRows,selectSavedAddress,savedAddressQuestion,loadVerifiedCustomerProfile
@@ -42,8 +42,8 @@ test("coxinha -> suco -> leite sao tres perguntas sequenciais, sem opcoes pausad
  assert.doesNotMatch(r.reply,/Maracujá|Com leite|Sem leite/);
  r=go(r.stage,r.draft,"goiaba");
  assert.equal(r.stage,"complement");
- assert.match(r.reply,/Preparo de Suco Natural/);
- assert.match(r.reply,/Com leite ou sem leite/);
+ assert.equal(r.reply,"Com leite ou sem leite? 😊");
+ assert.doesNotMatch(r.reply,/Preparo de Suco Natural/);
  assert.doesNotMatch(r.reply,/Goiaba|Acerola|Frango/);
  r=go(r.stage,r.draft,"sem leite");
  assert.equal(r.stage,"cart");
@@ -52,6 +52,33 @@ test("coxinha -> suco -> leite sao tres perguntas sequenciais, sem opcoes pausad
  assert.deepEqual(r.draft.cart[1].selections.map(s=>s.option_ids[0]),["g","n"]);
  assert.equal(quoteDraft(r.draft,ctx).subtotal,15);
  assert.equal((q1.match(/\?/g)||[]).length,1);
+});
+test("pergunta de leite não repete título e informa acréscimo cadastrado",()=>{
+ const milk={
+  name:"Preparo de Sucos Naturais",active:true,min_select:1,max_select:1,
+  options:[{id:"a",name:"Com leite",active:true,price:2},
+   {id:"b",name:"Sem leite",active:true,price:0}]
+ };
+ const original=JSON.stringify(milk);
+ const question=presentGroup(milk,{use_emojis:false},"","Sucos Naturais");
+ assert.match(question,/^Com leite \(\+R\$\s?2,00\) ou sem leite\?$/);
+ assert.doesNotMatch(question,/Preparo de Sucos Naturais/);
+ assert.equal(JSON.stringify(milk),original);
+});
+
+test("ponto da carne: uma pergunta simples, opções reais, sem título e sem pausados",()=>{
+ const group={name:"Ponto da carne",min_select:1,max_select:1,active:true,
+  options:[{id:"a",name:"Mal passada",price:0,active:true},
+   {id:"b",name:"Ao ponto",price:0,active:true},
+   {id:"c",name:"Bem passada",price:0,active:true},
+   {id:"d",name:"Defumada",price:0,active:true,paused_until:"2099-01-01T00:00:00Z"}]
+ };
+ const question=presentGroup(group,{use_emojis:false},"","Hambúrguer");
+ assert.match(question,/^Qual é o ponto da carne\?/);
+ assert.match(question,/1\. \*Mal passada\*/);
+ assert.match(question,/2\. \*Ao ponto\*/);
+ assert.match(question,/3\. \*Bem passada\*/);
+ assert.doesNotMatch(question,/Defumada|\*Ponto da carne\*/);
 });
 test("respeita duas escolhas explicitas na mesma resposta sem repetir leite",()=>{
  let r=go("product",freshDraft(),"quero coxinha e suco");

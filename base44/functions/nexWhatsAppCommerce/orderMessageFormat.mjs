@@ -102,7 +102,7 @@ export function formatCustomerOrderMessage(order,{event,store={},estimate}={}){
   case "preparing":{
    const details=orderItemLines(order.items);
    const values=orderTotals(order,{breakdown:true});
-   const itemBlock=details.length?"*Resumo do pedido*\n"+details.join("\n"):"";
+   const itemBlock=details.length?"*Resumo do pedido*\n\n"+details.join("\n\n"):"";
    return message([
     "👨‍🍳 *PEDIDO ACEITO!*",code,itemBlock,
     nonempty([...values,address,payment,forecast]).join("\n"),

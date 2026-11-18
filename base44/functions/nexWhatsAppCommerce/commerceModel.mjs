@@ -197,9 +197,25 @@ export function presentGroup(group,profile={},hint="",productName=""){
  const flavor=/sabor/i.test(normalizeText(title)),milk=/leite/i.test(normalizeText(title));
  const product=String(productName||"").trim();
  const heading=flavor&&product?"Sabor de "+product:milk&&product?"Preparo de "+product:title;
- if(milk&&opts.length===2&&opts.some(o=>normalizeText(o.name)==="com leite")&&
-    opts.some(o=>normalizeText(o.name)==="sem leite"))
-  return "*"+heading+"*\n\nCom leite ou sem leite?"+(profile.use_emojis===false?"":" 😊");
+ const friendly=profile.use_emojis===false?"":" 😊";
+ // These are short preparation preferences, not another product/menu:
+ // ask one natural question without an extra group heading.
+ // Use actual options, not the merchant's group title: some stores call
+ // this group merely "Preparo de Sucos Naturais".
+ if(min===1&&max===1&&opts.length===2){
+  const withMilk=opts.find(o=>normalizeText(o.name)==="com leite");
+  const withoutMilk=opts.find(o=>normalizeText(o.name)==="sem leite");
+  if(withMilk&&withoutMilk){
+   const extra=Number(withMilk.price)>0?" (+"+money(withMilk.price)+")":"";
+   const withoutExtra=Number(withoutMilk.price)>0?" (+"+money(withoutMilk.price)+")":"";
+   return "Com leite"+extra+" ou sem leite"+withoutExtra+"?"+friendly;
+  }
+ }
+ const point=/\b(ponto(?: da| de| do)? (?:carne|hamburguer|hamburger|burger|bife)|grau de cozimento|cozimento da carne)\b/.test(normalizeText(title));
+ if(point&&min===1&&max===1){
+  const choices=opts.map(show);
+  return "Qual é o ponto da carne?\n"+choices.map((value,index)=>(index+1)+". "+value).join("\n")+friendly;
+ }
  const text=opts.map((o,index)=>(index+1)+". "+show(o)).join("\n");
  const closing=milk?"Com leite ou sem leite?":flavor?"Qual sabor você prefere?":
   min===0?"Quer algum adicional? Se não, responda *sem extras*.": "Qual opção você prefere?";
@@ -224,8 +240,8 @@ function quote(draft,ctx){
 export function quoteDraft(draft,ctx){return quote(draft,ctx);}
 function cartText(draft,ctx){
  const q=quote(draft,ctx);
- return line([q.items.map(item=>compactItemLine(item,{bullet:true,separator:" — "})).join("\n"),
-  "*Subtotal:* "+money(q.subtotal)]);
+ return q.items.map(item=>compactItemLine(item,{bullet:true,separator:" — "})).join("\n\n")+
+  "\n\n*Subtotal:* "+money(q.subtotal);
 }
 function findZone(text,zones){
  return matchRegisteredDeliveryZone(text,zones);
@@ -313,7 +329,7 @@ function parseAddress(text){
 }
 export function presentReview(draft,ctx){
  const q=quote(draft,ctx);
- const details=orderItemLines(q.items).join("\n");
+ const details=orderItemLines(q.items).join("\n\n");
  const address=draft.channel==="delivery"?
   orderDeliveryAddress({
    address_street:draft.street,
