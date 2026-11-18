@@ -154,5 +154,5 @@ test("debounce and typing are automatic defaults; merchants do not see manual sw
  assert.doesNotMatch(ui,/Ativar espera inteligente|Habilitar detecção de digitação/);
  const manager=fs.readFileSync("base44/functions/manageNexWhatsApp/entry.ts","utf8");
  assert.match(manager,/debounceEnabled:conn\?\.debounce_enabled!==false/);
- assert.match(manager,/webhook_state.*webhookReady/);
+ assert.match(manager,/const webhookReady=verifiedWebhook\(matched\)/);
 });
