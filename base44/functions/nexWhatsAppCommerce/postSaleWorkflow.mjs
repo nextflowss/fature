@@ -142,12 +142,13 @@ async function confirmPostSale({svc,ctx,org,phone,pending,message}){
   "✅ A "+identifier(order)+" foi *cancelada* e a loja verá a atualização no sistema.":
   "✅ Atualizei a "+identifier(order)+" para *"+(patch.fulfillment_type==="pickup"?"retirada":"entrega")+"*!\n💰 Novo total: *"+money(patch.total)+"*. 😊",null);
 }
-export async function processPostSale({svc,ctx,org,phone,message,previous,verifiedOrders,mode="live"}){
+export async function processPostSale({svc,ctx,org,phone,message,previous,verifiedOrders,mode="live",allowMutation=false}){
  if(!phone)return null;
  const draft=previous?.draft||{};
  const pending=draft.post_sale_pending;
  if(pending){
   if(mode!=="live")return response(draft,"🧪 Modo teste: não alterei nenhum pedido real.",null);
+  if(checkoutApproval(message)&&!allowMutation)return response(draft,"Vou manter sua comanda como está. Confira primeiro o resumo da alteração enviado no WhatsApp e depois responda *CONFIRMAR*. 😊",pending);
   if(pending.action==="switch_delivery"&&!pending.total){
    const state=givenAddress(message,pending,ctx);
    if(!state.district)return response(draft,"Em qual *bairro* será a entrega? 🛵",state);
