@@ -48,7 +48,7 @@ const finish=async(svc,claimed,status,error="")=>{
 // runBatch and deliver are injected by the authenticated webhook handler;
 // only runBatch may touch cart/checkout, and deliver is the sole WA sender.
 export async function drainWhatsAppInbox(svc,{organizationId,contactKey,runBatch,deliver,
- maxWorkerWaitMs=18000}={}){
+ maxWorkerWaitMs=18000,followupRound=0}={}){
  if(!organizationId||!contactKey||typeof runBatch!=="function"||typeof deliver!=="function")
   fail("INBOX_WORKER_INVALID");
  const scope=subject(organizationId,contactKey);
@@ -99,6 +99,11 @@ export async function drainWhatsAppInbox(svc,{organizationId,contactKey,runBatch
   // arrives while we generate the final receipt.
   if(suppress&&!answer?.createdOrder){
    await finish(svc,claimed,"processed");
+   // If the new-message workflow already woke while this worker held the
+   // contact lock, let this worker drain the newer burst itself. Bounded.
+   if(followupRound<2)return drainWhatsAppInbox(svc,{
+    organizationId,contactKey,runBatch,deliver,maxWorkerWaitMs,followupRound:followupRound+1
+   });
    return {status:"superseded",pending:pendingOnly(after).length};
   }
   await deliver(answer,lastId,latest);
