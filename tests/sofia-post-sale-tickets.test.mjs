@@ -68,7 +68,10 @@ test("post-sale: changing delivery to pickup only after customer confirmation",a
  assert.equal(proposal.result.stage,"post_sale_confirm");
  assert.match(proposal.result.reply,/R\$\s?17,00/);
  assert.equal(calls,0);
- const verified=await processPostSale({...args,message:"confirmar",previous:{stage:"post_sale_confirm",draft:proposal.result.draft}});
+ const premature=await processPostSale({...args,message:"confirmar",previous:{stage:"post_sale_confirm",draft:proposal.result.draft}});
+ assert.match(premature.result.reply,/confira primeiro/i);
+ assert.equal(calls,0);
+ const verified=await processPostSale({...args,message:"confirmar",allowMutation:true,previous:{stage:"post_sale_confirm",draft:proposal.result.draft}});
  assert.match(verified.result.reply,/atualizei/i);
  assert.equal(calls,1);
  assert.equal(value.fulfillment_type,"pickup");
