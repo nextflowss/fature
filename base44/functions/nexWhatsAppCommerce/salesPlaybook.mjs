@@ -1,6 +1,7 @@
 // Safe, catalog-driven selling helpers shared by the WhatsApp and preview flows.
 // A suggestion is a real Product; never turn a complementary "upsell" option
 // into an invented line item. No orders or prices are mutated here.
+import {formatCustomerOrderMessage} from "./orderMessageFormat.mjs";
 const normalized=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
 const money=value=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 const classOf=(product,categories)=>{
@@ -127,25 +128,26 @@ export function parseFlavorMilk(text,groups,existingSelections=[]){
 }
 export function confirmedOrderMessage(draft,ctx,created){
  const quote=ctx.quote(draft,ctx);
- const preparing=created?.status==="preparing";
- const total=Number(created?.total);
- const finalTotal=Number.isFinite(total)&&total>=0?total:quote.total;
- const identifier=String(created?.order_number||created?.order_id||"").slice(-10);
- const ticket=Number(created?.ticket_number);
- const channel=draft.channel==="delivery"?
-  "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district:
-  "🏪 *Retirada:* na loja"+(ctx.store?.address_street?", "+ctx.store.address_street+", "+(ctx.store.address_number||""):"");
- return [
-  preparing?"✅ *Pedido aceito e em preparação!*":"✅ *Pedido registrado com sucesso!*",
-  Number.isSafeInteger(ticket)&&ticket>0?"🎫 *Senha "+ticket+"*":"",
-  "🧾 Comanda #"+identifier,
-  "",
-  "💰 *Total: "+money(finalTotal)+"*",
-  "💳 "+draft.payment+": "+(draft.payment==="Dinheiro"?"a pagar na entrega/retirada":"pagamento ainda não confirmado"),
-  channel,
-  created?.estimated_delivery_time?"🕒 *Previsão informada:* "+String(created.estimated_delivery_time).slice(0,60):"",
-  preparing?"🍽️ A loja aceitou seu pedido.":"⏳ Aguardando aceite da loja.",
-  "",
-  "Vou avisar quando o status mudar! 😊"
- ].filter(Boolean).join("\n").trim();
+ const verifiedTotal=created?.total===null||created?.total===undefined?NaN:Number(created.total);
+ const order={
+  id:created?.order_number||created?.order_id,
+  ticket_number:created?.ticket_number,
+  customer_name:draft.name,
+  fulfillment_type:draft.channel,
+  address_street:draft.street,
+  address_number:draft.number,
+  address_district:draft.district,
+  address_reference:draft.reference,
+  payment_method:draft.payment,
+  payment_status:"pending", // createNativeOrder persists this until a verified payment update.
+  items:quote.items,
+  subtotal:quote.subtotal,
+  delivery_fee:quote.fee,
+  total:Number.isFinite(verifiedTotal)&&verifiedTotal>=0?verifiedTotal:quote.total
+ };
+ return formatCustomerOrderMessage(order,{
+  event:created?.status==="preparing"?"accepted":"registered",
+  store:ctx.store,
+  estimate:created?.estimated_delivery_time
+ });
 }

@@ -1,25 +1,10 @@
 // Transactional WhatsApp notices only after an order's persisted status changes.
 // The order ID remains authoritative; a daily ticket is customer-facing display.
 import {canonicalBrazilianPhone} from "./orderLookup.mjs";
-const fmt=o=>{
- const ticket=Number(o?.ticket_number);
- const publicId=Number.isSafeInteger(ticket)&&ticket>0?"*Senha "+ticket+"*":"*Comanda #"+String(o.id||"").slice(-6).toUpperCase()+"*";
- return publicId;
-};
-export function orderStatusNotice(order){
+import {formatCustomerOrderMessage} from "./orderMessageFormat.mjs";
+export function orderStatusNotice(order,store={}){
  if(!order||!canonicalBrazilianPhone(order.customer_phone))return "";
- const id=fmt(order),type=order.fulfillment_type;
- switch(order.status){
-  case "preparing":return "✅ "+id+" aceita pela loja!\nSeu pedido entrou em preparação. 😊";
-  case "ready":return type==="pickup"?
-   "🛍️ "+id+" está pronta!\nVocê já pode retirar na loja. 😊":
-   "🍽️ "+id+" está pronta!\nAguardando saída para entrega.";
-  case "out_for_delivery":return type==="delivery"?
-   "🛵 "+id+" saiu para entrega!\nSeu pedido está a caminho. 😊":"";
-  case "completed":return "✅ "+id+" foi concluída.\nObrigada pela preferência! 😊";
-  case "cancelled":return "❌ "+id+" foi cancelada no sistema.\nSe precisar de ajuda, fale com a loja.";
-  default:return "";
- }
+ return formatCustomerOrderMessage(order,{event:order.status,store});
 }
 export function statusNotificationEligible(order,status){
  return Boolean(order&&order.status===status&&order.payment_status!=="invalid"&&

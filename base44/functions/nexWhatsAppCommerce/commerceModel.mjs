@@ -12,6 +12,7 @@ import {declineExtraItems,finishCartIntent} from "./salesConversationSkill.mjs";
 import {warmReply} from "./conversationVoice.mjs";
 import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
 import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair,flavorMilkPrompt,parseFlavorMilk} from "./salesPlaybook.mjs";
+import {orderItemLines,orderDeliveryAddress} from "./orderMessageFormat.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 export const normalizeText = value => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
@@ -286,23 +287,26 @@ function parseAddress(text){
 }
 export function presentReview(draft,ctx){
  const q=quote(draft,ctx);
- const details=q.items.map(item=>{
-  const options=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
-  return "• *"+item.quantity+"x "+item.name+"*"+(options.length?"\n  "+options.join(", "):"")+" — "+money(item.total);
- }).join("\n");
+ const details=orderItemLines(q.items).join("\n");
  const address=draft.channel==="delivery"?
-  "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
-  "🏪 *Retirada:* na loja";
+  orderDeliveryAddress({
+   address_street:draft.street,
+   address_number:draft.number,
+   address_district:draft.district,
+   address_reference:draft.reference
+  }):"Retirada: na loja";
  return [
-  "🧾 *Confira seu pedido*",details,"",
-  "*Subtotal:* "+money(q.subtotal),
-  ...(draft.channel==="delivery"?["*Entrega:* "+(q.fee===null?"a confirmar":money(q.fee))]:[]),
+  "🧾 *Confira seu pedido*","",
+  details,"",
+  "Itens: "+money(q.subtotal)+(draft.channel==="delivery"?
+   " | Entrega: "+(q.fee===null?"a confirmar":money(q.fee)):""),
   "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*","",
-  address,"👤 *Nome:* "+draft.name,"💳 *Pagamento:* "+(draft.payment||"a confirmar"),
-  draft.payment==="Dinheiro"&&draft.change_for?"Troco para "+money(draft.change_for)+(q.total===null?"":" (troco: "+money(draft.change_for-q.total)+")"):"",
+  address,"Nome: "+draft.name,"Pagamento: "+(draft.payment||"a confirmar"),
+  ...(draft.payment==="Dinheiro"&&draft.change_for?
+   ["Troco para "+money(draft.change_for)+(q.total===null?"":" (troco: "+money(draft.change_for-q.total)+")")]:[]),
   "",q.total===null?"Preciso confirmar a taxa de entrega antes de registrar.":
-   "*Tudo certinho?* 😊 Responda *CONFIRMAR* para concluir."
- ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
+   "Tudo certinho? Responda *CONFIRMAR* para concluir. 😊"
+ ].filter(line=>line!==undefined&&line!==null).join("\n").trim();
 }
 
 export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="test"){
