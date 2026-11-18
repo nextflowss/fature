@@ -2,9 +2,10 @@
 // Never infer a payment, customer identity or order status from model output.
 import {nextCommerceTurn,presentReview,paymentOptions} from "./commerceModel.mjs";
 import {extractCheckoutBundle,extractAddressFragments} from "./checkoutFacts.mjs";
+import {effectiveChannels} from "./availabilityRules.mjs";
 import {useStoredDeliveryAddress,selectSavedAddress,savedAddressQuestion,wantsSavedAddress,refusesSavedAddress} from "./customerContext.mjs";
 import {
- checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText,isPlausibleName
+ checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText,isPlausibleName,explicitFulfillmentChoice,cashTenderAmount
 } from "./checkoutConversationPolicy.mjs";
 const clean=s=>String(s||"").trim().slice(0,120);
 const validMethods=(ctx,mode)=>{
@@ -56,13 +57,47 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  const stage=previous.stage||"start";
  const d=repairRememberedCheckout(previous.draft||{},ctx,mode);
  const methods=validMethods(ctx,mode);
+ // A previously saved address NEVER establishes delivery as the current
+ // fulfillment method. Only the customer's own explicit utterance can select
+ // or change that method, even during review.
+ const requestedChannel=explicitFulfillmentChoice(original);
+ if(requestedChannel&&Array.isArray(d.cart)&&d.cart.length&&
+  ["cart","upsell","channel","zone","district","address","name","payment","change","review"].includes(stage)){
+  const open=effectiveChannels(ctx.store||{});
+  if(!open[requestedChannel])return {handled:true,result:result(stage,d,
+   requestedChannel==="pickup"?"A retirada não está disponível neste momento.":"A entrega não está disponível neste momento.")};
+  const changed=d.channel!==requestedChannel;
+  d.channel=requestedChannel;
+  d.checkout_started=true;
+  d.preferred_channel="";
+  if(changed){
+   // Force a fresh review/request key after a material checkout change.
+   d.request_id="";
+   d.zone_id="";d.district="";d.street="";d.number="";d.reference="";
+   d.selected_address_key="";d.saved_address_offered=false;d.awaiting_saved_address=false;
+  }
+  // A previous cash tender is retained and the quote is recalculated. If the
+  // new total exceeds the tender, request a new amount before review.
+  if(d.payment==="Dinheiro"&&d.cash_change_answered===true&&
+    Number(d.change_for)>0){
+   try{
+    const priced=quoteDraft(d,ctx);
+    if(priced.total!==null&&Number(d.change_for)<priced.total){
+     d.change_for=0;d.cash_change_answered=false;
+    }
+   }catch{d.change_for=0;d.cash_change_answered=false;}
+  }
+  return {handled:true,result:checkoutContinuation(d,ctx,mode)};
+ }
  // Even if the LLM calls the utterance "chat", a reply to the troco
  // question must finish the checkout rather than looping on payment.
  if(stage==="change"&&d.payment==="Dinheiro"){
   const normalized=original.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const tender=cashTenderAmount(original);
   if(/^(nao|n|sem troco|nao precisa|nao quero|nao obrigado|nao obrigada)$/.test(normalized)||
-    /^\d{1,6}(?:[.,]\d{1,2})?(?:\s*(?:reais|r\$))?$/.test(normalized)){
-   return {handled:true,result:nextCommerceTurn({stage,draft:d},original,ctx,mode)};
+    tender!==null){
+   const toEngine=tender===null?original:String(tender).replace(".",",");
+   return {handled:true,result:nextCommerceTurn({stage,draft:d},toEngine,ctx,mode)};
   }
  }
  if(d.channel==="delivery"&&["zone","district","address","name"].includes(stage)&&
