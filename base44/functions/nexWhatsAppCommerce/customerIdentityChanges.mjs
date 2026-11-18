@@ -55,7 +55,7 @@ async function claimNewPhone(svc,org,phone,code,stage,draft,mode){
  const claimed=await svc.CustomerPhoneChange.updateMany({
   id:ticket.id,organization_id:org,status:"awaiting_new",attempts:Number(ticket.attempts||0),
   ...(ticket.updated_date?{updated_date:ticket.updated_date}:{})
- },{$set:{status:"completed",completed_at:new Date().toISOString()}});
+ },{$set:{status:"verifying"}});
  if(claimed?.updated!==1)return result(stage,draft,"Este código já foi utilizado ou expirou.");
  const updated=await svc.Customer.updateMany({
   id:customer.id,organization_id:org,phone:customer.phone
@@ -66,6 +66,9 @@ async function claimNewPhone(svc,org,phone,code,stage,draft,mode){
   organization_id:org,contact_phone:canonicalBrazilianPhone(ticket.old_phone),
   customer_id:customer.id
  },{$set:{contact_phone:phone}});
+ await svc.CustomerPhoneChange.updateMany({
+  id:ticket.id,organization_id:org,status:"verifying"
+ },{$set:{status:"completed",completed_at:new Date().toISOString()}});
  return result(stage,draft,"Novo WhatsApp confirmado e associado ao seu cadastro! 😊");
 }
 export async function handleCustomerIdentityMessage({svc,organizationId,phone,message,stage,draft,mode="test"}){
