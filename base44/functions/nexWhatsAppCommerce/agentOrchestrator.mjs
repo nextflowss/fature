@@ -5,6 +5,7 @@ import {LIA_SALES_CONVERSATION_SKILL} from "./salesConversationSkill.mjs";
 import {publicCatalog,freshDraft} from "./commerceModel.mjs";
 import {applyAgentAction,agentStateSummary,safeAgentReply} from "./agentRuntime.mjs";
 import {postSaleIntent,isUnfinishedCart} from "./postSaleSupport.mjs";
+import {productOrFeeQuestion,publicCatalog} from "./commerceModel.mjs";
 import {requestAgentToolPlan,requestAgentNaturalReply} from "./openaiAgentClient.mjs";
 import {hasApiKey,configuredModel} from "./openaiClient.mjs";
 const clip=(value,len=250)=>String(value||"").trim().slice(0,len);
@@ -66,6 +67,13 @@ export function agentUnavailableMessage(ctx,code){
 export async function runAgentTurn({ctx,previous={},message="",mode="test",key,model,resolveOrderStatus,fetchImpl=fetch}){
  const stage=previous.stage||"start",draft=previous.draft||freshDraft();
  const history=keepHistory(draft.agent_history);
+ const t=String(message||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ const factual=/^(?:quanto|qual|quais|tem |voces tem|voce tem|ainda tem|vende |aceita |que horas|horario)/.test(t)||
+  (/[?]$/.test(t)&&/\b(custa|preco|valor|frete|taxa|pix|cartao|dinheiro|horario)\b/.test(t));
+ if(factual){
+  const answer=productOrFeeQuestion(message,{...ctx,products:publicCatalog(ctx.products||[],ctx.categories||[])});
+  if(answer)return {result:{stage,draft,shouldCreate:false,reply:answer},engine:"agent_tool",action:"verified_catalog_question"};
+ }
  const support=postSaleIntent(message);
  if(support&&typeof resolveOrderStatus==="function"){
   if(isUnfinishedCart(stage,draft)&&support==="cancel_request"){
