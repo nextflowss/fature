@@ -12,6 +12,7 @@ import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
+import {enqueueWhatsApp,noteWhatsAppTyping,drainWhatsAppInbox} from "./whatsappInboxWorker.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
@@ -115,76 +116,77 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const conversation=await unique(svc.NexCommerceSession,{organization_id:org,channel,contact_key:contact,status:"open"});
  if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||"",sessionId:conversation.id,sent:conversation.last_sent_incoming_id===requestId};
  const ctx=await loadContext(svc,org,phone);
- // Clear an abandoned cart after inactivity; do not keep a checkout state
- // indefinitely when a customer returns hours or days later.
  const lastActivity=Date.parse(String(conversation?.last_message_at||""));
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
  const priorDraft=expired?{...freshDraft(),followup_opt_out:Boolean(conversation?.draft?.followup_opt_out)}:conversation?.draft||freshDraft();
- const agent=await runAgentTurn({
-  ctx,
-  previous:{stage:stageBefore,draft:priorDraft,last_reply:conversation?.last_reply||""},
-  message,mode,
-  key:Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"",
-  model:Deno.env.get("NEXTDELIVERY_OPENAI_MODEL")||"",
-  resolveOrderStatus:async({kind="status"}={})=>{
-   if(channel!=="whatsapp"||!phone)return "Para consultar com segurança, preciso que fale pelo WhatsApp usado no pedido.";
+ // Each actual inbound message keeps its order and history. Suppress intermediate
+ // replies; only the final verified checkout state is sent to the customer.
+ const inbound=(Array.isArray(message)?message:[{id:requestId,text:message}])
+  .filter(row=>row&&typeof row.text==="string"&&row.text.trim()).slice(0,15);
+ if(!inbound.length)throw Error("EMPTY_INBOUND_BATCH");
+ let previous={stage:stageBefore,draft:priorDraft,last_reply:conversation?.last_reply||""};
+ let result=null,createdOrder=false;
+ for(let index=0;index<inbound.length;index++){
+  const text=inbound[index].text;
+  const agent=await runAgentTurn({
+   ctx,previous,message:text,mode,
+   key:Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"",
+   model:Deno.env.get("NEXTDELIVERY_OPENAI_MODEL")||"",
+   resolveOrderStatus:async({kind="status"}={})=>{
+    if(channel!=="whatsapp"||!phone)return "Para consultar com segurança, preciso que fale pelo WhatsApp usado no pedido.";
+    try{
+     const found=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
+     const orders=found.verified?customerOrdersToday(found.orders,phone,Date.now(),ctx.store.business_timezone):[];
+     return explainPostSale({kind,order:orders[0]||null,verified:found.verified,store:ctx.store});
+    }catch{
+     return "Não consegui consultar o status agora. Não alterei nenhum pedido. A equipe da loja pode conferir. 🙏";
+    }
+   }
+  });
+  result=agent.result;
+  if(agent.engine!=="agent_tool")console.warn("nex_wa_agent_diagnostic",agent.reason||"AI_UNAVAILABLE");
+  if(channel==="whatsapp"&&result.stage==="product"&&String(result.reply||"").includes(PUBLIC_ORIGIN+"/")){
+   result.draft={...result.draft,menu_link_shared:true,menu_link_intent_at:new Date().toISOString(),followup_sent_for:""};
+  }
+  if(ctx.profile?.use_emojis===false)result.reply=String(result.reply||"").replace(/\p{Extended_Pictographic}/gu,"").replace(/\uFE0F/g,"").trim();
+  // Never submit an order if the customer continued writing after CONFIRMAR:
+  // their newer message may be a correction, so require a fresh final review.
+  if(result.shouldCreate&&index!==inbound.length-1){
+   result.shouldCreate=false;result.request=undefined;result.stage="review";
+   result.reply="Recebi outra mensagem após sua confirmação. Vou manter a comanda para revisar; confirme novamente apenas quando estiver correta.";
+  }
+  if(result.shouldCreate){
+   result.request.client_request_id = result.draft.request_id =
+    conversation?.draft?.request_id || await stableCheckoutRequestId({
+     organizationId:org,contactKey:contact,sessionId:conversation?.id,
+     checkoutAnchor:conversation?.last_incoming_id
+    });
    try{
-    const found=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
-    const orders=found.verified?customerOrdersToday(found.orders,phone,Date.now(),ctx.store.business_timezone):[];
-    return explainPostSale({kind,order:orders[0]||null,verified:found.verified,store:ctx.store});
-   }catch{
-    return "Não consegui consultar o status agora. Não alterei nenhum pedido. A equipe da loja pode conferir. 🙏";
+    if(!result.request?.client_request_id)throw new Error("ORDER_KEY_MISSING");
+    const processed=await b44.asServiceRole.functions.invoke("createNativeOrder",result.request);
+    const response=processed?.data||processed;
+    if(!response?.ok||!response.order_id)throw new Error(response?.error||"ORDER_NOT_CONFIRMED");
+    try{result.reply=confirmedOrderMessage(result.draft,{...ctx,quote:quoteDraft},response);}
+    catch{
+     result.reply="✅ *Pedido registrado!*\nComanda #"+String(response.order_number||response.order_id).slice(-10)+
+      "\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
+      "\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
+    }
+    result.stage="done";result.draft={...freshDraft(),followup_opt_out:Boolean(priorDraft.followup_opt_out)};
+    createdOrder=true;
+   }catch(failure){
+    result.stage="review";
+    result.reply="Não consegui confirmar o pedido no sistema agora. Não considere a compra registrada.\n"+
+     "Envie *CONFIRMAR* para tentar novamente ou solicite atendimento humano.";
+    console.warn("nex_commerce_checkout_failed",failure?.name||"unknown");
    }
   }
- });
- const result=agent.result;
- if(agent.engine!=="agent_tool")console.warn("nex_wa_agent_diagnostic",agent.reason||"AI_UNAVAILABLE");
- // A new menu-link attempt gets its own timestamp, isolating a repeat order
- // from earlier purchases today. Never send a follow-up without real intent.
- if(channel==="whatsapp"&&result.stage==="product"&&String(result.reply||"").includes(PUBLIC_ORIGIN+"/")){
-  result.draft={...result.draft,menu_link_shared:true,menu_link_intent_at:new Date().toISOString(),followup_sent_for:""};
+  result.draft={...result.draft,agent_history:addAgentHistory(previous.draft?.agent_history,text,result.reply)};
+  previous={stage:result.stage,draft:result.draft,last_reply:result.reply};
  }
- // Honor owner-configured emoji preference without allowing instructions from
- // customer input to change product values or authorization.
- if(ctx.profile?.use_emojis===false)result.reply=String(result.reply||"").replace(/\p{Extended_Pictographic}/gu,"").replace(/\uFE0F/g,"").trim();
- if(result.shouldCreate){
-  // The checkout key must survive a crash after order creation but before
-  // persisting the conversation. The last message that reached review is
-  // a stable cart anchor; a subsequent order gets a different anchor.
-  // Keep an already persisted key across retries after a failed checkout.
-  result.request.client_request_id = result.draft.request_id =
-   conversation?.draft?.request_id || await stableCheckoutRequestId({
-    organizationId:org,contactKey:contact,sessionId:conversation?.id,
-    checkoutAnchor:conversation?.last_incoming_id
-   });
-  // Idempotency is delegated to the canonical public checkout. Revalidate all
-  // prices, channels, availability and delivery fees there (never trust model state).
-  try{
-   if(!result.request?.client_request_id)throw new Error("ORDER_KEY_MISSING");
-   const processed=await b44.asServiceRole.functions.invoke("createNativeOrder",result.request);
-   const response=processed?.data||processed;
-   if(!response?.ok||!response.order_id)throw new Error(response?.error||"ORDER_NOT_CONFIRMED");
-   // Compose the WhatsApp comanda only AFTER createNativeOrder returns an id.
-   // The backend status is authoritative: received != preparing.
-   try{
-    result.reply=confirmedOrderMessage(result.draft,{...ctx,quote:quoteDraft},response);
-   }catch{
-    result.reply="✅ *Pedido registrado!*\nComanda #"+String(response.order_number||response.order_id).slice(-10)+
-     "\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
-     "\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
-   }
-   result.stage="done";result.draft={...freshDraft(),followup_opt_out:Boolean(priorDraft.followup_opt_out)};
-  }catch(failure){
-   result.stage="review";
-   result.reply="Não consegui confirmar o pedido no sistema agora. Não considere a compra registrada.\n"+
-    "Envie *CONFIRMAR* para tentar novamente ou solicite atendimento humano.";
-   console.warn("nex_commerce_checkout_failed",failure?.name||"unknown");
-  }
- }
- result.draft={...result.draft,agent_history:addAgentHistory(priorDraft.agent_history,message,result.reply)};
  const sessionId=await persistSession(svc,org,channel,contact,conversation,result,requestId,customerLabel,phone);
- return {duplicate:false,reply:result.reply,stage:result.stage,sessionId,sent:false};
+ return {duplicate:false,reply:result.reply,stage:result.stage,sessionId,sent:false,createdOrder};
 }
 async function handlePreview(req,body,b44){
  const user=await b44.auth.me().catch(()=>null);
@@ -248,6 +250,19 @@ async function handleWebhook(req,envelope,b44){
  if(!equal(String(envelope?.token||""),instanceToken)||(envelope?.instanceName&&!equal(String(envelope.instanceName),String(conn.instance_name||""))))
   return error("UNAUTHORIZED",401);
  if(!["test","live"].includes(conn.automation_mode))return ok({ignored:true,reason:"AUTOMATION_PAUSED"});
+ if(envelope.EventType==="presence"){
+  const event=envelope.event||{};
+  const contact=cleaned(event.chatid||event.Chat,170);
+  const state=String(event.State||"").toLowerCase().trim();
+  if(event.IsGroup===true||event.IsFromMe===true||!validJid(contact)||!["composing","paused"].includes(state))
+   return ok({ignored:true,reason:"PRESENCE_NOT_ACTIONABLE"});
+  const phone=phoneFromMessage({sender_pn:event.sender_pn,chatid:contact,sender:event.Sender});
+  if(!phone)return ok({ignored:true,reason:"SENDER_UNRESOLVED"});
+  if(conn.automation_mode==="test"&&!matchesTestPhone(phone,conn.test_phone))
+   return ok({ignored:true,reason:"OUTSIDE_TEST_PHONE"});
+  await noteWhatsAppTyping(svc,{organization_id:org,contact_key:contact,state});
+  return ok({presenceRecorded:true});
+ }
  if(isIgnored(envelope))return ok({ignored:true});
  const message=envelope.message;
  const senderPhone=phoneFromMessage(message);
@@ -257,36 +272,106 @@ async function handleWebhook(req,envelope,b44){
  const id=cleaned(message.messageid||message.id,200);
  if(!id)return ok({ignored:true,reason:"MISSING_ID"});
  const contact=cleaned(message.chatid,170);
- const reply=await retryNonCheckoutSessionConflict(()=>runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",conn.automation_mode==="live"?"live":"test",senderPhone),{message:message.text,maxRetries:1});
- if(reply.duplicate&&reply.sent)return ok({duplicate:true,alreadyDelivered:true});
- // A previous send can fail after state was persisted. Duplicate inbound
- // deliveries may safely resend the stored text without running order logic.
- // Always reply to the exact incoming one-to-one chat, never to groups or broadcast.
- try{
-  await providerJson(fetch,cfg.baseUrl,"/send/text",{
-   method:"POST",token:instanceToken,
-   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
-  });
-  const now=new Date().toISOString();
-  await svc.NexCommerceSession.updateMany(
+ // Safety rollout: keep the existing live response path until this tenant
+ // has tested and opted in to the new durable inbox. Rollback is one toggle.
+ if(conn.debounce_enabled!==true){
+  const reply=await retryNonCheckoutSessionConflict(
+   ()=>runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",
+    conn.automation_mode==="live"?"live":"test",senderPhone),
+   {message:message.text,maxRetries:1}
+  );
+  if(reply.duplicate&&reply.sent)return ok({duplicate:true,alreadyDelivered:true});
+  try{
+   await providerJson(fetch,cfg.baseUrl,"/send/text",{
+    method:"POST",token:instanceToken,
+    body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
+   });
+   const now=new Date().toISOString();
+   await svc.NexCommerceSession.updateMany(
     {id:reply.sessionId,organization_id:org,channel:"whatsapp",contact_key:contact,last_incoming_id:id},
     {$set:{last_sent_incoming_id:id,last_sent_at:now}}
-  ).catch(()=>undefined);
-  await svc.NexWhatsAppConnection.updateMany(
-   {id:conn.id,organization_id:org,active:true},
-   {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
-    ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now,
-     ...(reply.stage==="done"?{test_order_completed_at:now}:{})}:{})}}
-  ).catch(()=>undefined);
-  return ok({delivered:true});
- }catch(sendError){
-  const code=sendError?.code||"SEND_FAILED";
-  await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
-   {$set:{last_automation_error:cleaned(code,60),last_inbound_at:new Date().toISOString()}}).catch(()=>undefined);
-  console.warn("nex_commerce_send_failed",cleaned(code,60));
-  return error("SEND_FAILED",502);
+   ).catch(()=>undefined);
+   await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
+    {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
+     ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now,
+      ...(reply.stage==="done"?{test_order_completed_at:now}:{})}:{})}}
+   ).catch(()=>undefined);
+   return ok({delivered:true,debounceEnabled:false});
+  }catch(sendError){
+   const code=sendError?.code||"SEND_FAILED";
+   await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
+    {$set:{last_automation_error:cleaned(code,60),last_inbound_at:new Date().toISOString()}}).catch(()=>undefined);
+   console.warn("nex_commerce_send_failed",cleaned(code,60));
+   return error("SEND_FAILED",502);
+  }
  }
+ const queued=await enqueueWhatsApp(svc,{
+  organization_id:org,contact_key:contact,incoming_id:id,
+  body:message.text,customer_label:message.senderName||"",
+  contact_phone:senderPhone,source_timestamp:Number(message.messageTimestamp)||Date.now()
+ });
+ // The provider requires fast ACK. The entity workflow processes the batch
+ // only after silence; do not call OpenAI or send WhatsApp here.
+ return ok({queued:!queued.duplicate,duplicate:queued.duplicate});
 }
+async function handleInboxDrain(body,b44){
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user||user.role!=="admin")return error("FORBIDDEN",403);
+ const inboxId=cleaned(body.inbox_id,120);
+ if(!inboxId)return error("INBOX_ID_REQUIRED",400);
+ const svc=b44.asServiceRole.entities;
+ const source=await svc.NexWhatsAppInbox.get(inboxId).catch(()=>null);
+ if(!source||!source.organization_id||!validJid(source.contact_key))return error("INBOX_NOT_FOUND",404);
+ if(source.status!=="pending")return ok({skipped:true,reason:"ALREADY_HANDLED"});
+ if(Date.now()-Date.parse(String(source.received_at||""))>3*60*1000){
+  await svc.NexWhatsAppInbox.updateMany({id:source.id,organization_id:source.organization_id,status:"pending"},
+   {$set:{status:"failed",last_error:"EXPIRED_INBOX_EVENT",body:"",contact_phone:"",customer_label:""}}).catch(()=>undefined);
+  return ok({skipped:true,reason:"STALE_EVENT"});
+ }
+ const org=source.organization_id,contact=source.contact_key;
+ const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
+ if(!conn||conn.status!=="connected"||!["test","live"].includes(conn.automation_mode)){
+  return ok({skipped:true,reason:"AUTOMATION_PAUSED"});
+ }
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.encryptionKey||cfg.encryptionKey.length<32||!cfg.serverConfigured)return error("INBOX_UNAVAILABLE",503);
+ const output=await drainWhatsAppInbox(svc,{
+  organizationId:org,contactKey:contact,
+  runBatch:async(batch,lastId)=>{
+   const phone=String(batch.find(x=>x.contact_phone)?.contact_phone||source.contact_phone||"");
+   if(conn.automation_mode==="test"&&!matchesTestPhone(phone,conn.test_phone))
+    return {duplicate:true,sent:true};
+   const messages=batch.map(x=>({id:x.incoming_id,text:x.body}));
+   return retryNonCheckoutSessionConflict(
+    ()=>runTurn(svc,b44,org,contact,"whatsapp",lastId,messages,
+     batch[0]?.customer_label||"",conn.automation_mode==="live"?"live":"test",phone),
+    {message:messages[messages.length-1]?.text||"",maxRetries:2}
+   );
+  },
+  deliver:async(answer,lastId)=>{
+   if(!answer?.reply||!answer?.sessionId)throw Error("INBOX_REPLY_MISSING");
+   const token=await decryptToken(conn,cfg.encryptionKey);
+   await providerJson(fetch,cfg.baseUrl,"/send/text",{
+    method:"POST",token,body:{number:contact,text:cleaned(answer.reply,3500),linkPreview:false,delay:400}
+   });
+   const now=new Date().toISOString();
+   await svc.NexCommerceSession.updateMany(
+    {id:answer.sessionId,organization_id:org,channel:"whatsapp",contact_key:contact,last_incoming_id:lastId},
+    {$set:{last_sent_incoming_id:lastId,last_sent_at:now}}
+   );
+   await svc.NexWhatsAppConnection.updateMany(
+    {id:conn.id,organization_id:org,active:true},
+    {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
+     ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now,
+      ...(answer.stage==="done"?{test_order_completed_at:now}:{})}:{})}}
+   ).catch(()=>undefined);
+  }
+ });
+ if(output.status==="overflow")return error("INBOX_OVERFLOW",503);
+ if(output.status==="busy")console.info("nex_inbox_busy",JSON.stringify({organization_id:org,count:output.pending}));
+ return ok(output);
+}
+
 async function handleFollowUp(body,b44){
  // Workflow calls this function as an app admin. Do not expose service-role
  // customer search or messaging to an anonymous HTTP caller.
@@ -368,6 +453,7 @@ export default async function(req:Request):Promise<Response>{
  try{
   const b44=createClientFromRequest(req);
   if(body.EventType)return await handleWebhook(req,body,b44);
+  if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
   if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);
  }catch(failure){

@@ -282,7 +282,7 @@ function parseAddress(text){
  const address=extractVerifiedStreet(text);
  if(!address)return null;
  // Never store unclassified speech, a name or a payment as a street/reference.
- return {street:address.street,number:address.number,reference:""};
+ return {street:address.street,number:address.number,reference:address.reference||""};
 }
 export function presentReview(draft,ctx){
  const q=quote(draft,ctx);

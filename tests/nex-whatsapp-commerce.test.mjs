@@ -186,18 +186,23 @@ test("webhook exige segredo + token por instância e bloqueia grupos, self e dup
  assert.match(handler,/const instanceToken=await decryptToken/);
  assert.match(handler,/if\(!equal\(String\(envelope\?\.token/);
  assert.match(handler,/message\.messageid\|\|message\.id/);
- assert.match(handler,/if\(reply\.duplicate&&reply\.sent\)return ok/);
- assert.match(handler,/last_sent_incoming_id:id/);
+ const inboxWorker=read("base44/functions/nexWhatsAppCommerce/whatsappInboxWorker.mjs");
+ assert.match(inboxWorker,/if\(answer\?\.duplicate&&answer\.sent\)/);
+ assert.match(inboxWorker,/incoming_id/);
+ assert.match(handler,/last_sent_incoming_id:lastId/);
  assert.match(handler,/msg\.fromMe===true\|\|msg\.wasSentByApi===true\|\|msg\.isGroup===true/);
  assert.match(handler,/if\(conn\.automation_mode==="test"&&!matchesTestPhone\(senderPhone,conn\.test_phone\)\)/);
  assert.match(handler,/long\.slice\(5\)===short\.slice\(4\)/);
  assert.match(handler,/last_sent_incoming_id/);
  assert.match(handler,/Math\.abs\(now-ts\)<12\*60\*1000/);
  assert.match(handler,/providerJson\(fetch,cfg\.baseUrl,"\/send\/text"/);
+ assert.match(handler,/enqueueWhatsApp\(svc/);
 });
 test("ativação usa webhook da instância, não altera o global nem liga IA ao parear QR",()=>{
  const manager=read("base44/functions/manageNexWhatsApp/entry.ts");
- assert.match(manager,/if\(op==="webhook_state"\|\|op==="enable_test"\|\|op==="enable_live"\)/);
+ assert.match(manager,/if\(op==="webhook_state"\|\|op==="enable_test"\|\|op==="enable_live"\|\|op==="enable_typing"\)/);
+ assert.match(manager,/matchedWebhook\(existingList,callback\)/);
+ assert.match(manager,/if\(op==="enable_typing"\)/);
  assert.match(manager,/if\(op==="enable_live"\)/);
  assert.match(manager,/if\(op==="disable_auto"\)/);
  assert.match(manager,/providerJson\(fetch,cfg\.baseUrl,"\/webhook"/);

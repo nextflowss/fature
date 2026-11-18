@@ -41,8 +41,11 @@ export function verifiedWebhook(row){
   row.addUrlEvents!==true&&row.addUrlTypesMessages!==true);
 }
 export function webhookConfiguration(url,existing=null){
+ const subscribed=Array.isArray(existing?.events)?existing.events.filter(x=>typeof x==="string"):[];
+ const excluded=Array.isArray(existing?.excludeMessages)?existing.excludeMessages.filter(x=>typeof x==="string"):[];
  return { ...(existing?.id?{action:"update",id:existing.id}:{action:"add"}),enabled:true,url,
-  events:["messages"],excludeMessages:["wasSentByApi","fromMeYes","isGroupYes"],
+  events:[...new Set([...subscribed,"messages","presence"])],
+  excludeMessages:[...new Set([...excluded,"wasSentByApi","fromMeYes","isGroupYes"])],
   addUrlEvents:false,addUrlTypesMessages:false};
 }
 export function checkoutReady(store){
