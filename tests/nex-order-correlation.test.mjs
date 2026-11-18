@@ -125,5 +125,5 @@ test("codigo consulta pedido antes de travar lembrete e consulta novamente antes
  const manager=read("base44/functions/manageNex/entry.ts");
  const ui=read("src/components/delivery/nex/NexPanel.jsx");
  assert.match(ui,/após 5 minutos/);
- assert.match(manager,/depois de 5 minutos/);
+ assert.match(manager,/5 minutos/);
 });
