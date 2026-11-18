@@ -143,6 +143,11 @@ function prefillSingleOption(group,detail){
   const selected=available.filter(o=>normalizeText(o.name)===choice);
   return selected.length===1?{group_id:String(group.id),option_ids:[String(selected[0].id)]}:null;
  }
+ const concise=available.filter(o=>{
+  const prefix=normalizeText(o.name).split(/\s+/).slice(0,3).join(" ");
+  return prefix.length>=7&&(" "+text+" ").includes(" "+prefix+" ");
+ });
+ if(concise.length===1)return {group_id:String(group.id),option_ids:[String(concise[0].id)]};
  const quoted=available.filter(o=>(" "+text+" ").includes(" "+normalizeText(o.name)+" "));
  if(quoted.length===1)return {group_id:String(group.id),option_ids:[String(quoted[0].id)]};
  if(quoted.length>1)return null;
