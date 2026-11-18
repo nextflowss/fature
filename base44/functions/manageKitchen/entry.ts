@@ -75,7 +75,24 @@ export default async function(req: Request): Promise<Response> {
     }
     const updated = await entity.updateMany(query, { $set: patch });
     if (updated.updated !== 1) return Response.json({ error: 'Outra pessoa alterou este pedido. Atualize e tente novamente.' }, { status: 409 });
-    return Response.json({ ok: true });
+    // Entity-update workflows may not fire for service-role updates. Notify
+    // directly after the persisted CAS transition; the notification handler
+    // still verifies tenant, status and atomically claims the send once.
+    // A WhatsApp failure must never roll back or repeat the kitchen transition.
+    let notification_status;
+    if (source === 'native' && patch?.status && record.status !== patch.status) {
+      try {
+        const notice = await base44.functions.invoke('nexWhatsAppCommerce', {
+          action:'order_status_notification',organization_id:org,order_id:id,expected_status:patch.status
+        });
+        const outcome=notice?.data||notice;
+        notification_status=outcome?.sent===true?'sent':outcome?.skipped===true?'skipped':'failed';
+      } catch(err) {
+        notification_status='failed';
+        console.warn('native_order_status_notification_failed',String(err?.name||'SEND_ERROR').slice(0,40));
+      }
+    }
+    return Response.json({ ok: true, ...(notification_status?{notification_status}:{}), ...(patch?.status?{status:patch.status}:{}) });
   } catch (error) {
     console.error('manageKitchen failed', error);
     return Response.json({ error: 'Não foi possível atualizar a cozinha.' }, { status: 500 });
