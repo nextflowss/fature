@@ -294,14 +294,14 @@ export function presentReview(draft,ctx){
   "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
   "🏪 *Retirada:* na loja";
  return [
-  "🧾 *Seu pedido*",details,"",
-  ...(draft.channel==="delivery"?["*Subtotal:* "+money(q.subtotal),
-   "*Entrega:* "+(q.fee===null?"a confirmar":money(q.fee))]:[]),
+  "🧾 *Confira seu pedido*",details,"",
+  "*Subtotal:* "+money(q.subtotal),
+  ...(draft.channel==="delivery"?["*Entrega:* "+(q.fee===null?"a confirmar":money(q.fee))]:[]),
   "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*","",
-  address,"*Nome:* "+draft.name,"*Pagamento:* "+(draft.payment||"a confirmar"),
-  draft.payment==="Dinheiro"&&draft.change_for?"*Troco para:* "+money(draft.change_for)+(q.total===null?"":" — *Troco:* "+money(draft.change_for-q.total)):"",
-  "",q.total===null?"Ainda não consigo registrar sem a taxa de entrega.":
-   "Posso registrar? 😊\nResponda *CONFIRMAR* para concluir."
+  address,"👤 "+draft.name,"💳 "+(draft.payment||"a confirmar"),
+  draft.payment==="Dinheiro"&&draft.change_for?"Troco para "+money(draft.change_for)+(q.total===null?"":" (troco: "+money(draft.change_for-q.total)+")"):"",
+  "",q.total===null?"Preciso confirmar a taxa de entrega antes de registrar.":
+   "*Tudo certinho?* 😊 Responda *CONFIRMAR* para concluir."
  ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
 }
 
