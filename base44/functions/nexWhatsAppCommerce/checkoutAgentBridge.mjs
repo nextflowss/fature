@@ -74,7 +74,7 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  // or change that method, even during review.
  const requestedChannel=explicitFulfillmentChoice(original);
  if(requestedChannel&&Array.isArray(d.cart)&&d.cart.length&&
-  ["cart","upsell","channel","zone","district","address","name","payment","change","review"].includes(stage)){
+  ["channel","zone","district","address","name","payment","change","review"].includes(stage)){
   const open=effectiveChannels(ctx.store||{});
   if(!open[requestedChannel])return {handled:true,result:result(stage,d,
    requestedChannel==="pickup"?"A retirada não está disponível neste momento.":"A entrega não está disponível neste momento.")};
