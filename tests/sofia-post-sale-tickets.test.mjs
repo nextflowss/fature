@@ -7,8 +7,6 @@ import {crossSellSuggestions,crossSellPrompt,selectCrossSell} from "../base44/fu
 import {applyAgentAction} from "../base44/functions/nexWhatsAppCommerce/agentRuntime.mjs";
 import {freshDraft} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
 import {followupEligibility} from "../base44/functions/nexWhatsAppCommerce/followUpPolicy.mjs";
-import {applyAgentAction} from "../base44/functions/nexWhatsAppCommerce/agentRuntime.mjs";
-import {freshDraft} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
 import {explainPostSale} from "../base44/functions/nexWhatsAppCommerce/postSaleSupport.mjs";
 const today=new Date().toISOString();
 const phone="5598987654321";
