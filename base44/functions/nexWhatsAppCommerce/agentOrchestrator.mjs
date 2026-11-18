@@ -5,7 +5,7 @@ import {LIA_SALES_CONVERSATION_SKILL} from "./salesConversationSkill.mjs";
 import {publicCatalog,freshDraft} from "./commerceModel.mjs";
 import {applyAgentAction,agentStateSummary,safeAgentReply} from "./agentRuntime.mjs";
 import {postSaleIntent,isUnfinishedCart} from "./postSaleSupport.mjs";
-import {productOrFeeQuestion,publicCatalog} from "./commerceModel.mjs";
+import {productOrFeeQuestion} from "./commerceModel.mjs";
 import {requestAgentToolPlan,requestAgentNaturalReply} from "./openaiAgentClient.mjs";
 import {hasApiKey,configuredModel} from "./openaiClient.mjs";
 const clip=(value,len=250)=>String(value||"").trim().slice(0,len);
