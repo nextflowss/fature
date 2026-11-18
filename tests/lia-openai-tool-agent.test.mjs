@@ -82,7 +82,7 @@ test("OpenAI controla recusa e finalização sem a pergunta robótica se repetir
 test("Lia opera dois produtos, recheios e sabores mesmo quando o pedido vem em uma mensagem",()=>{
  let prev={stage:"product",draft:freshDraft()};
  let r=applyAgentAction({previous:prev,message:"quero uma coxinha de frango e um suco de goiaba",plan:{intent:"add_items",normalized_utterance:"quero uma coxinha de frango e um suco de goiaba"},ctx:ctx()});
- assert.equal(r.stage,"complement_pair");
+ assert.equal(r.stage,"complement");
  assert.equal(r.draft.cart[0].product_id,"co");
  assert.equal(r.draft.pending.product_id,"su");
  assert.deepEqual(r.draft.pending.selections[0].option_ids,["goiaba"]);
