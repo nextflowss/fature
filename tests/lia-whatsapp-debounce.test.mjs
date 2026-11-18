@@ -74,19 +74,23 @@ test("worker aguarda e responde uma vez após nome e Pix, sem perder histórico"
  assert.equal(calls,1);assert.deepEqual(delivered,[["Revisão correta","2"]]);
  assert.ok(svc.NexWhatsAppInbox.data.every(x=>x.status==="processed"&&x.body===""));
 });
-test("resposta antiga é suprimida quando cliente envia outra mensagem durante a IA",async()=>{
+test("uma resposta antiga é suprimida e o mesmo worker envia a resposta atual",async()=>{
  const svc=svcFactory();await add(svc,"1","José Sousa");
- let deliveries=0;
+ let deliveries=0,turns=0,reply="";
  const first=await drainWhatsAppInbox(svc,{organizationId:"store-A",contactKey:contact,
-  runBatch:async()=>{await add(svc,"2","pix");return {reply:"Qual pagamento?",sessionId:"s1",createdOrder:false};},
-  deliver:async()=>{deliveries++;}
+  runBatch:async(batch)=>{
+   turns++;
+   if(turns===1){await add(svc,"2","pix");return {reply:"Qual pagamento?",sessionId:"s1",createdOrder:false};}
+   assert.deepEqual(batch.map(x=>x.body),["pix"]);
+   return {reply:"Nome e PIX confirmados",sessionId:"s1",createdOrder:false};
+  },
+  deliver:async(result)=>{deliveries++;reply=result.reply;}
  });
- assert.equal(first.status,"superseded");assert.equal(deliveries,0);
- const next=await drainWhatsAppInbox(svc,{organizationId:"store-A",contactKey:contact,
-  runBatch:async(batch)=>({reply:"Nome e PIX confirmados",sessionId:"s1"}),
-  deliver:async()=>{deliveries++;}
- });
- assert.equal(next.status,"delivered");assert.equal(deliveries,1);
+ assert.equal(first.status,"delivered");
+ assert.equal(turns,2);
+ assert.equal(deliveries,1);
+ assert.equal(reply,"Nome e PIX confirmados");
+ assert.ok(svc.NexWhatsAppInbox.data.every(x=>x.status==="processed"));
 });
 test("presença é só dado de atividade e não altera o pedido",async()=>{
  const svc=svcFactory();
