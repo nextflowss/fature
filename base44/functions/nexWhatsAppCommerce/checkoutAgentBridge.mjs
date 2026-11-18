@@ -2,6 +2,7 @@
 // Never infer a payment, customer identity or order status from model output.
 import {nextCommerceTurn,presentReview,paymentOptions} from "./commerceModel.mjs";
 import {extractCheckoutBundle} from "./checkoutFacts.mjs";
+import {useStoredDeliveryAddress,wantsSavedAddress,refusesSavedAddress} from "./customerContext.mjs";
 import {
  checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText,isPlausibleName
 } from "./checkoutConversationPolicy.mjs";
@@ -33,6 +34,10 @@ export function checkoutContinuation(draft,ctx,mode="test"){
  const missing=nextMissingDetail(d,ctx,mode);
  if(missing==="item")return result("cart",d,"O que mais você gostaria de pedir? 😊");
  if(missing==="channel")return result("channel",d,channelQuestion());
+ if((missing==="zone"||missing==="district")&&ctx.customerProfile?.address&&!d.saved_address_offered){
+  d.saved_address_offered=true;d.awaiting_saved_address=true;
+  return result(missing,d,"Vi que este número já tem um endereço cadastrado. 😊 Quer *usar o mesmo endereço* ou prefere informar outro bairro?");
+ }
  if(missing==="zone"||missing==="district")return result(missing,d,"Em qual *bairro* será a entrega? 🛵");
  if(missing==="address")return result("address",d,"Qual a *rua e número* para a entrega? 🛵");
  if(missing==="name")return result("name",d,nameQuestion());
@@ -46,6 +51,23 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  const stage=previous.stage||"start";
  const d=repairRememberedCheckout(previous.draft||{},ctx,mode);
  const methods=validMethods(ctx,mode);
+ if(d.channel==="delivery"&&["zone","district","address","name"].includes(stage)&&ctx.customerProfile?.address){
+  if(wantsSavedAddress(original)){
+   const reused=useStoredDeliveryAddress(d,ctx.customerProfile);
+   if(reused){
+    reused.saved_address_offered=true;reused.awaiting_saved_address=false;
+    reused.checkout_started=true;
+    return {handled:true,result:checkoutContinuation(reused,ctx,mode)};
+   }
+  }
+  if(d.awaiting_saved_address&&refusesSavedAddress(original)){
+   d.awaiting_saved_address=false;d.saved_address_offered=true;
+   return {handled:true,result:result("zone",d,"Sem problema! 😊 Qual o *bairro* da nova entrega?")};
+  }
+  if(d.awaiting_saved_address){
+   d.awaiting_saved_address=false;
+  }
+ }
  // A complete WhatsApp message may supply several facts at once, including
  // address + name + payment in separate lines. Only validated fields are kept.
  if(["zone","district","address","name","payment","cart"].includes(stage)&&
@@ -136,6 +158,10 @@ export function reconcileCompletedStep(step,ctx,mode="test"){
  if(!step||step.shouldCreate||["review","submitting","done","product","complement","complement_pair","upsell"].includes(step.stage))return step;
  const d=step.draft||{};
  if(step.stage==="cart"&&(d.checkout_started||d.channel))return checkoutContinuation(d,ctx,mode);
+ if(step.stage==="zone"&&d.channel==="delivery"&&ctx.customerProfile?.address&&!d.zone_id&&!d.saved_address_offered){
+  d.saved_address_offered=true;d.awaiting_saved_address=true;
+  return result("zone",d,"Você já comprou conosco! 😊 Quer usar o *endereço cadastrado* ou prefere informar outro bairro?");
+ }
  if(step.stage==="address"&&d.street&&d.number)return checkoutContinuation(d,ctx,mode);
  if(step.stage==="name"&&d.name)return checkoutContinuation(d,ctx,mode);
  if(step.stage==="payment"&&d.payment)return checkoutContinuation(d,ctx,mode);
