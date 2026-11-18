@@ -15,6 +15,7 @@ import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
+import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -85,7 +86,8 @@ async function loadContext(svc,org,phone){
   svc.DeliveryZone.filter({organization_id:org,active:true},{limit:200}),
  ]);
  if(!store)throw new Error("STORE_NOT_CONFIGURED");
- return {store,profile:profile||profileFallback,
+ const customerProfile=phone?await loadVerifiedCustomerProfile(svc.Customer,org,phone,items(zones)):null;
+ return {store,profile:profile||profileFallback,customerProfile,
   products:items(products).filter(item=>store.business_vertical==="services"?item.item_kind==="service":item.item_kind!=="service"),
   groups:items(groups),
   categories:items(categories),zones:items(zones),phone};
