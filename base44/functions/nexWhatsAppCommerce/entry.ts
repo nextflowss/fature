@@ -19,6 +19,7 @@ import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,custome
 import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
 import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
+import {orderStatusNotice,claimOrderStatusNotification,statusNotificationEligible} from "./orderStatusNotifications.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -397,6 +398,61 @@ async function handleInboxDrain(body,b44){
  return ok(output);
 }
 
+async function handleOrderStatusNotification(body,b44){
+ // NativeOrder workflow is trusted only after authenticated admin verification.
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user||user.role!=="admin")return error("FORBIDDEN",403);
+ const org=cleaned(body.organization_id,120);
+ const id=cleaned(body.order_id,120);
+ const expected=cleaned(body.expected_status,45);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!id||
+  !["preparing","ready","out_for_delivery","completed","cancelled"].includes(expected))
+  return error("INVALID_STATUS_EVENT");
+ const svc=b44.asServiceRole.entities;
+ const orderRows=items(await svc.NativeOrder.filter({id,organization_id:org},{limit:2}));
+ if(orderRows.length!==1)return ok({skipped:true,reason:"ORDER_NOT_FOUND"});
+ const order=orderRows[0];
+ if(!statusNotificationEligible(order,expected))return ok({skipped:true,reason:"NOT_ACTIONABLE"});
+ const [conn,store]=await Promise.all([
+  unique(svc.NexWhatsAppConnection,{organization_id:org,active:true}),
+  unique(svc.StoreProfile,{organization_id:org})
+ ]);
+ if(!store||!conn||conn.status!=="connected"||!["live","test"].includes(conn.automation_mode))
+  return ok({skipped:true,reason:"AUTOMATION_OFF"});
+ const phone=canonicalBrazilianPhone(order.customer_phone);
+ if(!phone)return ok({skipped:true,reason:"PHONE_INVALID"});
+ if(conn.automation_mode==="test"&&!matchesTestPhone(phone,conn.test_phone))
+  return ok({skipped:true,reason:"OUTSIDE_TEST_PHONE"});
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.serverConfigured||!cfg.encryptionKey||cfg.encryptionKey.length<32)
+  return error("STATUS_NOTIFICATION_UNAVAILABLE",503);
+ // Decrypt and validate BEFORE claiming. Failed credentials must not mark a notice as delivered.
+ const token=await decryptToken(conn,cfg.encryptionKey);
+ const message=orderStatusNotice(order);
+ if(!message)return ok({skipped:true,reason:"NO_NOTICE"});
+ const claimed=await claimOrderStatusNotification(svc.NativeOrder,order,expected);
+ if(!claimed)return ok({skipped:true,reason:"ALREADY_CLAIMED"});
+ try{
+  await providerJson(fetch,cfg.baseUrl,"/send/text",{
+   method:"POST",token,
+   body:{number:phone,text:message,linkPreview:false,delay:400}
+  });
+  const sentAt=new Date().toISOString();
+  await svc.NativeOrder.updateMany({
+   id,organization_id:org,status:expected,status_notification_claim:expected
+  },{$set:{status_last_notified:expected,status_notified_at:sentAt}}).catch(()=>undefined);
+  await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
+   {$set:{last_outbound_at:sentAt}}).catch(()=>undefined);
+  return ok({sent:true});
+ }catch(failure){
+  await svc.NativeOrder.updateMany({
+   id,organization_id:org,status:expected,status_notification_claim:expected
+  },{$set:{status_notification_claim:"failed:"+expected}}).catch(()=>undefined);
+  console.warn("nex_order_status_notice_failed",cleaned(failure?.code||"SEND_FAILED",50));
+  return error("STATUS_NOTIFICATION_SEND_FAILED",502);
+ }
+}
+
 async function handleFollowUp(body,b44){
  // Workflow calls this function as an app admin. Do not expose service-role
  // customer search or messaging to an anonymous HTTP caller.
@@ -479,6 +535,7 @@ export default async function(req:Request):Promise<Response>{
   const b44=createClientFromRequest(req);
   if(body.EventType)return await handleWebhook(req,body,b44);
   if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
+  if(body.action==="order_status_notification")return await handleOrderStatusNotification(body,b44);
   if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);
  }catch(failure){
