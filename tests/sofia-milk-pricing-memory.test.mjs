@@ -39,7 +39,7 @@ const engine=(previous,message,context=ctx)=>runAgentTurn({
 test("Sofia presents separate numbered options and never repeats recorded flavor or milk choice",async()=>{
  let step=nextCommerceTurn({stage:"product",draft:freshDraft()},"quero uma coxinha com suco",ctx,"test");
  assert.equal(step.stage,"complement");
- assert.match(step.reply,/Sabor de Coxinha\n\n1\./);
+ assert.match(step.reply,/\*Sabor de Coxinha\*\n\n1\./);
  assert.doesNotMatch(step.reply,/Bacuri/);
  assert.equal(isVerifiedPendingSelection(step.stage,step.draft,"frango",ctx),true);
  let next=(await engine(step,"frango")).result;
