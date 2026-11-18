@@ -3,6 +3,7 @@
 import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
 import {findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
+import {colaVariant} from "./beverageCatalogAlias.mjs";
 import {checkoutApproval,nextMissingDetail} from "./checkoutConversationPolicy.mjs";
 import {checkUserCheckoutTurn,reconcileCompletedStep} from "./checkoutAgentBridge.mjs";
 export const AGENT_ACTIONS=[
@@ -134,7 +135,11 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  // but correct an incorrect LLM "chat/question" intent using catalog evidence.
  const forceAdd=customerClearlyOrders(message)&&actualMissing.length>0&&
   !["complement","complement_pair"].includes(state.stage);
- const intent=forceAdd?"add_items":declared;
+ const pendingGroup=(ctx.groups||[]).find(g=>Array.isArray(g.product_ids)&&
+  g.product_ids.map(String).includes(String(state.draft.pending?.product_id||""))&&colaVariant(g,message));
+ const choiceOverride=["complement","complement_pair"].includes(state.stage)&&Boolean(pendingGroup)&&
+  ["chat","question","add_items"].includes(declared);
+ const intent=forceAdd?"add_items":choiceOverride?"choose_option":declared;
  const grounded=checkUserCheckoutTurn({previous:state,message,plan:{intent},ctx,mode});
  if(grounded.handled)return {...guardRequestedBeforeSubmit(grounded.result,ctx,mode),intent:"verified_checkout",applied_steps:0};
  state=grounded.previous;
