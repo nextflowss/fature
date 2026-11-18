@@ -433,7 +433,7 @@ async function handleOrderStatusNotification(body,b44){
   return error("STATUS_NOTIFICATION_UNAVAILABLE",503);
  // Decrypt and validate BEFORE claiming. Failed credentials must not mark a notice as delivered.
  const token=await decryptToken(conn,cfg.encryptionKey);
- const message=orderStatusNotice(order);
+ const message=orderStatusNotice(order,store);
  if(!message)return ok({skipped:true,reason:"NO_NOTICE"});
  const claimed=await claimOrderStatusNotification(svc.NativeOrder,order,expected);
  if(!claimed)return ok({skipped:true,reason:"ALREADY_CLAIMED"});
