@@ -130,9 +130,12 @@ test("webhook enfileira sem chamar OpenAI e configuração da instância inclui 
  const stop=src.indexOf("async function handleInboxDrain(",start);
  assert.ok(start>=0&&stop>start);
  const webhook=src.slice(start,stop);
+ assert.match(webhook,/if\(conn\.debounce_enabled!==true\)/);
  assert.match(webhook,/enqueueWhatsApp\(svc/);
- assert.doesNotMatch(webhook,/runTurn\(/);
- assert.doesNotMatch(webhook,/\/send\/text/);
+ // Live customers retain the old path until this store opts in during test.
+ const safeQueue=webhook.slice(webhook.indexOf(" const queued=await enqueueWhatsApp"));
+ assert.doesNotMatch(safeQueue,/runTurn\(/);
+ assert.doesNotMatch(safeQueue,/\/send\/text/);
  const workflow=fs.readFileSync("base44/workflows/Lia - Responder apos silencio.jsonc","utf8");
  assert.match(workflow,/PT3S/);
  assert.match(workflow,/process_inbox/);
