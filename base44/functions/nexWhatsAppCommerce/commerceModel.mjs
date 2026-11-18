@@ -200,7 +200,9 @@ export function presentGroup(group,profile={},hint="",productName=""){
  const friendly=profile.use_emojis===false?"":" 😊";
  // These are short preparation preferences, not another product/menu:
  // ask one natural question without an extra group heading.
- if(milk&&min===1&&max===1&&opts.length===2){
+ // Use actual options, not the merchant's group title: some stores call
+ // this group merely "Preparo de Sucos Naturais".
+ if(min===1&&max===1&&opts.length===2){
   const withMilk=opts.find(o=>normalizeText(o.name)==="com leite");
   const withoutMilk=opts.find(o=>normalizeText(o.name)==="sem leite");
   if(withMilk&&withoutMilk){
