@@ -34,24 +34,36 @@ function recognizedAddresses(rows,zones){
   used.add(key);return true;
  }).map(({last_used_at,...address})=>address).slice(0,15);
 }
-export function customerProfileFromRows(rows,phone,zones=[],savedAddresses=[]){
+export function customerProfileFromRows(rows,phone,zones=[],savedAddresses=[],nativeOrders=[]){
  const checked=canonicalBrazilianPhone(phone);
  if(!checked||!Array.isArray(rows))return {recognized:false,address:null,name:"",addresses:[]};
  const candidates=rows.filter(r=>matchesOrderPhone(phone,r.phone));
  const saved=(Array.isArray(savedAddresses)?savedAddresses:[]).filter(r=>
   matchesOrderPhone(phone,r.contact_phone)&&r.active!==false);
- if(!candidates.length&&!saved.length)return {recognized:false,address:null,name:"",addresses:[]};
+ const history=(Array.isArray(nativeOrders)?nativeOrders:[]).filter(r=>
+  matchesOrderPhone(phone,r.customer_phone)&&r.fulfillment_type==="delivery"&&
+  r.status!=="cancelled"&&r.address_street&&r.address_number&&r.address_district);
+ if(!candidates.length&&!saved.length&&!history.length)return {recognized:false,address:null,name:"",addresses:[]};
  const stores=new Set(candidates.map(r=>String(r.store_id??"")));
  const primaryNames=[...new Set(candidates.map(x=>normalize(x.name)).filter(Boolean))];
  const savedNames=[...new Set(saved.map(x=>normalize(x.customer_name)).filter(Boolean))];
- const names=primaryNames.length?primaryNames:savedNames;
+ const historyNames=[...new Set(history.map(x=>normalize(x.customer_name)).filter(Boolean))];
+ const names=primaryNames.length?primaryNames:savedNames.length?savedNames:historyNames;
  const ambiguousIdentity=(stores.size>1||names.length>1);
  const uniqueName=!ambiguousIdentity&&names.length===1?
   (candidates.find(r=>normalize(r.name)===names[0])?.name||
-   saved.find(r=>normalize(r.customer_name)===names[0])?.customer_name||""):"";
+   saved.find(r=>normalize(r.customer_name)===names[0])?.customer_name||
+   history.find(r=>normalize(r.customer_name)===names[0])?.customer_name||""):"";
  const cleanName=isPlausibleName(uniqueName)?clean(uniqueName,85):"";
  const allowedSaved=primaryNames.length?saved.filter(r=>!r.customer_name||names.includes(normalize(r.customer_name))):saved;
- const allAddresses=ambiguousIdentity?[]:recognizedAddresses([...allowedSaved,...candidates],zones);
+ // History is only offered as a candidate from the same verified WhatsApp
+ // number AND matching customer identity. Never assume a shared-number order
+ // belongs to the current person.
+ const allowedHistory=history.filter(r=>!r.customer_name||names.includes(normalize(r.customer_name)))
+  .map(r=>({id:String(r.id||""),street:r.address_street,number:r.address_number,
+   district:r.address_district,reference:r.address_reference,
+   last_used_at:r.confirmed_at||r.created_date}));
+ const allAddresses=ambiguousIdentity?[]:recognizedAddresses([...allowedSaved,...candidates,...allowedHistory],zones);
  const addresses=allAddresses.map((a,index)=>({...a,choice:index+1}));
  const ambiguous=ambiguousIdentity||addresses.length>1;
  return {recognized:true,name:cleanName,address:addresses.length===1?stripChoice(addresses[0]):null,
@@ -101,22 +113,29 @@ export function useStoredDeliveryAddress(draft,profile,choice){
   selected_address_key:customerAddressKey(a),
   ...(profile.name&&!draft.name?{name:profile.name}:{})};
 }
-export async function loadVerifiedCustomerProfile(entity,org,phone,zones=[],addressEntity=null){
+export async function loadVerifiedCustomerProfile(entity,org,phone,zones=[],addressEntity=null,ordersEntity=null){
  const canonical=canonicalBrazilianPhone(phone),organizationId=String(org||"");
  if(!canonical||!organizationId)return {recognized:false,name:"",address:null,addresses:[]};
  try{
   const variants=orderPhoneVariants(canonical);
-  const [result,addressResult]=await Promise.all([
+  const [result,addressResult,orderResult]=await Promise.all([
    entity.filter({organization_id:organizationId,phone:{$in:variants}},{limit:40}),
    addressEntity?.filter?
     addressEntity.filter({organization_id:organizationId,contact_phone:{$in:variants},active:true},{limit:100}).catch(()=>null):
+    Promise.resolve(null),
+   ordersEntity?.filter?
+    ordersEntity.filter({organization_id:organizationId,customer_phone:{$in:variants},
+     fulfillment_type:"delivery"},{sort:"-created_date",limit:80}).catch(()=>null):
     Promise.resolve(null)
   ]);
   const rows=Array.isArray(result)?result:Array.isArray(result?.items)?result.items:[];
   const stored=Array.isArray(addressResult)?addressResult:
    Array.isArray(addressResult?.items)?addressResult.items:[];
-  if(rows.length>=40||stored.length>=100)return {recognized:true,name:"",address:null,addresses:[],ambiguous:true};
-  return customerProfileFromRows(rows,canonical,zones,stored);
+  const history=Array.isArray(orderResult)?orderResult:
+   Array.isArray(orderResult?.items)?orderResult.items:[];
+  if(rows.length>=40||stored.length>=100||history.length>=80)
+   return {recognized:true,name:"",address:null,addresses:[],ambiguous:true};
+  return customerProfileFromRows(rows,canonical,zones,stored,history);
  }catch{
   return {recognized:false,name:"",address:null,addresses:[]};
  }
