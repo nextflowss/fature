@@ -52,11 +52,14 @@ test("OpenAI chama a ferramenta, mas a pergunta de checkout vem do estado verifi
  const actual=await runAgentTurn({ctx:ctx(),previous:{...old,last_reply:"Quer acrescentar algum item?"},message:"RETIRADA",mode:"test",key:KEY,fetchImpl:mock});
  assert.equal(actual.engine,"agent_tool");
  assert.equal(actual.action,"pickup");
- assert.equal(actual.result.stage,"name");
- assert.equal(actual.result.draft.channel,"pickup");
+ assert.equal(actual.result.stage,"upsell");
+ assert.equal(actual.result.draft.preferred_channel,"retirada");
  assert.equal(actual.result.draft.cart.length,2);
  assert.equal(actual.result.shouldCreate,false);
- assert.match(actual.result.reply,/nome/);
+ const resumed=applyAgentAction({previous:{stage:actual.result.stage,draft:actual.result.draft},message:"sem adicionais",plan:{intent:"decline"},ctx:ctx(),mode:"test"});
+ assert.equal(resumed.stage,"name");
+ assert.equal(resumed.draft.channel,"pickup");
+ assert.match(resumed.reply,/nome/);
  assert.doesNotMatch(actual.result.reply,/Quer adicionar algum produto ou finalizar/i);
  // No second model call can overwrite a verified checkout question or re-ask a supplied fact.
  assert.equal(calls.length,1);
