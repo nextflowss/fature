@@ -5,6 +5,7 @@ import {colaVariant,colaQuestion,verifiedCanProduct} from "../base44/functions/n
 import {applyAgentAction,safeAgentReply} from "../base44/functions/nexWhatsAppCommerce/agentRuntime.mjs";
 import {nextCommerceTurn,freshDraft,quoteDraft,presentReview} from "../base44/functions/nexWhatsAppCommerce/commerceModel.mjs";
 import {retryNonCheckoutSessionConflict} from "../base44/functions/nexWhatsAppCommerce/sessionConflictRetry.mjs";
+import {canonicalZoneName,matchRegisteredDeliveryZone} from "../base44/functions/nexWhatsAppCommerce/deliveryZoneNames.mjs";
 import fs from "node:fs";
 
 const products=[
@@ -205,4 +206,42 @@ test("variante e bairro ambíguos não são presumidos mesmo quando o modelo esc
  cola=step(state(cola),"coca","chat");
  assert.equal(cola.stage,"complement");
  assert.match(cola.reply,/normal.*Zero/i);
+});
+
+test("numerais romanos equivalem aos arábicos nos nomes de zonas cadastradas",()=>{
+ const zones=Array.from({length:10},(_,i)=>({id:"z"+(i+1),name:"Canaã "+["I","II","III","IV","V","VI","VII","VIII","IX","X"][i],fee:10+i}));
+ for(const [roman,arabic] of [["I",1],["II",2],["III",3],["IV",4],["V",5],["VI",6],["VII",7],["VIII",8],["IX",9],["X",10]]){
+  assert.equal(matchRegisteredDeliveryZone("Canaã "+roman,zones)?.id,"z"+arabic);
+  assert.equal(matchRegisteredDeliveryZone("Canaa "+arabic,zones)?.id,"z"+arabic);
+ }
+ assert.equal(matchRegisteredDeliveryZone("Canaã primeiro",zones)?.id,"z1");
+ assert.equal(matchRegisteredDeliveryZone("bairro Canaã segundo",zones)?.id,"z2");
+ assert.equal(matchRegisteredDeliveryZone("Canaa 02",zones)?.id,"z2");
+ assert.equal(canonicalZoneName("Canaã II"),canonicalZoneName("Canaã 2"));
+ assert.equal(matchRegisteredDeliveryZone("i",zones)?.id,"z1");
+ assert.equal(matchRegisteredDeliveryZone("ii",zones)?.id,"z2");
+ assert.equal(matchRegisteredDeliveryZone("Canaã",zones),null);
+ assert.equal(matchRegisteredDeliveryZone("Canaã I ou Canaã II",zones),null);
+ assert.equal(matchRegisteredDeliveryZone("Canaã XI",zones),null);
+ assert.equal(matchRegisteredDeliveryZone("Canaã 11",zones),null);
+ assert.equal(matchRegisteredDeliveryZone("mensagem qualquer",zones),null);
+ assert.equal(matchRegisteredDeliveryZone("i",[{id:"a",name:"Canaã I"},{id:"b",name:"Centro I"}]),null);
+});
+test("Lia aceita Canaã I ou Canaã 1 sem inventar taxa ou trocar o bairro",()=>{
+ const make=()=>({...freshDraft(),cart:[structuredClone(coxinhaItem)],
+  channel:"delivery",upsell_shown:true,checkout_started:true});
+ for(const [input,expected] of [["Canaã 1","zone1"],["Canaa I","zone1"],["canaa primeiro","zone1"],
+  ["Canaã II","zone2"],["Canaa 2","zone2"],["bairro canaa ii","zone2"],["ii","zone2"]]){
+  const r=step({stage:"zone",draft:make()},input,"chat");
+  assert.equal(r.stage,"address",input);
+  assert.equal(r.draft.zone_id,expected,input);
+  assert.equal(r.draft.district,expected==="zone1"?"Canaã I":"Canaã II",input);
+  assert.equal(r.shouldCreate,false,input);
+ }
+ for(const input of ["Canaa","Canaã 3","Canaã I ou Canaã II","mensagem qualquer"]){
+  const r=step({stage:"zone",draft:make()},input,"chat");
+  assert.equal(r.stage,"zone",input);
+  assert.equal(r.draft.zone_id,"",input);
+  assert.equal(r.shouldCreate,false,input);
+ }
 });

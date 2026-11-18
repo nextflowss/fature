@@ -6,6 +6,7 @@ import { effectiveChannels } from "./availabilityRules.mjs";
 import {findRequestedProducts,findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {colaVariant,colaQuestion} from "./beverageCatalogAlias.mjs";
 import {extractVerifiedStreet} from "./checkoutFacts.mjs";
+import {matchRegisteredDeliveryZone} from "./deliveryZoneNames.mjs";
 import {nameFromText,isPlausibleName} from "./checkoutConversationPolicy.mjs";
 import {declineExtraItems,finishCartIntent} from "./salesConversationSkill.mjs";
 import {warmReply} from "./conversationVoice.mjs";
@@ -200,13 +201,7 @@ function cartText(draft,ctx){
  }).join("\n"),"*Subtotal:* "+money(q.subtotal)]);
 }
 function findZone(text,zones){
- const t=normalizeText(text);
- if(/^\d{1,2}$/.test(t))return zones[Number(t)-1]||null;
- const exact=zones.find(z=>normalizeText(z.name)===t);
- if(exact)return exact;
- if(t.length<4)return null;
- const partial=zones.filter(z=>normalizeText(z.name).includes(t));
- return partial.length===1?partial[0]:null;
+ return matchRegisteredDeliveryZone(text,zones);
 }
 function paymentMethods(store){
  const entries=Array.isArray(store.payment_methods)?store.payment_methods:[];

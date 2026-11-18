@@ -265,7 +265,7 @@ async function handleWebhook(req,envelope,b44){
  try{
   await providerJson(fetch,cfg.baseUrl,"/send/text",{
    method:"POST",token:instanceToken,
-   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:String(reply.reply||"").includes(PUBLIC_ORIGIN+"/"),delay:400}
+   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
   });
   const now=new Date().toISOString();
   await svc.NexCommerceSession.updateMany(
@@ -339,7 +339,7 @@ async function handleFollowUp(body,b44){
  try{
   const token=await decryptToken(conn,cfg.encryptionKey);
   await providerJson(fetch,cfg.baseUrl,"/send/text",{
-   method:"POST",token,body:{number:session.contact_key,text,linkPreview:true,delay:400}
+   method:"POST",token,body:{number:session.contact_key,text,linkPreview:false,delay:400}
   });
   const sentAt=new Date().toISOString();
   await svc.NexCommerceSession.updateMany({
