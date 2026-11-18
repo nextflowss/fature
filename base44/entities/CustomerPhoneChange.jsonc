@@ -29,6 +29,7 @@
       "type": "string",
       "enum": [
         "awaiting_new",
+        "verifying",
         "completed",
         "expired",
         "cancelled"
