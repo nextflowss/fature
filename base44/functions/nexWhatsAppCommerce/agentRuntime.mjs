@@ -1,7 +1,7 @@
 // The LLM selects an action; only this server-side adapter may change a cart.
 // A language-model utterance is never trusted as a price, order ID or payment.
 import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
-import {findRequestedProducts} from "./conversationIntent.mjs";
+import {findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
 import {checkoutApproval,nextMissingDetail} from "./checkoutConversationPolicy.mjs";
 import {checkUserCheckoutTurn,reconcileCompletedStep} from "./checkoutAgentBridge.mjs";
@@ -78,14 +78,17 @@ export function agentStateSummary(ctx,stage,draft,extra={}){
 }
 function safeNormalizedOrder(original,rewritten,ctx){
  const catalog=publicCatalog(ctx.products||[],ctx.categories||[]);
- const foundOriginal=findRequestedProducts(original,catalog);
+ const foundOriginal=findDetailedRequestedProducts(original,catalog,ctx.groups||[]);
  if(!rewritten||rewritten.length>280)return original;
- const normalized=findRequestedProducts(rewritten,catalog);
+ const normalized=findDetailedRequestedProducts(rewritten,catalog,ctx.groups||[]);
  if(!normalized.length)return original;
  if(foundOriginal.length){
   // The model is not allowed to add, delete or reorder explicitly recognized items.
   if(normalized.length!==foundOriginal.length||
    normalized.some((x,i)=>String(x.product_id)!==String(foundOriginal[i].product_id)||x.quantity!==foundOriginal[i].quantity))return original;
+  // Colloquial "coca" can be rewritten by the model without its variant.
+  // Always keep the customer's original exact beverage preference.
+  if(foundOriginal.some(x=>/\bcoca\b|\bguarana\b/.test(normalizeText(x.detail))))return original;
  }else{
   // For ambiguous wording, let the model ground a product name to the catalog;
   // the final confirmed receipt remains the customer's approval.
@@ -94,16 +97,55 @@ function safeNormalizedOrder(original,rewritten,ctx){
  }
  return rewritten;
 }
+function customerClearlyOrders(message){
+ const t=normalizeText(message).normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+ if(/\b(nao quero|nao pedi|nao coloca|retira|remove|tira do pedido)\b/.test(t))return false;
+ return /\b(quero|gostaria|pedi|pedido|faltou|esqueceu|esqueceram|acrescenta|adiciona|adicionar|incluir|inclui|coloca|colocar|manda|me ve|vou querer|mais uma|mais um)\b/.test(t);
+}
+function mentionedMissingFromCart(mentioned,draft){
+ const already=new Set([
+  ...(draft.cart||[]).map(x=>String(x.product_id)),
+  ...(draft.queued_products||[]).map(x=>String(x.product_id)),
+  draft.pending?.product_id?String(draft.pending.product_id):""
+ ]);
+ return mentioned.filter(x=>!already.has(String(x.product_id)));
+}
+function guardRequestedBeforeSubmit(result,ctx,mode){
+ if(!result?.shouldCreate)return result;
+ const expected=result.draft?.requested_product_ids||[];
+ const existing=new Set((result.draft.cart||[]).map(x=>String(x.product_id)));
+ const missing=expected.filter(x=>!existing.has(String(x)));
+ if(!missing.length)return result;
+ const missingProduct=(ctx.products||[]).find(p=>String(p.id)===String(missing[0]));
+ if(!missingProduct)return {...result,stage:"cart",shouldCreate:false,request:undefined,
+  reply:"Um item mencionado anteriormente não pôde ser confirmado no catálogo. Confira o pedido antes de registrar. 🙏"};
+ const text=/\brefri\b.*\blata\b/i.test(missingProduct.name)?"quero uma coca lata":"quero "+missingProduct.name;
+ const recovered=nextCommerceTurn({stage:"cart",draft:{...result.draft,checkout_started:true,upsell_shown:true}},text,ctx,mode);
+ return {...recovered,shouldCreate:false,request:undefined};
+}
+
 export function applyAgentAction({previous={},message="",plan={},ctx={},mode="test"}){
  let state=current(previous.stage,previous.draft);
- const intent=AGENT_ACTIONS.includes(plan.intent)?plan.intent:"chat";
+ const declared=AGENT_ACTIONS.includes(plan.intent)?plan.intent:"chat";
+ const catalog=publicCatalog(ctx.products||[],ctx.categories||[]);
+ const mentioned=findDetailedRequestedProducts(message,catalog,ctx.groups||[]);
+ const actualMissing=mentionedMissingFromCart(mentioned,state.draft);
+ // When the customer says "faltou a coca", keep the tool-based architecture
+ // but correct an incorrect LLM "chat/question" intent using catalog evidence.
+ const forceAdd=customerClearlyOrders(message)&&actualMissing.length>0&&
+  !["complement","complement_pair"].includes(state.stage);
+ const intent=forceAdd?"add_items":declared;
  const grounded=checkUserCheckoutTurn({previous:state,message,plan:{intent},ctx,mode});
- if(grounded.handled)return {...grounded.result,intent:"verified_checkout",applied_steps:0};
+ if(grounded.handled)return {...guardRequestedBeforeSubmit(grounded.result,ctx,mode),intent:"verified_checkout",applied_steps:0};
  state=grounded.previous;
+ if((intent==="add_items"||forceAdd)&&customerClearlyOrders(message)){
+  const tracked=Array.isArray(state.draft.requested_product_ids)?state.draft.requested_product_ids:[];
+  state.draft.requested_product_ids=[...new Set([...tracked,...mentioned.map(x=>String(x.product_id))])].slice(0,18);
+ }
  let result=null,steps=0;
  const execute=(text)=>{
   if(steps++>=MAX_STEPS)throw Error("AGENT_ACTION_LIMIT");
-  result=nextCommerceTurn(state,text,ctx,mode);
+  result=guardRequestedBeforeSubmit(nextCommerceTurn(state,text,ctx,mode),ctx,mode);
   if(result.shouldCreate && !explicitlyConfirmed(message)){
    // Never turn the model's intent alone into a purchase confirmation.
    result=noMutation(state,"Antes de registrar, preciso da sua confirmação do resumo do pedido.");
@@ -151,7 +193,7 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
    state.stage="cart";state.draft.checkout_started=true;state.draft.upsell_shown=true;
   }
   if(["complement","complement_pair","upsell"].includes(state.stage))
-   result=noMutation(state,"Já estamos escolhendo uma opção; finalize essa escolha ou peça para cancelar.");
+   result=noMutation(state,"Vamos concluir esta escolha e sigo com seu pedido. 😊");
   else execute(text);
  }else if(intent==="choose_option"||intent==="address"||intent==="payment"){
   execute(message);
@@ -163,7 +205,7 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
   delete state.draft.preferred_channel;
   execute(preferred);
  }
- const reconciled=reconcileCompletedStep(result,ctx,mode);
+ const reconciled=guardRequestedBeforeSubmit(reconcileCompletedStep(result,ctx,mode),ctx,mode);
  return {...reconciled,intent,applied_steps:steps};
 }
 export function safeAgentReply(text,result,ctx){
@@ -184,6 +226,13 @@ export function safeAgentReply(text,result,ctx){
  if(urls.some(url=>url!==menu))return "";
  // A follow-up is allowed only if the menu link was really sent.
  if(String(result.reply||"").includes("https://next-delivery.base44.app/")&&!source.includes(menu))return "";
+ // Claims that an item was included must match the official cart.
+ if(/\b(inclu[ií]|adicionei|coloquei|j[aá] (?:anotei|inclu[ií]))\b/i.test(source)){
+  const claims=findDetailedRequestedProducts(source,
+   publicCatalog(ctx.products||[],ctx.categories||[]),ctx.groups||[]);
+  const actual=new Set((d.cart||[]).map(x=>String(x.product_id)));
+  if(claims.some(x=>!actual.has(String(x.product_id))))return "";
+ }
  // Prevent made-up monetary values in a freeform model reply; all totals/prices
  // must come from actual product or checkout data.
  const money=source.match(/R\$\s*\d+(?:[.,]\d{2})?/g)||[];
