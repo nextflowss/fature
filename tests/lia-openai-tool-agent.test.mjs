@@ -122,6 +122,18 @@ test("resposta conversacional rejeita preço inventado e mantém recibo oficial"
  assert.equal(safeAgentReply("Vou registrar agora", {...result,stage:"review"},context),"");
  assert.equal(safeAgentReply("Perfeito! Já escolhemos a retirada.", {...result,stage:"channel"},context),"");
 });
+test("IA jamais envia outro domínio ou omite o cardápio que condiciona o lembrete",()=>{
+ const context=ctx();
+ const greeting=nextCommerceTurn({stage:"start",draft:freshDraft()},"oi",context,"test");
+ const link="https://next-delivery.base44.app/dgustar";
+ assert.ok(greeting.reply.includes(link));
+ assert.equal(safeAgentReply("Oi! 😊 Posso te ajudar?",greeting,context),"");
+ assert.equal(safeAgentReply("Confira: https://outro-site.com/pagar",greeting,context),"");
+ assert.equal(safeAgentReply("Olá! 😊 Escolha pelo cardápio: "+link,greeting,context).includes(link),true);
+ const standalone={stage:"cart",draft:fromCart().draft,reply:"Pode me dizer como prefere seguir?"};
+ assert.equal(safeAgentReply("Veja https://outro-site.com",standalone,context),"");
+});
+
 test("falha na API não simula uma conversa normal nem cria pedidos",async()=>{
  const previous=fromCart(),context=ctx();
  const offline=await runAgentTurn({ctx:context,previous,message:"retirada",key:"",mode:"test"});
