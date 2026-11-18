@@ -113,7 +113,8 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  };
  if(intent==="order_status")return {...noMutation(state,"Consultando o seu pedido no sistema."),lookupOrder:true,intent};
  if(intent==="question"||intent==="chat"){
-  return {...noMutation(state,"Pergunta livre; responda apenas com os dados autorizados da loja."),intent};
+  const kept=reconcileCompletedStep(noMutation(state,"Pergunta livre; responda apenas com os dados autorizados da loja."),ctx,mode);
+  return {...kept,intent};
  }
  if(intent==="greet"){
   if(["start","done"].includes(state.stage))execute("oi");
