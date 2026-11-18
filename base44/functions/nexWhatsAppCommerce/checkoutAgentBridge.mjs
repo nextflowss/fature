@@ -1,6 +1,6 @@
 // The AI understands intentions; this layer ensures real checkout state wins.
 // Never infer a payment, customer identity or order status from model output.
-import {nextCommerceTurn,presentReview,paymentOptions} from "./commerceModel.mjs";
+import {nextCommerceTurn,presentReview,paymentOptions,quoteDraft} from "./commerceModel.mjs";
 import {extractCheckoutBundle,extractAddressFragments} from "./checkoutFacts.mjs";
 import {effectiveChannels} from "./availabilityRules.mjs";
 import {useStoredDeliveryAddress,selectSavedAddress,savedAddressQuestion,wantsSavedAddress,refusesSavedAddress} from "./customerContext.mjs";
