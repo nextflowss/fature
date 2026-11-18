@@ -139,7 +139,12 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
    let orders;
    try{orders=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});}
    catch{orders={verified:false,orders:[]};}
-   const post=await processPostSale({svc,ctx,org,phone,message:text,previous,verifiedOrders:orders,mode});
+   const priorProposal=conversation?.draft?.post_sale_pending;
+   const presented=Boolean(priorProposal&&
+    conversation?.last_sent_incoming_id===conversation?.last_incoming_id&&
+    (priorProposal.action==="cancel_request"||Number.isFinite(Number(priorProposal.total))));
+   const allowMutation=presented&&index===inbound.length-1;
+   const post=await processPostSale({svc,ctx,org,phone,message:text,previous,verifiedOrders:orders,mode,allowMutation});
    if(post?.handled){
     const next=post.result;
     next.draft={...previous.draft,...next.draft};
