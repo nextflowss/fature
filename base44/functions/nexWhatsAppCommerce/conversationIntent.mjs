@@ -54,9 +54,16 @@ export function findRequestedProducts(input,products=[]){
  * Existing findRequestedProducts contract stays unchanged for other callers.
  */
 export function findDetailedRequestedProducts(input,products=[],groups=[]){
- const raw=phrase(input);
+ // Very narrow, catalog-backed typo correction found in real voice/WhatsApp
+ // orders ("cozinha com suco" -> "coxinha com suco"). Never invent a product.
+ const hasCoxinha=products.some(p=>normalize(p.name)==="coxinha");
+ const hasCozinha=products.some(p=>normalize(p.name)==="cozinha");
+ const original=String(input||"");
+ const corrected=hasCoxinha&&!hasCozinha&&/\b(cozinha)\s+(?:com|e)\s+(?:um\s+|uma\s+)?(?:suco|refri|refrigerante)\b/i.test(original)?
+  original.replace(/\bcozinha\b/gi,"coxinha"):original;
+ const raw=phrase(corrected);
  if(!raw)return [];
- const base=findRequestedProducts(input,products);
+ const base=findRequestedProducts(corrected,products);
  const entries=base.map(item=>{
   const product=products.find(p=>String(p.id)===String(item.product_id));
   const toks=words(product?.name||"");
