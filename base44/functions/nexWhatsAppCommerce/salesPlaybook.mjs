@@ -3,6 +3,7 @@
 // into an invented line item. No orders or prices are mutated here.
 import {formatCustomerOrderMessage} from "./orderMessageFormat.mjs";
 import {sellableCatalog,isOptionAvailable} from "./catalogRules.mjs";
+import {productSalesCount} from "./salesPopularity.mjs";
 const normalized=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
 const money=value=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 const classOf=(product,categories)=>{
@@ -29,7 +30,9 @@ export function crossSellSuggestions(draft,ctx){
   list.sort((a,b)=>{
    const beverageRank=p=>kind==="beverage"?
     (beverageType(p)==="soda"?0:beverageType(p)==="juice"?1:2):0;
-   return beverageRank(a)-beverageRank(b)||
+   const score=p=>productSalesCount(p,ctx.salesPopularity);
+   return (score(a)||score(b)?score(b)-score(a):0)||
+    beverageRank(a)-beverageRank(b)||
     Number(b.featured===true)-Number(a.featured===true)||
     Number(a.sort_order||0)-Number(b.sort_order||0)||
     Number(a.price||0)-Number(b.price||0);
@@ -59,7 +62,7 @@ export function crossSellPrompt(offer,profile={}){
   "\n\nVocê prefere *a bebida*, *a sobremesa*, *os dois* ou seguimos *sem adicionais*?";
  const item=beverage||dessert||other;
  return item?"Quer acrescentar *"+item.name+"* ("+money(item.price)+") para acompanhar?"+emoji+
-  "\nSe não quiser, é só me dizer *sem adicionais*.":"";
+  "\n\nSe não quiser, é só me dizer *não*.":"";
 }
 
 export function selectCrossSell(text,offer){
