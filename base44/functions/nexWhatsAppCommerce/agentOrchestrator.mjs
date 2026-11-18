@@ -133,7 +133,10 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
  }
  // The checkout/receipt stays 100% server-generated. No model may fabricate an
  // order result or paraphrase a price already approved by the customer.
- if(result.shouldCreate===true||["upsell","channel","zone","district","address","name","payment","change","review","done","submitting"].includes(result.stage)||result.lookupOrder){
+ // Keep the welcoming layout and verified public menu link intact:
+  // a language model must not compress this into a single line.
+  const canonicalWelcome=result.stage==="product"&&String(result.reply||"").includes("https://next-delivery.base44.app/");
+  if(result.shouldCreate===true||canonicalWelcome||["upsell","channel","zone","district","address","name","payment","change","review","done","submitting"].includes(result.stage)||result.lookupOrder){
   return {result,engine:"agent_tool",action:toolTurn.plan.intent};
  }
  const verified={
