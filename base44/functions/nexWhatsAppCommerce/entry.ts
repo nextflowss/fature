@@ -20,6 +20,7 @@ import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
 import {saveConfirmedCustomer} from "./customerMemoryWrites.mjs";
 import {handleCustomerIdentityMessage} from "./customerIdentityChanges.mjs";
 import {isJuiceProduct,summarizeJuiceChoices} from "./juicePreparationLearning.mjs";
+import {loadSalesPopularity} from "./salesPopularity.mjs";
 import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
 import {orderStatusNotice,claimOrderStatusNotification,statusNotificationEligible} from "./orderStatusNotifications.mjs";
@@ -93,7 +94,7 @@ async function loadContext(svc,org,phone){
   svc.DeliveryZone.filter({organization_id:org,active:true},{limit:200}),
  ]);
  if(!store)throw new Error("STORE_NOT_CONFIGURED");
- const customerProfile=phone?await loadVerifiedCustomerProfile(svc.Customer,org,phone,items(zones),svc.CustomerAddress):null;
+ const customerProfile=phone?await loadVerifiedCustomerProfile(svc.Customer,org,phone,items(zones),svc.CustomerAddress,svc.NativeOrder):null;
  return {store,profile:profile||profileFallback,customerProfile,
   products:items(products).filter(item=>store.business_vertical==="services"?item.item_kind==="service":item.item_kind!=="service"),
   groups:items(groups),
@@ -125,6 +126,13 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
  const priorDraft=expired?{...freshDraft(),followup_opt_out:Boolean(conversation?.draft?.followup_opt_out)}:conversation?.draft||freshDraft();
+ // Read bounded, tenant-scoped sales evidence only near an actual upsell.
+ // Ranking is advisory and the authoritative active catalog still controls
+ // availability and prices at each turn.
+ if(["cart"].includes(stageBefore)&&Array.isArray(priorDraft.cart)&&priorDraft.cart.length&&
+  !priorDraft.upsell_shown){
+  ctx.salesPopularity=await loadSalesPopularity(svc,org);
+ }
  // Learn defaults only from tenant-scoped, already recorded orders.
  // One bounded read when choosing a juice flavor; no writes or generated prices.
  const pendingProduct=ctx.products.find(p=>String(p.id)===String(priorDraft?.pending?.product_id||""));
