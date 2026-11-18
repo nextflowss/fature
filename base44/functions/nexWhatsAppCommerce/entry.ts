@@ -17,6 +17,7 @@ import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs"
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
 import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
+import {saveConfirmedCustomer} from "./customerMemoryWrites.mjs";
 import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
 import {orderStatusNotice,claimOrderStatusNotification,statusNotificationEligible} from "./orderStatusNotifications.mjs";
@@ -90,7 +91,7 @@ async function loadContext(svc,org,phone){
   svc.DeliveryZone.filter({organization_id:org,active:true},{limit:200}),
  ]);
  if(!store)throw new Error("STORE_NOT_CONFIGURED");
- const customerProfile=phone?await loadVerifiedCustomerProfile(svc.Customer,org,phone,items(zones)):null;
+ const customerProfile=phone?await loadVerifiedCustomerProfile(svc.Customer,org,phone,items(zones),svc.CustomerAddress):null;
  return {store,profile:profile||profileFallback,customerProfile,
   products:items(products).filter(item=>store.business_vertical==="services"?item.item_kind==="service":item.item_kind!=="service"),
   groups:items(groups),
@@ -191,9 +192,21 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
     if(!response?.ok||!response.order_id)throw new Error(response?.error||"ORDER_NOT_CONFIRMED");
     try{result.reply=confirmedOrderMessage(result.draft,{...ctx,quote:quoteDraft},response);}
     catch{
-     result.reply="✅ *Pedido registrado!*\n"+(response.ticket_number?"🎫 *Senha "+response.ticket_number+"*\n":"")+"Comanda #"+String(response.order_number||response.order_id).slice(-10)+
-      "\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
-      "\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
+     result.reply="✅ *PEDIDO REGISTRADO*\n\nComanda #"+
+      String(response.order_number||response.order_id).slice(-6).toUpperCase()+
+      "\n\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
+      "\n\nSeu pedido foi registrado. Aviso quando a loja aceitar! 😊";
+    }
+    if(channel==="whatsapp"&&mode==="live"&&phone){
+     try{
+      const saved=await saveConfirmedCustomer({svc,organizationId:org,phone,
+       draft:result.draft,orderId:response.order_id,store:ctx.store});
+      if(!saved.saved)console.warn("nex_customer_memory_skipped",saved.reason||"UNKNOWN");
+     }catch(e){
+      // An order was committed; a customer-memory error must not cause a retry
+      // of createNativeOrder or falsely claim that the order failed.
+      console.warn("nex_customer_memory_failed",String(e?.name||"ERROR").slice(0,30));
+     }
     }
     result.stage="done";result.draft={...freshDraft(),followup_opt_out:Boolean(priorDraft.followup_opt_out)};
     createdOrder=true;
