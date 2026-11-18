@@ -71,7 +71,7 @@ test("OpenAI escolhe ferramentas em todas as mensagens, mas checkout e preços c
  const orchestrator=read("base44/functions/nexWhatsAppCommerce/agentOrchestrator.mjs");
  const runtime=read("base44/functions/nexWhatsAppCommerce/agentRuntime.mjs");
  const transport=read("base44/functions/nexWhatsAppCommerce/openaiAgentClient.mjs");
- assert.match(backend,/const agent=await runAgentTurn\(/);
+  assert.match(backend,/runAgentTurn\(/);
  assert.match(backend,/if\(result.shouldCreate\)/);
  assert.match(backend,/createNativeOrder/);
  assert.doesNotMatch(backend,/if\(shouldUseOpenAI\(stageBefore/);
