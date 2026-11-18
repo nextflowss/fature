@@ -1,15 +1,25 @@
 // Verify checkout details already supplied in natural Portuguese speech.
 // Only use a payment method actually configured for the current store.
+import {extractVerifiedStreet} from "./checkoutFacts.mjs";
 const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
  .toLowerCase().trim().replace(/[!?.,;:]+/g," ").replace(/\s+/g," ").trim();
 const maxName=85;
-const rejectedNames=new Set(["oi","olá","ola","sim","nao","não","pix","dinheiro","cartao","cartão","quero","gostaria","ok","certo","isso","confirma","confirmar"]);
+const rejectedNames=new Set(["oi","olá","ola","sim","nao","não","pix","dinheiro","cartao","cartão","quero","gostaria","ok","certo","isso","confirma","confirmar","ja mandei","ja enviei","ja passei","ja falei","eu mandei","eu enviei","eu ja mandei","nao entendi","nao sei","meu pedido","qual valor","boa noite","bom dia","boa tarde","coxinha","coca zero","coca","rua","entrega","delivery","retirada"]);
+export const isPlausibleName=value=>{
+ const t=String(value||"").trim().replace(/\s+/g," ");
+ const n=norm(t);
+ if(!t||t.length>85||rejectedNames.has(n))return false;
+ if(/^(?:ja |eu |nao |me |voce |quer|quero |qual |porque |pode |tem |tenho |foi |falei |mandei |obrigad|entendi |rua |av |avenida |travessa |bairro |centro |pedido |dinheiro |pix |cartao |confirm|troco |um |uma )/.test(n))return false;
+ if(/\b(?:pagar|pagamento|receber|enviar|mandar|inclui|pedido|finalizar|entrega|retirada|dinheiro|pix|cartao|troco|rua|avenida|bairro)\b/.test(n))return false;
+ const words=t.split(/\s+/);
+ return words.length<=5&&/^[\p{L}][\p{L}'-]*(?: [\p{L}][\p{L}'-]*){0,4}$/u.test(t)&&t.length>=2;
+};
 const tidyName=s=>{
  const t=String(s||"").trim().replace(/\s+/g," ").replace(/[,;:]+$/,"").slice(0,maxName);
- if(!/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' -]{1,84}$/.test(t))return "";
+ if(!isPlausibleName(t))return "";
  const parts=t.split(/\s+/);
  if(parts.length>5||parts.some(w=>/\d/.test(w)))return "";
- return rejectedNames.has(norm(t))?"":t;
+ return t;
 };
 export function checkoutApproval(message){
  const t=norm(message);
@@ -31,9 +41,10 @@ export function paymentFromText(message,allowed=[]){
 }
 export function nameFromText(message){
  const text=String(message||"").trim().replace(/\s+/g," ").slice(0,240);
- const explicit=text.match(/\b(?:meu nome (?:é|e)|me chamo|me chama de|pode colocar|anota (?:o nome )?|sou o|sou a|sou)\s+([A-Za-zÀ-ÿ' -]{2,90}?)(?=\s*(?:[,;.]|(?:vou |irei |pra |para )?pagar\b|no pix\b|via pix\b|com pix\b|dinheiro\b|cart[aã]o\b|$))/i);
+ // Explicit self-identification takes precedence over a bare name.
+ const explicit=text.match(/(?:^|\b)(?:meu nome (?:é|e)|me chamo|pode colocar (?:no nome de )?|anota (?:o nome )?|sou o|sou a|sou)\s+([\p{L}' -]{2,85}?)(?=\s*(?:[,;.]|(?:e\s+)?(?:vou|irei|quero)\s+pagar\b|no pix\b|via pix\b|em dinheiro\b|cart[aã]o\b|$))/iu);
  if(explicit){const n=tidyName(explicit[1]);if(n)return n;}
- const prefix=text.match(/^([A-Za-zÀ-ÿ' -]{2,90}?)(?=\s*(?:;|,|vou pagar\b|pago\b|pagamento\b|no pix\b|via pix\b|com pix\b|pix\b|no cart[aã]o\b|em dinheiro\b|dinheiro\b|$))/i);
+ const prefix=text.match(/^([\p{L}' -]{2,85}?)(?=\s*(?:;|,|(?:e\s+)?(?:vou|irei|quero)\s+pagar\b|pago\b|pagamento\b|no pix\b|via pix\b|com pix\b|pix\b|no cart[aã]o\b|em dinheiro\b|dinheiro\b|$))/iu);
  return prefix?tidyName(prefix[1]):"";
 }
 export function hasPaymentIntent(text,stage){
@@ -51,11 +62,8 @@ export function cleanSavedName(raw,allowed=[]){
 // A street-and-number may arrive before the neighborhood in quick WhatsApp
 // messages. Record it for later, but never guess a missing street or house no.
 export function streetNumberFromText(message){
- const raw=String(message||"").trim().slice(0,240);
- const match=raw.match(/^((?:(?:rua|r\.?|avenida|av\.?|travessa|alameda|estrada|rodovia|quadra)\s+)[^,;]{1,130}),\s*(\d{1,7}[a-z]?)\s*$/i);
- if(!match)return null;
- const street=match[1].trim(),number=match[2].trim();
- return street.length>=4?{street,number}:null;
+ const address=extractVerifiedStreet(message);
+ return address?{street:address.street,number:address.number}:null;
 }
 
 export function nextMissingDetail(draft,ctx,mode="test"){
@@ -67,7 +75,7 @@ export function nextMissingDetail(draft,ctx,mode="test"){
   if(!draft.district)return "district";
   if(!draft.street||!draft.number)return "address";
  }
- if(!draft.name||draft.name.trim().length<2)return "name";
+ if(!isPlausibleName(draft.name))return "name";
  if(!draft.payment)return "payment";
  if(draft.payment==="Dinheiro"&&draft.cash_change_answered!==true)return "change";
  return "ready";

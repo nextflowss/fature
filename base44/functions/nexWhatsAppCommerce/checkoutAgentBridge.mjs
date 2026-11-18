@@ -1,8 +1,10 @@
 // The AI understands intentions; this layer ensures real checkout state wins.
 // Never infer a payment, customer identity or order status from model output.
 import {nextCommerceTurn,presentReview,paymentOptions} from "./commerceModel.mjs";
+import {extractCheckoutBundle} from "./checkoutFacts.mjs";
+import {useStoredDeliveryAddress,wantsSavedAddress,refusesSavedAddress} from "./customerContext.mjs";
 import {
- checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText
+ checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText,isPlausibleName
 } from "./checkoutConversationPolicy.mjs";
 const clean=s=>String(s||"").trim().slice(0,120);
 const validMethods=(ctx,mode)=>{
@@ -22,6 +24,7 @@ export function repairRememberedCheckout(draft,ctx,mode){
  const d={...draft};
  const saved=cleanSavedName(d.name,validMethods(ctx,mode));
  if(saved.name&&saved.name!==d.name)d.name=saved.name;
+ else if(!isPlausibleName(d.name))d.name="";
  if(!d.payment&&saved.payment)d.payment=saved.payment;
  if(d.payment==="Dinheiro"&&d.change_for>0)d.cash_change_answered=true;
  return d;
@@ -31,6 +34,10 @@ export function checkoutContinuation(draft,ctx,mode="test"){
  const missing=nextMissingDetail(d,ctx,mode);
  if(missing==="item")return result("cart",d,"O que mais você gostaria de pedir? 😊");
  if(missing==="channel")return result("channel",d,channelQuestion());
+ if((missing==="zone"||missing==="district")&&ctx.customerProfile?.address&&!d.saved_address_offered){
+  d.saved_address_offered=true;d.awaiting_saved_address=true;
+  return result(missing,d,"Vi que este número já tem um endereço cadastrado. 😊 Quer *usar o mesmo endereço* ou prefere informar outro bairro?");
+ }
  if(missing==="zone"||missing==="district")return result(missing,d,"Em qual *bairro* será a entrega? 🛵");
  if(missing==="address")return result("address",d,"Qual a *rua e número* para a entrega? 🛵");
  if(missing==="name")return result("name",d,nameQuestion());
@@ -44,6 +51,50 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  const stage=previous.stage||"start";
  const d=repairRememberedCheckout(previous.draft||{},ctx,mode);
  const methods=validMethods(ctx,mode);
+ // Even if the LLM calls the utterance "chat", a reply to the troco
+ // question must finish the checkout rather than looping on payment.
+ if(stage==="change"&&d.payment==="Dinheiro"){
+  const normalized=original.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  if(/^(nao|n|sem troco|nao precisa|nao quero|nao obrigado|nao obrigada)$/.test(normalized)||
+    /^\d{1,6}(?:[.,]\d{1,2})?(?:\s*(?:reais|r\$))?$/.test(normalized)){
+   return {handled:true,result:nextCommerceTurn({stage,draft:d},original,ctx,mode)};
+  }
+ }
+ if(d.channel==="delivery"&&["zone","district","address","name"].includes(stage)&&ctx.customerProfile?.address){
+  if(wantsSavedAddress(original)){
+   const reused=useStoredDeliveryAddress(d,ctx.customerProfile);
+   if(reused){
+    reused.saved_address_offered=true;reused.awaiting_saved_address=false;
+    reused.checkout_started=true;
+    return {handled:true,result:checkoutContinuation(reused,ctx,mode)};
+   }
+  }
+  if(d.awaiting_saved_address&&refusesSavedAddress(original)){
+   d.awaiting_saved_address=false;d.saved_address_offered=true;
+   return {handled:true,result:result("zone",d,"Sem problema! 😊 Qual o *bairro* da nova entrega?")};
+  }
+  if(d.awaiting_saved_address){
+   d.awaiting_saved_address=false;
+  }
+ }
+ // A complete WhatsApp message may supply several facts at once, including
+ // address + name + payment in separate lines. Only validated fields are kept.
+ if(["zone","district","address","name","payment","cart"].includes(stage)&&
+   d.channel==="delivery"){
+  const bundle=extractCheckoutBundle(original);
+  if(bundle.address){
+   d.street=bundle.address.street;d.number=bundle.address.number;
+   const suppliedName=nameFromText(bundle.other);
+   if(suppliedName)d.name=suppliedName;
+   const paid=hasPaymentIntent(bundle.other,"name")?paymentFromText(bundle.other,methods):"";
+   if(paid){
+    if(d.payment!==paid)d.cash_change_answered=paid!=="Dinheiro";
+    d.payment=paid;
+   }
+   d.checkout_started=true;
+   return {handled:true,result:checkoutContinuation(d,ctx,mode)};
+  }
+ }
  // If address arrives before the client specifies which neighborhood it is in,
  // remember it and ask only for the missing zone. No delivery fee is guessed.
  if(["zone","district"].includes(stage)&&!d.street&&!d.number){
@@ -56,7 +107,7 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  // WhatsApp webhooks can arrive in a burst: a customer may send "Rua C, 11"
  // and "Jacob" before the prior response reaches their phone. Remember a
  // clear standalone name even if the address turn is currently in flight.
- if(stage==="address"&&!d.name&&!/^\s*(rua|avenida|av\.?|travessa|estrada|alameda|quadra|condominio|residencial)\b/i.test(original)
+ if(stage==="address"&&!d.name&&!/\b(rua|avenida|av\.?|travessa|estrada|alameda|quadra|condominio|residencial|bairro)\b/i.test(original)
   &&!/\d/.test(original)){
   const name=nameFromText(original);
   if(name){
@@ -116,6 +167,10 @@ export function reconcileCompletedStep(step,ctx,mode="test"){
  if(!step||step.shouldCreate||["review","submitting","done","product","complement","complement_pair","upsell"].includes(step.stage))return step;
  const d=step.draft||{};
  if(step.stage==="cart"&&(d.checkout_started||d.channel))return checkoutContinuation(d,ctx,mode);
+ if(step.stage==="zone"&&d.channel==="delivery"&&ctx.customerProfile?.address&&!d.zone_id&&!d.saved_address_offered){
+  d.saved_address_offered=true;d.awaiting_saved_address=true;
+  return result("zone",d,"Você já comprou conosco! 😊 Quer usar o *endereço cadastrado* ou prefere informar outro bairro?");
+ }
  if(step.stage==="address"&&d.street&&d.number)return checkoutContinuation(d,ctx,mode);
  if(step.stage==="name"&&d.name)return checkoutContinuation(d,ctx,mode);
  if(step.stage==="payment"&&d.payment)return checkoutContinuation(d,ctx,mode);

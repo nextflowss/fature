@@ -15,6 +15,8 @@ import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
+import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
+import {explainPostSale} from "./postSaleSupport.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -85,7 +87,8 @@ async function loadContext(svc,org,phone){
   svc.DeliveryZone.filter({organization_id:org,active:true},{limit:200}),
  ]);
  if(!store)throw new Error("STORE_NOT_CONFIGURED");
- return {store,profile:profile||profileFallback,
+ const customerProfile=phone?await loadVerifiedCustomerProfile(svc.Customer,org,phone,items(zones)):null;
+ return {store,profile:profile||profileFallback,customerProfile,
   products:items(products).filter(item=>store.business_vertical==="services"?item.item_kind==="service":item.item_kind!=="service"),
   groups:items(groups),
   categories:items(categories),zones:items(zones),phone};
@@ -124,19 +127,14 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
   message,mode,
   key:Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"",
   model:Deno.env.get("NEXTDELIVERY_OPENAI_MODEL")||"",
-  resolveOrderStatus:async()=>{
-   if(channel!=="whatsapp"||!phone)return "Para consultar pedidos, precisamos validar seu número no WhatsApp da loja.";
+  resolveOrderStatus:async({kind="status"}={})=>{
+   if(channel!=="whatsapp"||!phone)return "Para consultar com segurança, preciso que fale pelo WhatsApp usado no pedido.";
    try{
     const found=await lookupCustomerOrders(svc.NativeOrder,{organizationId:org,phone});
     const orders=found.verified?customerOrdersToday(found.orders,phone,Date.now(),ctx.store.business_timezone):[];
-    const latest=orders[0]||null;
-    return !found.verified?
-      "Não consegui verificar seus pedidos com segurança agora. A equipe da loja pode conferir pelo telefone cadastrado.":
-      latest?
-      "✅ Encontrei sua *comanda #"+String(latest.id||"").slice(-6).toUpperCase()+"* de hoje.\n*Status:* "+safeOrderStatus(latest)+".\n\nSe quiser fazer outro pedido, é só me avisar. 😊":
-      "Ainda não encontrei pedido de hoje vinculado a este número. Se usou outro telefone no cardápio, a loja pode conferir.\n\nSe preferir, posso ajudar por aqui. 😊";
+    return explainPostSale({kind,order:orders[0]||null,verified:found.verified,store:ctx.store});
    }catch{
-    return "Não consegui acessar o status dos pedidos agora. Pode tentar novamente ou pedir ajuda à equipe.";
+    return "Não consegui consultar o status agora. Não alterei nenhum pedido. A equipe da loja pode conferir. 🙏";
    }
   }
  });
