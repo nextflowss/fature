@@ -149,7 +149,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
   if(channel==="whatsapp"&&result.stage==="product"&&String(result.reply||"").includes(PUBLIC_ORIGIN+"/")){
    result.draft={...result.draft,menu_link_shared:true,menu_link_intent_at:new Date().toISOString(),followup_sent_for:""};
   }
-  if(ctx.profile?.use_emojis===false)result.reply=String(result.reply||"").replace(/\\p{Extended_Pictographic}/gu,"").replace(/\\uFE0F/g,"").trim();
+  if(ctx.profile?.use_emojis===false)result.reply=String(result.reply||"").replace(/\p{Extended_Pictographic}/gu,"").replace(/\uFE0F/g,"").trim();
   // Never submit an order if the customer continued writing after CONFIRMAR:
   // their newer message may be a correction, so require a fresh final review.
   if(result.shouldCreate&&index!==inbound.length-1){
@@ -169,15 +169,15 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
     if(!response?.ok||!response.order_id)throw new Error(response?.error||"ORDER_NOT_CONFIRMED");
     try{result.reply=confirmedOrderMessage(result.draft,{...ctx,quote:quoteDraft},response);}
     catch{
-     result.reply="✅ *Pedido registrado!*\\nComanda #"+String(response.order_number||response.order_id).slice(-10)+
-      "\\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
-      "\\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
+     result.reply="✅ *Pedido registrado!*\nComanda #"+String(response.order_number||response.order_id).slice(-10)+
+      "\nTotal: "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(response.total||0))+
+      "\n"+(response.status==="preparing"?"Aceito e em preparação.":"Aguardando aceite da loja.");
     }
     result.stage="done";result.draft={...freshDraft(),followup_opt_out:Boolean(priorDraft.followup_opt_out)};
     createdOrder=true;
    }catch(failure){
     result.stage="review";
-    result.reply="Não consegui confirmar o pedido no sistema agora. Não considere a compra registrada.\\n"+
+    result.reply="Não consegui confirmar o pedido no sistema agora. Não considere a compra registrada.\n"+
      "Envie *CONFIRMAR* para tentar novamente ou solicite atendimento humano.";
     console.warn("nex_commerce_checkout_failed",failure?.name||"unknown");
    }
