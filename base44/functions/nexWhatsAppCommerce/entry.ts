@@ -24,6 +24,7 @@ import {loadSalesPopularity} from "./salesPopularity.mjs";
 import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
 import {orderStatusNotice,claimOrderStatusNotification,statusNotificationEligible} from "./orderStatusNotifications.mjs";
+import {canNotifyOrderStatus} from "./statusPermissions.mjs";
 
 const cleaned=(v,max=200)=>String(v??"").trim().slice(0,max);
 const error=(code,status=400)=>Response.json({ok:false,error:code},{status,headers:{"cache-control":"no-store"}});
@@ -461,15 +462,17 @@ async function handleInboxDrain(body,b44){
 }
 
 async function handleOrderStatusNotification(body,b44){
- // NativeOrder workflow is trusted only after authenticated admin verification.
- const user=await b44.auth.me().catch(()=>null);
- if(!user||user.role!=="admin")return error("FORBIDDEN",403);
+ // Invoked after a verified NativeOrder status change. Tenant staff may notify
+ // only for the transition they have permission to perform; entity and org
+ // are still re-read under service role before any WhatsApp send.
  const org=cleaned(body.organization_id,120);
  const id=cleaned(body.order_id,120);
  const expected=cleaned(body.expected_status,45);
  if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!id||
   !["preparing","ready","out_for_delivery","completed","cancelled"].includes(expected))
   return error("INVALID_STATUS_EVENT");
+ const user=await b44.auth.me().catch(()=>null);
+ if(!await canNotifyOrderStatus(b44,user,org,expected))return error("FORBIDDEN",403);
  const svc=b44.asServiceRole.entities;
  const orderRows=items(await svc.NativeOrder.filter({id,organization_id:org},{limit:2}));
  if(orderRows.length!==1)return ok({skipped:true,reason:"ORDER_NOT_FOUND"});
