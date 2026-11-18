@@ -1,0 +1,22 @@
+{
+  "name": "NexCommerceLearning",
+  "type": "object",
+  "properties": {
+    "organization_id": {"type":"string"},
+    "channel": {"type":"string","enum":["whatsapp","preview"]},
+    "contact_key": {"type":"string"},
+    "kind": {"type":"string","enum":["juice_preparation","avoid_upsell","preferred_fulfillment"]},
+    "value": {"type":"string"},
+    "source": {"type":"string","enum":["explicit_customer"]},
+    "evidence_message_id": {"type":"string"},
+    "last_observed_at": {"type":"string","format":"date-time"},
+    "active": {"type":"boolean","default":true}
+  },
+  "required":["organization_id","channel","contact_key","kind","value","source"],
+  "rls":{
+    "create":{"user_condition":{"role":"admin"}},
+    "read":{"user_condition":{"role":"admin"}},
+    "update":{"user_condition":{"role":"admin"}},
+    "delete":{"user_condition":{"role":"admin"}}
+  }
+}
