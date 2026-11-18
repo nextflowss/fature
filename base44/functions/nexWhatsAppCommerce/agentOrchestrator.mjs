@@ -4,6 +4,7 @@ import {nexBusinessContext} from "./openaiPrompt.mjs";
 import {LIA_SALES_CONVERSATION_SKILL} from "./salesConversationSkill.mjs";
 import {publicCatalog,freshDraft} from "./commerceModel.mjs";
 import {applyAgentAction,agentStateSummary,safeAgentReply} from "./agentRuntime.mjs";
+import {postSaleIntent,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {requestAgentToolPlan,requestAgentNaturalReply} from "./openaiAgentClient.mjs";
 import {hasApiKey,configuredModel} from "./openaiClient.mjs";
 const clip=(value,len=250)=>String(value||"").trim().slice(0,len);
@@ -65,6 +66,21 @@ export function agentUnavailableMessage(ctx,code){
 export async function runAgentTurn({ctx,previous={},message="",mode="test",key,model,resolveOrderStatus,fetchImpl=fetch}){
  const stage=previous.stage||"start",draft=previous.draft||freshDraft();
  const history=keepHistory(draft.agent_history);
+ const support=postSaleIntent(message);
+ if(support&&typeof resolveOrderStatus==="function"){
+  if(isUnfinishedCart(stage,draft)&&support==="cancel_request"){
+   return {result:{stage,draft,shouldCreate:false,reply:
+    "Você quer cancelar o *carrinho que estamos montando* ou uma *comanda já registrada*? 😊"},
+    engine:"agent_tool",action:"cancel_disambiguation"};
+  }
+  if(!isUnfinishedCart(stage,draft)){
+   let answer;
+   try{answer=await resolveOrderStatus({kind:support});}
+   catch{answer="Não consegui consultar sua comanda com segurança agora. A equipe pode ajudar. 🙏";}
+   return {result:{stage,draft,shouldCreate:false,reply:String(answer||"Não consegui localizar uma comanda neste número.").slice(0,1600)},
+    engine:"agent_tool",action:support};
+  }
+ }
  if(!hasApiKey(key)){
   return {result:{stage,draft,shouldCreate:false,reply:agentUnavailableMessage(ctx,"OPENAI_NOT_CONFIGURED")},
    engine:"unavailable",reason:"OPENAI_NOT_CONFIGURED"};
@@ -109,7 +125,7 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
   const safe=safeAgentReply(natural,result,ctx);
   if(safe)result.reply=safe;
   else if(["question","chat"].includes(toolTurn.plan.intent))
-   result.reply="Me explica um pouquinho o que você procura? Vou conferir as opções da loja para te orientar direitinho. 😊";
+   result.reply="Vou conferir o que temos no cardápio para te orientar. 😊 Pode me dizer qual produto ou informação precisa?";
  }catch(error){
   if(["question","chat"].includes(toolTurn.plan.intent))
    result.reply=agentUnavailableMessage(ctx,error?.code||"OPENAI_ERROR");
