@@ -11,6 +11,7 @@ import {agentStateSummary} from "./agentRuntime.mjs";
 import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
+import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
@@ -258,7 +259,7 @@ async function handleWebhook(req,envelope,b44){
  const id=cleaned(message.messageid||message.id,200);
  if(!id)return ok({ignored:true,reason:"MISSING_ID"});
  const contact=cleaned(message.chatid,170);
- const reply=await runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",conn.automation_mode==="live"?"live":"test",senderPhone);
+ const reply=await retryNonCheckoutSessionConflict(()=>runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",conn.automation_mode==="live"?"live":"test",senderPhone),{message:message.text,maxRetries:1});
  if(reply.duplicate&&reply.sent)return ok({duplicate:true,alreadyDelivered:true});
  // A previous send can fail after state was persisted. Duplicate inbound
  // deliveries may safely resend the stored text without running order logic.
