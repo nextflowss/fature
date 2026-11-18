@@ -337,6 +337,7 @@ export function presentReview(draft,ctx){
 
 export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="test"){
  const ctx={products:publicCatalog(rawContext.products||[],rawContext.categories||[]),learning:rawContext.juiceLearning||{},
+  salesPopularity:rawContext.salesPopularity||{},
   groups:rawContext.groups||[],categories:rawContext.categories||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
   store:rawContext.store||{},profile:rawContext.profile||{}};
  const d={...freshDraft(),...(previous.draft||{})};
