@@ -1,7 +1,8 @@
 // Real assistant: GPT chooses and calls the order tool for EVERY inbound turn.
 // Base44 then checks the tool's action against the canonical ordering engine.
 import {nexBusinessContext} from "./openaiPrompt.mjs";
-import {LIA_SALES_CONVERSATION_SKILL} from "./salesConversationSkill.mjs";
+import {LIA_SALES_CONVERSATION_SKILL,declineExtraItems} from "./salesConversationSkill.mjs";
+import {explicitFulfillmentChoice,cashTenderAmount} from "./checkoutConversationPolicy.mjs";
 import {publicCatalog,freshDraft,isVerifiedPendingSelection} from "./commerceModel.mjs";
 import {applyAgentAction,agentStateSummary,safeAgentReply} from "./agentRuntime.mjs";
 import {postSaleIntent,isUnfinishedCart} from "./postSaleSupport.mjs";
@@ -34,6 +35,9 @@ export function agentInstructions(ctx,{forReply=false,mode="test"}={}){
   "Escolha sabores e complementos em sequência, um grupo por mensagem: primeiro coxinha, depois sabor do suco, depois leite. Não invente seleções que a pessoa não disse.",
   "Em listas de sabores, apresente apenas alternativas ativas e não pausadas da própria loja. Nunca recombine opções de produtos diferentes.",
   "Após um pedido completo, confirme um endereço cadastrado quando existir, sem presumir a entrega. Confirme alteração de nome e mudança de telefone com verificação.",
+  "Endereço cadastrado é memória, não autorização de entrega: antes do endereço sempre pergunte entrega ou retirada quando o cliente ainda não escolheu neste pedido.",
+  "Na revisão o cliente pode alterar entrega para retirada e vice-versa, sem perder itens nem valores. Não peça confirmação de um canal já escolhido e não bloqueie correção antes de CONFIRMAR.",
+  "Se o cliente disser 'pra 50' após escolher dinheiro, é valor de troco R$ 50,00; não faça pergunta repetida. O servidor calcula o troco.",
   "Sua função é vender por conversa natural e concluir pedidos; não se limite a mandar link nem a preencher formulários.",
   "O link do catálogo é a PRIMEIRA opção no cumprimento inicial, mas compras inteiras também podem ser feitas pelo WhatsApp.",
   "O Next Delivery valida o preço, opção, bairro, frete e pagamento. Você não é autorizada a criar pedidos sem confirmação expressa depois da comanda.",
@@ -114,6 +118,18 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
    return {result:{stage,draft,shouldCreate:false,reply:String(answer||"Não consegui localizar uma comanda neste número.").slice(0,1600)},
     engine:"agent_tool",action:support};
   }
+ }
+ // Direct customer choices and change-for-cash amounts must not be classified
+ // by a model. In particular, "não" at the cart means no more items, and
+ // never authorizes delivery just because the customer has an old address.
+ const selectedChannel=explicitFulfillmentChoice(message);
+ const directCash=stage==="change"&&cashTenderAmount(message)!==null;
+ const directDecline=["cart","upsell"].includes(stage)&&declineExtraItems(message);
+ if((selectedChannel&&(draft.cart||[]).length) || directCash || directDecline){
+  const intent=selectedChannel|| (directDecline?"decline":"payment");
+  const resolved=applyAgentAction({previous:{stage,draft},message,
+   plan:{intent,normalized_utterance:message},ctx,mode});
+  return {result:resolved,engine:"agent_tool",action:"verified_checkout_choice"};
  }
  // Mandatory flavor/milk replies are validated by the ordering engine, not
  // categorized by a probabilistic AI action. This also avoids a second AI call
