@@ -3,6 +3,7 @@
 import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
 import {findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
+import {resemblesRegisteredDeliveryZone} from "./deliveryZoneNames.mjs";
 import {colaVariant} from "./beverageCatalogAlias.mjs";
 import {checkoutApproval,nextMissingDetail,streetNumberFromText} from "./checkoutConversationPolicy.mjs";
 import {checkUserCheckoutTurn,reconcileCompletedStep} from "./checkoutAgentBridge.mjs";
@@ -147,7 +148,7 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  const choiceOverride=["complement","complement_pair"].includes(state.stage)&&shortAnswer&&
   (Boolean(pendingGroup)||["chat","question"].includes(declared));
  const zoneAnswer=state.stage==="zone"&&shortAnswer&&
-  (ctx.zones||[]).some(z=>normalizeText(z.name).includes(normalizeText(message))&&normalizeText(message).length>=3);
+  resemblesRegisteredDeliveryZone(message,ctx.zones||[]);
  const districtAnswer=state.stage==="district"&&shortAnswer&&normalizeText(message).length>=3&&
   !/\d/.test(message);
  const streetAnswer=state.stage==="address"&&Boolean(streetNumberFromText(message));
