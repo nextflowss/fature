@@ -83,7 +83,7 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
    d.channel==="delivery"){
   const bundle=extractCheckoutBundle(original);
   if(bundle.address){
-   d.street=bundle.address.street;d.number=bundle.address.number;
+   d.street=bundle.address.street;d.number=bundle.address.number;d.reference=bundle.address.reference||"";
    const suppliedName=nameFromText(bundle.other);
    if(suppliedName)d.name=suppliedName;
    const paid=hasPaymentIntent(bundle.other,"name")?paymentFromText(bundle.other,methods):"";
