@@ -80,6 +80,11 @@
     "request_fingerprint": {
       "type": "string"
     },
+    "ticket_number": { "type": "integer" },
+    "ticket_day": { "type": "string", "format": "date" },
+    "status_last_notified": { "type": "string" },
+    "status_notification_claim": { "type": "string" },
+    "status_notified_at": { "type": "string", "format": "date-time" },
     "source": {
       "type": "string",
       "default": "native"
