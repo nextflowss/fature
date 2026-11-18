@@ -1,6 +1,6 @@
 // The LLM selects an action; only this server-side adapter may change a cart.
 // A language-model utterance is never trusted as a price, order ID or payment.
-import {nextCommerceTurn,freshDraft,publicCatalog,activeGroups,activeOptions,quoteDraft,normalizeText} from "./commerceModel.mjs";
+import {nextCommerceTurn,freshDraft,publicCatalog,activeGroups,activeOptions,quoteDraft,normalizeText,isVerifiedPendingSelection} from "./commerceModel.mjs";
 import {findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
 import {resemblesRegisteredDeliveryZone} from "./deliveryZoneNames.mjs";
@@ -143,8 +143,9 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  const pendingGroup=(ctx.groups||[]).find(g=>Array.isArray(g.product_ids)&&
   g.product_ids.map(String).includes(String(state.draft.pending?.product_id||""))&&colaVariant(g,message));
  const shortAnswer=!/\?|^(quanto|qual|quais|como|tem|voces tem|vende|preco|valor|saber)\b/.test(normalizeText(message));
- const choiceOverride=["complement","complement_pair"].includes(state.stage)&&shortAnswer&&
-  (Boolean(pendingGroup)||["chat","question"].includes(declared));
+ const choiceOverride=["complement","complement_pair"].includes(state.stage)&&
+  (isVerifiedPendingSelection(state.stage,state.draft,message,ctx)||
+   (shortAnswer&&(Boolean(pendingGroup)||["chat","question"].includes(declared))));
  const zoneAnswer=state.stage==="zone"&&shortAnswer&&
   resemblesRegisteredDeliveryZone(message,ctx.zones||[]);
  const districtAnswer=state.stage==="district"&&shortAnswer&&normalizeText(message).length>=3&&

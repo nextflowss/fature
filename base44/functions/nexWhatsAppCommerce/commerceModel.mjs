@@ -12,6 +12,7 @@ import {declineExtraItems,finishCartIntent} from "./salesConversationSkill.mjs";
 import {warmReply} from "./conversationVoice.mjs";
 import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
 import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair} from "./salesPlaybook.mjs";
+import {defaultJuicePreparation} from "./juicePreparationLearning.mjs";
 import {orderItemLines,orderDeliveryAddress} from "./orderMessageFormat.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
@@ -172,6 +173,20 @@ function inferProductSelections(groups,detail){
  return groups.map(g=>prefillSingleOption(g,detail)).filter(Boolean);
 }
 
+export function isVerifiedPendingSelection(stage,draft,message,rawContext={}){
+ if(!["complement","complement_pair"].includes(stage)||!draft?.pending?.product_id||
+  /\?/.test(String(message||""))||/^(quanto|qual|quais|tem|voces tem|voce tem)\b/i.test(normalizeText(message)))return false;
+ const groups=itemChoiceGroups(rawContext.groups||[],draft.pending.product_id);
+ const selected=new Set((draft.pending.selections||[]).map(x=>String(x.group_id)));
+ const target=stage==="complement"?
+  groups[Number(draft.complement_index)||0]:groups.find(g=>!selected.has(String(g.id)));
+ if(!target||selected.has(String(target.id)))return false;
+ const auto=prefillSingleOption(target,message);
+ if(auto?.option_ids?.length)return true;
+ const parsed=parseOptionSelection(message,target);
+ return Boolean(parsed?.ids&&parsed.ids.length>=Number(target.min_select||0));
+}
+
 export function presentGroup(group,profile={},hint="",productName=""){
  const cola=colaQuestion(group,hint);
  if(cola)return cola;
@@ -323,7 +338,7 @@ export function presentReview(draft,ctx){
 }
 
 export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="test"){
- const ctx={products:publicCatalog(rawContext.products||[],rawContext.categories||[]),
+ const ctx={products:publicCatalog(rawContext.products||[],rawContext.categories||[]),learning:rawContext.juiceLearning||{},
   groups:rawContext.groups||[],categories:rawContext.categories||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
   store:rawContext.store||{},profile:rawContext.profile||{}};
  const d={...freshDraft(),...(previous.draft||{})};
@@ -349,6 +364,8 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  const selectItem=(selected,quantity,fromQueue=false,detail="")=>{
   const associated=itemChoiceGroups(ctx.groups,selected.id);
   d.pending={product_id:String(selected.id),quantity,selections:inferProductSelections(associated,detail)};
+  const initialDefault=defaultJuicePreparation({store:ctx.store,product:selected,groups:associated,selections:d.pending.selections,learning:ctx.learning});
+  if(initialDefault)d.pending.selections.push(initialDefault);
   d.pending_hint=String(detail||"").slice(0,130);
   d.complement_index=0;
   if(associated.length){
@@ -438,6 +455,10 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
      d.pending.selections.push(selected);
    }
   }
+  const product=ctx.products.find(p=>String(p.id)===String(d.pending?.product_id));
+  const milkDefault=defaultJuicePreparation({store:ctx.store,product,groups:associated,
+   selections:d.pending.selections,learning:ctx.learning});
+  if(milkDefault)d.pending.selections.push(milkDefault);
   d.complement_index+=1;
   const next=associated.findIndex((item,index)=>index>=d.complement_index&&!d.pending.selections.some(x=>String(x.group_id)===String(item.id)));
   if(next>=0){d.complement_index=next;return commit(presentGroup(associated[next],ctx.profile,"",

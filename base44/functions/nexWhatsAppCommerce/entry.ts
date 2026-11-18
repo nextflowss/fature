@@ -19,6 +19,7 @@ import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,custome
 import {loadVerifiedCustomerProfile} from "./customerContext.mjs";
 import {saveConfirmedCustomer} from "./customerMemoryWrites.mjs";
 import {handleCustomerIdentityMessage} from "./customerIdentityChanges.mjs";
+import {isJuiceProduct,summarizeJuiceChoices} from "./juicePreparationLearning.mjs";
 import {explainPostSale,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {postSaleAction,processPostSale} from "./postSaleWorkflow.mjs";
 import {orderStatusNotice,claimOrderStatusNotification,statusNotificationEligible} from "./orderStatusNotifications.mjs";
@@ -124,6 +125,22 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
  const expired=Number.isFinite(lastActivity)&&Date.now()-lastActivity>2*60*60*1000;
  const stageBefore=expired?"start":conversation?.stage||"start";
  const priorDraft=expired?{...freshDraft(),followup_opt_out:Boolean(conversation?.draft?.followup_opt_out)}:conversation?.draft||freshDraft();
+ // Learn defaults only from tenant-scoped, already recorded orders.
+ // One bounded read when choosing a juice flavor; no writes or generated prices.
+ const pendingProduct=ctx.products.find(p=>String(p.id)===String(priorDraft?.pending?.product_id||""));
+ const pendingFlavorChosen=(priorDraft?.pending?.selections||[]).some(selection=>
+  ctx.groups.some(group=>String(group.id)===String(selection.group_id)&&/sabor/i.test(group.name)));
+ if(["complement","complement_pair"].includes(stageBefore)&&isJuiceProduct(pendingProduct)&&!pendingFlavorChosen){
+  try{
+   const recent=items(await svc.NativeOrder.filter({
+    organization_id:org,status:{$in:["received","preparing","ready","out_for_delivery","completed"]}
+   },{sort:"-created_date",limit:160}));
+   ctx.juiceLearning=summarizeJuiceChoices(recent,ctx.groups,ctx.products);
+  }catch{
+   ctx.juiceLearning={}; // Never delay checkout or guess a paid option on lookup failure.
+  }
+ }
+
  // Each actual inbound message keeps its order and history. Suppress intermediate
  // replies; only the final verified checkout state is sent to the customer.
  const inbound=(Array.isArray(message)?message:[{id:requestId,text:message}])
