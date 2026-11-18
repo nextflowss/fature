@@ -22,15 +22,15 @@ const items=[
  ]}
 ];
 test("display abrevia c/ e prioriza sabor mesmo quando grupo de leite vem primeiro",()=>{
- assert.equal(compactItemName(items[0]),"Sucos Naturais (Bacuri c/ Leite)");
- assert.equal(compactItemLine(items[0],{bullet:true,separator:" — "}),"• 1x Sucos Naturais (Bacuri c/ Leite) — R$ 10,00".replace(/\u00a0/g,"\u00a0"));
- assert.equal(compactItemName(items[1]),"Coxinha (Frango c/ Catupiry)");
+ assert.equal(compactItemName(items[0]),"Sucos Naturais — Bacuri c/ Leite");
+ assert.equal(compactItemLine(items[0],{bullet:true,separator:" — "}),"• *1x Sucos Naturais*\n   _Bacuri c/ Leite_ — R$ 10,00");
+ assert.equal(compactItemName(items[1]),"Coxinha — Frango c/ Catupiry");
  assert.match(compactItemName({name:"Coxinha",selected_complements:[
   {group_name:"Sabor da Coxinha",options:[{name:"Carne de sol com Geleia de Pimenta"}]}
  ]}),/Carne de sol c\/ Geleia de Pimenta/);
  assert.deepEqual(orderItemLines(items),[
-  "1x Sucos Naturais (Bacuri c/ Leite) · R$ 10,00",
-  "1x Coxinha (Frango c/ Catupiry) · R$ 8,00"
+  "*1x Sucos Naturais*\n   _Bacuri c/ Leite_ · R$ 10,00",
+  "*1x Coxinha*\n   _Frango c/ Catupiry_ · R$ 8,00"
  ]);
 });
 const products=[
@@ -71,8 +71,8 @@ test("coxinha + suco ficam juntos ate pagamento, sem reconfirmar sabores interme
  r=step(r,"com leite");
  assert.equal(r.stage,"cart");
  assert.equal(r.draft.cart.length,2);
- assert.match(r.reply,/• 1x Coxinha \(Frango c\/ Catupiry\) — R\$\s?8,00/);
- assert.match(r.reply,/• 1x Sucos Naturais \(Bacuri c\/ Leite\) — R\$\s?10,00/);
+ assert.match(r.reply,/• \*1x Coxinha\*\n   _Frango c\/ Catupiry_ — R\$\s?8,00/);
+ assert.match(r.reply,/• \*1x Sucos Naturais\*\n   _Bacuri c\/ Leite_ — R\$\s?10,00/);
  assert.match(r.reply,/\*Subtotal:\* R\$\s?18,00/);
  assert.doesNotMatch(r.reply,/confirme o sabor|qual suco|qual sabor/i);
 });
@@ -117,8 +117,8 @@ test("revisao usa bloco compacto, total correto e uma unica confirmacao",()=>{
   {product_id:"su",quantity:1,selections:[{group_id:"flavor",option_ids:["bacuri"]},{group_id:"milk",option_ids:["yes"]}]}
  ],channel:"delivery",zone_id:"z1",district:"Canaã I",street:"Rua C",number:"33",name:"Jacob",payment:"PIX"};
  const txt=presentReview(draft,ctx);
- assert.match(txt,/1x Coxinha \(Frango c\/ Catupiry\) · R\$\s?8,00/);
- assert.match(txt,/1x Sucos Naturais \(Bacuri c\/ Leite\) · R\$\s?10,00/);
+ assert.match(txt,/\*1x Coxinha\*\n   _Frango c\/ Catupiry_ · R\$\s?8,00/);
+ assert.match(txt,/\*1x Sucos Naturais\*\n   _Bacuri c\/ Leite_ · R\$\s?10,00/);
  assert.match(txt,/Itens: R\$\s?18,00 \| Entrega: R\$\s?5,00/);
  assert.match(txt,/\*Total: R\$\s?23,00/);
  assert.match(txt,/Entrega: Rua C, 33 · Canaã I/);
