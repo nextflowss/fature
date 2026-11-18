@@ -134,7 +134,7 @@ test("webhook enfileira sem chamar OpenAI e configuração da instância inclui 
  const stop=src.indexOf("async function handleInboxDrain(",start);
  assert.ok(start>=0&&stop>start);
  const webhook=src.slice(start,stop);
- assert.match(webhook,/if\(conn\.debounce_enabled!==true\)/);
+ assert.match(webhook,/if\(conn\.debounce_enabled===false\)/);
  assert.match(webhook,/enqueueWhatsApp\(svc/);
  // Live customers retain the old path until this store opts in during test.
  const safeQueue=webhook.slice(webhook.indexOf(" const queued=await enqueueWhatsApp"));
@@ -143,4 +143,16 @@ test("webhook enfileira sem chamar OpenAI e configuração da instância inclui 
  const workflow=fs.readFileSync("base44/workflows/Lia - Responder apos silencio.jsonc","utf8");
  assert.match(workflow,/PT3S/);
  assert.match(workflow,/process_inbox/);
+});
+
+test("debounce and typing are automatic defaults; merchants do not see manual switches",()=>{
+ const schema=JSON.parse(fs.readFileSync("base44/entities/NexWhatsAppConnection.jsonc","utf8"));
+ assert.equal(schema.properties.debounce_enabled.default,true);
+ const main=fs.readFileSync("base44/functions/nexWhatsAppCommerce/entry.ts","utf8");
+ assert.match(main,/if\(conn\.debounce_enabled===false\)/);
+ const ui=fs.readFileSync("src/components/delivery/nex/WhatsAppAutomationPanel.jsx","utf8");
+ assert.doesNotMatch(ui,/Ativar espera inteligente|Habilitar detecção de digitação/);
+ const manager=fs.readFileSync("base44/functions/manageNexWhatsApp/entry.ts","utf8");
+ assert.match(manager,/debounceEnabled:conn\?\.debounce_enabled!==false/);
+ assert.match(manager,/webhook_state.*webhookReady/);
 });
