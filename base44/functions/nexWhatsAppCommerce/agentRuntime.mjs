@@ -250,6 +250,17 @@ export function safeAgentReply(text,result,ctx){
  if(d.name&&result.stage!=="name"&&/confirme? (?:seu|o seu) nome|nome completo|qual (?:o |é o )?seu nome/i.test(source))return "";
  if(d.channel&&result.stage!=="channel"&&/(?:prefere|quer).*(?:entrega.*retirada|retirada.*entrega)/i.test(source))return "";
  if(d.payment&&result.stage!=="payment"&&/(?:forma de pagamento.*\?|(?:vai|quer) pagar.*\?|pagamento (?:ser[aá]|é).*pix.*\?)/i.test(source))return "";
+ // Never allow a natural model rewrite to advertise a known paused, disabled,
+ // category-hidden or out-of-stock product from an older conversation.
+ // Official checkout messages are built elsewhere from the validated cart.
+ const catalog=publicCatalog(ctx.products||[],ctx.categories||[]);
+ const productKey=value=>normalizeText(value).replace(/[^a-z0-9]+/g," ").trim();
+ const activeNames=new Set(catalog.map(p=>productKey(p.name)).filter(Boolean));
+ const normalizedSource=" "+productKey(source)+" ";
+ if((ctx.products||[]).some(product=>{
+  const name=productKey(product.name);
+  return name.length>=3&&!activeNames.has(name)&&normalizedSource.includes(" "+name+" ");
+ }))return "";
  const menu=storeMenuUrl(ctx.store||{});
  const urls=(source.match(/https?:\/\/[^\s]+/gi)||[]).map(u=>u.replace(/[),.!?]+$/,""));
  if(urls.some(url=>url!==menu))return "";
