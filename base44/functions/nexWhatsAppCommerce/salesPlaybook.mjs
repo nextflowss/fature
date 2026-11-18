@@ -98,29 +98,24 @@ export function parseFlavorMilk(text,groups,existingSelections=[]){
 export function confirmedOrderMessage(draft,ctx,created){
  const quote=ctx.quote(draft,ctx);
  const preparing=created?.status==="preparing";
- const status=preparing?"✅ *Pedido aceito e em preparação!*":
-  "✅ *Pedido registrado com sucesso!*";
- const details=quote.items.map(item=>{
-  const extras=(item.selected_complements||[]).flatMap(g=>(g.options||[]).map(o=>o.name));
-  return "• *"+item.quantity+"x "+item.name+"*"+(extras.length?"\n  "+extras.join(", "):"")+" — "+money(item.total);
- });
- const channel=draft.channel==="delivery"?
-  "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
-  "🏪 *Retirada:* na loja"+(ctx.store?.address_street?", "+ctx.store.address_street+", "+(ctx.store.address_number||""):"");
  const total=Number(created?.total);
  const finalTotal=Number.isFinite(total)&&total>=0?total:quote.total;
+ const identifier=String(created?.order_number||created?.order_id||"").slice(-10);
+ const ticket=Number(created?.ticket_number);
+ const channel=draft.channel==="delivery"?
+  "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district:
+  "🏪 *Retirada:* na loja"+(ctx.store?.address_street?", "+ctx.store.address_street+", "+(ctx.store.address_number||""):"");
  return [
-  status,
-  "🧾 *Comanda #"+String(created?.order_number||created?.order_id||"").slice(-10)+"*",
-  "",...details,"",
-  "*Subtotal:* "+money(quote.subtotal),
-  "*Entrega:* "+money(quote.fee||0),
-  "*Total: "+money(finalTotal)+"*",
-  "",channel,"*Nome:* "+draft.name,
-  "*Pagamento:* "+draft.payment+(draft.payment==="Dinheiro"&&draft.change_for?" (troco para "+money(draft.change_for)+")":""),
-  created?.estimated_delivery_time?"*Previsão informada pela loja:* "+String(created.estimated_delivery_time).slice(0,60):"",
-  preparing?"🍽️ Seu pedido já foi aceito pela equipe.":"⏳ Aguardando aceite da loja para iniciar o preparo.",
-  "Pagamento ainda não confirmado.",
-  "Obrigada pela preferência! 😊"
- ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
+  preparing?"✅ *Pedido aceito e em preparação!*":"✅ *Pedido registrado com sucesso!*",
+  Number.isSafeInteger(ticket)&&ticket>0?"🎫 *Senha "+ticket+"*":"",
+  "🧾 Comanda #"+identifier,
+  "",
+  "💰 *Total: "+money(finalTotal)+"*",
+  "💳 "+draft.payment+": "+(draft.payment==="Dinheiro"?"a pagar na entrega/retirada":"pagamento ainda não confirmado"),
+  channel,
+  created?.estimated_delivery_time?"🕒 *Previsão informada:* "+String(created.estimated_delivery_time).slice(0,60):"",
+  preparing?"🍽️ A loja aceitou seu pedido.":"⏳ Aguardando aceite da loja.",
+  "",
+  "Vou avisar quando o status mudar! 😊"
+ ].filter(Boolean).join("\n").trim();
 }
