@@ -12,6 +12,7 @@ import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
+import {enqueueWhatsApp,noteWhatsAppTyping,drainWhatsAppInbox} from "./whatsappInboxWorker.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
@@ -249,6 +250,19 @@ async function handleWebhook(req,envelope,b44){
  if(!equal(String(envelope?.token||""),instanceToken)||(envelope?.instanceName&&!equal(String(envelope.instanceName),String(conn.instance_name||""))))
   return error("UNAUTHORIZED",401);
  if(!["test","live"].includes(conn.automation_mode))return ok({ignored:true,reason:"AUTOMATION_PAUSED"});
+ if(envelope.EventType==="presence"){
+  const event=envelope.event||{};
+  const contact=cleaned(event.chatid||event.Chat,170);
+  const state=String(event.State||"").toLowerCase().trim();
+  if(event.IsGroup===true||event.IsFromMe===true||!validJid(contact)||!["composing","paused"].includes(state))
+   return ok({ignored:true,reason:"PRESENCE_NOT_ACTIONABLE"});
+  const phone=phoneFromMessage({sender_pn:event.sender_pn,chatid:contact,sender:event.Sender});
+  if(!phone)return ok({ignored:true,reason:"SENDER_UNRESOLVED"});
+  if(conn.automation_mode==="test"&&!matchesTestPhone(phone,conn.test_phone))
+   return ok({ignored:true,reason:"OUTSIDE_TEST_PHONE"});
+  await noteWhatsAppTyping(svc,{organization_id:org,contact_key:contact,state});
+  return ok({presenceRecorded:true});
+ }
  if(isIgnored(envelope))return ok({ignored:true});
  const message=envelope.message;
  const senderPhone=phoneFromMessage(message);
@@ -258,36 +272,73 @@ async function handleWebhook(req,envelope,b44){
  const id=cleaned(message.messageid||message.id,200);
  if(!id)return ok({ignored:true,reason:"MISSING_ID"});
  const contact=cleaned(message.chatid,170);
- const reply=await retryNonCheckoutSessionConflict(()=>runTurn(svc,b44,org,contact,"whatsapp",id,message.text,message.senderName||"",conn.automation_mode==="live"?"live":"test",senderPhone),{message:message.text,maxRetries:1});
- if(reply.duplicate&&reply.sent)return ok({duplicate:true,alreadyDelivered:true});
- // A previous send can fail after state was persisted. Duplicate inbound
- // deliveries may safely resend the stored text without running order logic.
- // Always reply to the exact incoming one-to-one chat, never to groups or broadcast.
- try{
-  await providerJson(fetch,cfg.baseUrl,"/send/text",{
-   method:"POST",token:instanceToken,
-   body:{number:contact,text:cleaned(reply.reply,3500),linkPreview:false,delay:400}
-  });
-  const now=new Date().toISOString();
-  await svc.NexCommerceSession.updateMany(
-    {id:reply.sessionId,organization_id:org,channel:"whatsapp",contact_key:contact,last_incoming_id:id},
-    {$set:{last_sent_incoming_id:id,last_sent_at:now}}
-  ).catch(()=>undefined);
-  await svc.NexWhatsAppConnection.updateMany(
-   {id:conn.id,organization_id:org,active:true},
-   {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
-    ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now,
-     ...(reply.stage==="done"?{test_order_completed_at:now}:{})}:{})}}
-  ).catch(()=>undefined);
-  return ok({delivered:true});
- }catch(sendError){
-  const code=sendError?.code||"SEND_FAILED";
-  await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true},
-   {$set:{last_automation_error:cleaned(code,60),last_inbound_at:new Date().toISOString()}}).catch(()=>undefined);
-  console.warn("nex_commerce_send_failed",cleaned(code,60));
-  return error("SEND_FAILED",502);
- }
+ const queued=await enqueueWhatsApp(svc,{
+  organization_id:org,contact_key:contact,incoming_id:id,
+  body:message.text,customer_label:message.senderName||"",
+  contact_phone:senderPhone,source_timestamp:Number(message.messageTimestamp)||Date.now()
+ });
+ // The provider requires fast ACK. The entity workflow processes the batch
+ // only after silence; do not call OpenAI or send WhatsApp here.
+ return ok({queued:!queued.duplicate,duplicate:queued.duplicate});
 }
+async function handleInboxDrain(body,b44){
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user||user.role!=="admin")return error("FORBIDDEN",403);
+ const inboxId=cleaned(body.inbox_id,120);
+ if(!inboxId)return error("INBOX_ID_REQUIRED",400);
+ const svc=b44.asServiceRole.entities;
+ const source=await svc.NexWhatsAppInbox.get(inboxId).catch(()=>null);
+ if(!source||!source.organization_id||!validJid(source.contact_key))return error("INBOX_NOT_FOUND",404);
+ if(source.status!=="pending")return ok({skipped:true,reason:"ALREADY_HANDLED"});
+ if(Date.now()-Date.parse(String(source.received_at||""))>3*60*1000){
+  await svc.NexWhatsAppInbox.updateMany({id:source.id,organization_id:source.organization_id,status:"pending"},
+   {$set:{status:"failed",last_error:"EXPIRED_INBOX_EVENT",body:"",contact_phone:"",customer_label:""}}).catch(()=>undefined);
+  return ok({skipped:true,reason:"STALE_EVENT"});
+ }
+ const org=source.organization_id,contact=source.contact_key;
+ const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
+ if(!conn||conn.status!=="connected"||!["test","live"].includes(conn.automation_mode)){
+  return ok({skipped:true,reason:"AUTOMATION_PAUSED"});
+ }
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.encryptionKey||cfg.encryptionKey.length<32||!cfg.serverConfigured)return error("INBOX_UNAVAILABLE",503);
+ const output=await drainWhatsAppInbox(svc,{
+  organizationId:org,contactKey:contact,
+  runBatch:async(batch,lastId)=>{
+   const phone=String(batch.find(x=>x.contact_phone)?.contact_phone||source.contact_phone||"");
+   if(conn.automation_mode==="test"&&!matchesTestPhone(phone,conn.test_phone))
+    return {duplicate:true,sent:true};
+   const messages=batch.map(x=>({id:x.incoming_id,text:x.body}));
+   return retryNonCheckoutSessionConflict(
+    ()=>runTurn(svc,b44,org,contact,"whatsapp",lastId,messages,
+     batch[0]?.customer_label||"",conn.automation_mode==="live"?"live":"test",phone),
+    {message:messages[messages.length-1]?.text||"",maxRetries:2}
+   );
+  },
+  deliver:async(answer,lastId)=>{
+   if(!answer?.reply||!answer?.sessionId)throw Error("INBOX_REPLY_MISSING");
+   const token=await decryptToken(conn,cfg.encryptionKey);
+   await providerJson(fetch,cfg.baseUrl,"/send/text",{
+    method:"POST",token,body:{number:contact,text:cleaned(answer.reply,3500),linkPreview:false,delay:400}
+   });
+   const now=new Date().toISOString();
+   await svc.NexCommerceSession.updateMany(
+    {id:answer.sessionId,organization_id:org,channel:"whatsapp",contact_key:contact,last_incoming_id:lastId},
+    {$set:{last_sent_incoming_id:lastId,last_sent_at:now}}
+   );
+   await svc.NexWhatsAppConnection.updateMany(
+    {id:conn.id,organization_id:org,active:true},
+    {$set:{last_inbound_at:now,last_outbound_at:now,last_automation_error:"",
+     ...(conn.automation_mode==="test"?{test_message_received_at:now,test_reply_sent_at:now,
+      ...(answer.stage==="done"?{test_order_completed_at:now}:{})}:{})}}
+   ).catch(()=>undefined);
+  }
+ });
+ if(output.status==="overflow")return error("INBOX_OVERFLOW",503);
+ if(output.status==="busy")console.info("nex_inbox_busy",JSON.stringify({organization_id:org,count:output.pending}));
+ return ok(output);
+}
+
 async function handleFollowUp(body,b44){
  // Workflow calls this function as an app admin. Do not expose service-role
  // customer search or messaging to an anonymous HTTP caller.
@@ -369,6 +420,7 @@ export default async function(req:Request):Promise<Response>{
  try{
   const b44=createClientFromRequest(req);
   if(body.EventType)return await handleWebhook(req,body,b44);
+  if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
   if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);
  }catch(failure){
