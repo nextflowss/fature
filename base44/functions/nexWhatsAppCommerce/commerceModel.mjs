@@ -359,6 +359,15 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   groups:rawContext.groups||[],categories:rawContext.categories||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
   store:rawContext.store||{},profile:rawContext.profile||{}};
  const d={...freshDraft(),...(previous.draft||{})};
+ // Keep the previous validated conversation snapshot immutable. A retry or
+ // out-of-order WhatsApp message must not inherit mutations from another turn.
+ const cloneSelections=rows=>(Array.isArray(rows)?rows:[]).map(row=>({
+  ...row,option_ids:Array.isArray(row.option_ids)?[...row.option_ids]:[]
+ }));
+ d.cart=(Array.isArray(d.cart)?d.cart:[]).map(item=>({...item,selections:cloneSelections(item.selections)}));
+ d.pending=d.pending?{...d.pending,selections:cloneSelections(d.pending.selections)}:null;
+ d.queued_products=(Array.isArray(d.queued_products)?d.queued_products:[]).map(x=>({...x}));
+ d.upsell_queue=Array.isArray(d.upsell_queue)?[...d.upsell_queue]:[];
  let stage=previous.stage||"start";
  const original=clean(incoming,1200);
  const msg=normalizeText(original);
