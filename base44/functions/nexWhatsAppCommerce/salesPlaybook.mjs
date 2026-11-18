@@ -1,6 +1,7 @@
 // Safe, catalog-driven selling helpers shared by the WhatsApp and preview flows.
 // A suggestion is a real Product; never turn a complementary "upsell" option
 // into an invented line item. No orders or prices are mutated here.
+import {sellableCatalog,isOptionAvailable} from "./catalogRules.mjs";
 const normalized=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
 const money=value=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 const classOf=(product,categories)=>{
@@ -15,10 +16,7 @@ const classOf=(product,categories)=>{
 const beverageType=p=>/\b(refrigerante|refri|coca|guarana|pepsi|sprite|fanta|soda)\b/.test(normalized(p.name))?"soda":
  /\b(suco|natural|vitamina)\b/.test(normalized(p.name))?"juice":"other";
 export function crossSellSuggestions(draft,ctx){
- const products=(Array.isArray(ctx.products)?ctx.products:[]).filter(p=>
-  p?.active!==false&&p?.available!==false&&
-  (!p.paused_until||!Number.isFinite(Date.parse(p.paused_until))||Date.parse(p.paused_until)<=Date.now())&&
-  (p.stock_enabled!==true||Number(p.stock_quantity||0)>0));
+ const products=sellableCatalog(ctx.products||[],ctx.categories||[]);
  const categories=Array.isArray(ctx.categories)?ctx.categories:[];
  const cartIds=new Set((draft.cart||[]).map(i=>String(i.product_id)));
  const cartKinds=new Set(products.filter(p=>cartIds.has(String(p.id))).map(p=>classOf(p,categories)));
@@ -100,11 +98,11 @@ function matchesOption(text,option){
 export function flavorMilkPrompt(groups,profile={},selections=[]){
  const flavor=groups.find(g=>/sabor/.test(normalized(g.name)));
  const milk=groups.find(g=>/leite/.test(normalized(g.name)));
- const flavorText=flavor.options.filter(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))
+ const flavorText=flavor.options.filter(isOptionAvailable)
   .map(o=>String(o.name)+(Number(o.price)>0?" (+"+money(o.price)+")":"")).join(", ");
- const milkText=milk.options.filter(o=>o.active!==false).map(o=>o.name).join(" / ");
- const exampleFlavor=(flavor.options||[]).find(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))?.name||"";
- const selected=(g)=>{const recorded=selections.find(x=>String(x.group_id)===String(g.id));return (g.options||[]).find(o=>recorded?.option_ids?.includes(String(o.id)))?.name||"";};
+ const milkText=milk.options.filter(isOptionAvailable).map(o=>o.name).join(" / ");
+ const exampleFlavor=(flavor.options||[]).find(isOptionAvailable)?.name||"";
+ const selected=(g)=>{const recorded=selections.find(x=>String(x.group_id)===String(g.id));return (g.options||[]).find(o=>isOptionAvailable(o)&&recorded?.option_ids?.includes(String(o.id)))?.name||"";};
  const chosenFlavor=selected(flavor),chosenMilk=selected(milk);
  const friendly=profile.use_emojis===false?"":" 😊";
  if(chosenFlavor&&!chosenMilk)return "Perfeito, o suco vai ser de *"+chosenFlavor+"*. Prefere *com leite* ou *sem leite*?"+friendly;
@@ -118,7 +116,7 @@ export function parseFlavorMilk(text,groups,existingSelections=[]){
  const answer=[];
  for(const group of groups){
   if(existingSelections.some(s=>String(s.group_id)===String(group.id)))continue;
-  const choices=(group.options||[]).filter(o=>o.active!==false&&(!o.paused_until||Date.parse(o.paused_until)<=Date.now()))
+  const choices=(group.options||[]).filter(isOptionAvailable)
    .filter(o=>matchesOption(text,o));
   if(choices.length!==1)return {error:/leite/.test(normalized(group.name))?"Só falta me dizer se prefere *com leite* ou *sem leite*. 😊":"Qual sabor você prefere? Pode me dizer só o sabor."};
   answer.push({group_id:String(group.id),option_ids:[String(choices[0].id)]});
