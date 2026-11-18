@@ -50,7 +50,8 @@ export function customerProfileFromRows(rows,phone,zones=[],savedAddresses=[]){
   (candidates.find(r=>normalize(r.name)===names[0])?.name||
    saved.find(r=>normalize(r.customer_name)===names[0])?.customer_name||""):"";
  const cleanName=isPlausibleName(uniqueName)?clean(uniqueName,85):"";
- const allAddresses=ambiguousIdentity?[]:recognizedAddresses([...saved,...candidates],zones);
+ const allowedSaved=primaryNames.length?saved.filter(r=>!r.customer_name||names.includes(normalize(r.customer_name))):saved;
+ const allAddresses=ambiguousIdentity?[]:recognizedAddresses([...allowedSaved,...candidates],zones);
  const addresses=allAddresses.map((a,index)=>({...a,choice:index+1}));
  const ambiguous=ambiguousIdentity||addresses.length>1;
  return {recognized:true,name:cleanName,address:addresses.length===1?stripChoice(addresses[0]):null,
@@ -58,7 +59,7 @@ export function customerProfileFromRows(rows,phone,zones=[],savedAddresses=[]){
 }
 function stripChoice(a){
  if(!a)return null;
- const {choice,...address}=a;
+ const {choice,id,...address}=a;
  return address;
 }
 export function selectSavedAddress(profile,answer){
