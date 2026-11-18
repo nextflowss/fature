@@ -193,9 +193,13 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
    state.draft.preferred_channel=want;
    result=noMutation(state,"Opção "+want+" anotada. Primeiro escolha o produto.");
   }else{
-   if(state.stage==="cart")execute("finalizar");
-   if(state.stage==="upsell")execute("não");
-   if(state.stage==="channel")execute(want);
+    if(state.stage==="cart"){
+     state.draft.preferred_channel=want;
+     execute("finalizar");
+    }else if(state.stage==="upsell"){
+     state.draft.preferred_channel=want;
+     execute("não");
+    }else if(state.stage==="channel")execute(want);
    if(!result)result=noMutation(state,"Primeiro precisamos completar a seleção atual.");
   }
  }else if(intent==="finish"){
