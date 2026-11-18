@@ -5,6 +5,8 @@ import { isSellable, isComplementAvailable, isOptionAvailable, isCategoryOpen } 
 import { effectiveChannels } from "./availabilityRules.mjs";
 import {findRequestedProducts,findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {colaVariant,colaQuestion} from "./beverageCatalogAlias.mjs";
+import {extractVerifiedStreet} from "./checkoutFacts.mjs";
+import {nameFromText,isPlausibleName} from "./checkoutConversationPolicy.mjs";
 import {declineExtraItems,finishCartIntent} from "./salesConversationSkill.mjs";
 import {warmReply} from "./conversationVoice.mjs";
 import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
@@ -282,11 +284,10 @@ function productOrFeeQuestion(input,ctx){
  return "";
 }
 function parseAddress(text){
- const parts=clean(text,360).split(/\s*,\s*/).filter(Boolean);
- if(parts.length<2)return null;
- const street=clean(parts[0],250),number=clean(parts[1],50);
- if(street.length<4||number.length<1)return null;
- return {street,number,reference:clean(parts.slice(2).join(", "),250)};
+ const address=extractVerifiedStreet(text);
+ if(!address)return null;
+ // Never store unclassified speech, a name or a payment as a street/reference.
+ return {street:address.street,number:address.number,reference:""};
 }
 export function presentReview(draft,ctx){
  const q=quote(draft,ctx);
@@ -510,8 +511,8 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   const parts=original.split(";").map(x=>x.trim());
   if(parts.length>=2){
    const address=parseAddress(parts[1]);
-   if(parts[0].length>=2&&address){
-    d.name=clean(parts[0],180);
+   if(isPlausibleName(parts[0])&&address){
+    d.name=nameFromText(parts[0]);
     d.street=address.street;d.number=address.number;d.reference=address.reference;
     if(parts.length>=3)return nextCommerceTurn({stage:"name",draft:d},
       d.name+";"+parts[2]+(parts[3]?";"+parts[3]:""),rawContext,mode);
@@ -525,14 +526,15 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  }
  if(stage==="name"){
   const parts=original.split(";").map(x=>x.trim());
-  if(parts.length>=2&&parts[0].length>=2&&!/^\d+$/.test(parts[0])){
-   d.name=clean(parts[0],180);
+  if(parts.length>=2&&isPlausibleName(parts[0])){
+   d.name=nameFromText(parts[0]);
    const paymentTurn=nextCommerceTurn({stage:"payment",draft:d},parts[1],rawContext,mode);
    if(paymentTurn.stage==="change"&&parts[2])return nextCommerceTurn({stage:"change",draft:paymentTurn.draft},parts[2],rawContext,mode);
    return paymentTurn;
   }
-  if(original.length<2||original.length>180||/^\d+$/.test(msg))return commit("Pode me informar seu nome para identificar o pedido?","name");
-  d.name=clean(original,180);
+  const verifiedName=nameFromText(original);
+  if(!verifiedName)return commit("Qual *nome* devo colocar na comanda? 😊","name");
+  d.name=verifiedName;
   const realOptions=paymentMethods(ctx.store);
   const options=mode==="live"?realOptions:(realOptions.length?realOptions:["PIX","Dinheiro","Cartão"]);
   if(!options.length)return commit("As formas de pagamento da loja ainda não foram configuradas. Vou precisar que a equipe confirme antes de fechar o pedido.","payment");
