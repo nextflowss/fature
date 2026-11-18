@@ -40,16 +40,21 @@ export function crossSellSuggestions(draft,ctx){
  if(ctx.store?.business_vertical==="services"||!(draft.cart||[]).length)return {beverage:null,dessert:null,other:null};
  if(ctx.store?.business_vertical==="food"||anyFood){
   const beverage=cartKinds.has("beverage")?null:ordered("beverage");
+  const beverageAlt=beverage&&!sweetOnly?candidates.filter(p=>
+   classOf(p,categories)==="beverage"&&beverageType(p)==="juice"&&String(p.id)!==String(beverage.id))
+   .sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||Number(a.sort_order||0)-Number(b.sort_order||0))[0]||null:null;
   // A sweet-only basket needs a drink, not another dessert.
   const dessert=cartKinds.has("dessert")?null:ordered("dessert");
-  return {beverage,dessert:sweetOnly?null:dessert,other:null};
+  return {beverage,beverageAlt,dessert:sweetOnly?null:dessert,other:null};
  }
  const fallback=candidates.find(p=>p.featured===true)||null;
  return {beverage:null,dessert:null,other:fallback};
 }
 export function crossSellPrompt(offer,profile={}){
- const {beverage,dessert,other}=offer;
+ const {beverage,beverageAlt,dessert,other}=offer;
  const emoji=profile.use_emojis===false?"":" 😊";
+ if(beverage&&beverageAlt&&dessert)return "Para acompanhar, temos *"+beverage.name+"* ("+money(beverage.price)+") ou *"+beverageAlt.name+"* ("+money(beverageAlt.price)+") e, de sobremesa, *"+dessert.name+"* ("+money(dessert.price)+")."+emoji+"\nQuer acrescentar a bebida, a sobremesa ou ambos?";
+ if(beverage&&beverageAlt)return "Para acompanhar, prefere *"+beverage.name+"* ("+money(beverage.price)+") ou *"+beverageAlt.name+"* ("+money(beverageAlt.price)+")?"+emoji;
  if(beverage&&dessert)return "Para acompanhar, posso sugerir *"+beverage.name+"* ("+money(beverage.price)+
   ") e *"+dessert.name+"* ("+money(dessert.price)+")?"+emoji+
   "\n\nVocê prefere *a bebida*, *a sobremesa*, *os dois* ou seguimos *sem adicionais*?";
@@ -61,7 +66,16 @@ export function crossSellPrompt(offer,profile={}){
 export function selectCrossSell(text,offer){
  const t=normalized(text);
  if(/^(0|nao|n|sem|dispenso|sem extras|sem adicionais|nao obrigado|agora nao|pular|seguir|pode fechar)$/.test(t))return [];
- const a=offer.beverage,b=offer.dessert,c=offer.other;
+ const a=offer.beverage,b=offer.dessert,c=offer.other,alt=offer.beverageAlt;
+ if(alt){
+  const wantsJuice=/\b(suco|natural)\b/.test(t)||t.includes(normalized(alt.name));
+  const wantsSoda=/\b(refri|refrigerante|coca|guarana|fanta|pepsi)\b/.test(t);
+  const wantsDessert=b&&(/\b(sobremesa|doce|pudim|bolo|torta|brigadeiro)\b/.test(t)||t.includes(normalized(b.name)));
+  if(wantsJuice&&!wantsSoda)return [alt,...(wantsDessert?[b]:[])];
+  if(wantsSoda&&!wantsJuice)return [a,...(wantsDessert?[b]:[])];
+  if(t==="quero suco e sobremesa"||t==="suco e sobremesa")return [alt,b].filter(Boolean);
+ }
+
  if(a&&b){
   if(/^(3|os dois|ambos|os 2|bebida e sobremesa|quero os dois|pode botar os dois)$/.test(t))return [a,b];
   if(/^(1|sim|s|quero|bebida|a bebida|so a bebida|só a bebida)$/.test(t)||t===normalized(a.name)||t==="quero "+normalized(a.name))return [a];
