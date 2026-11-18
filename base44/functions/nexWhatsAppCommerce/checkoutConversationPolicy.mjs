@@ -63,7 +63,7 @@ export function cleanSavedName(raw,allowed=[]){
 // messages. Record it for later, but never guess a missing street or house no.
 export function streetNumberFromText(message){
  const address=extractVerifiedStreet(message);
- return address?{street:address.street,number:address.number}:null;
+ return address?{street:address.street,number:address.number,...(address.reference?{reference:address.reference}:{})}:null;
 }
 
 export function nextMissingDetail(draft,ctx,mode="test"){
