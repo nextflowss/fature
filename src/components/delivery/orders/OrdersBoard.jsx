@@ -134,7 +134,11 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
       const response = await fn();
       if (response.data?.ok!==true) throw new Error(response.data?.error||"Operação não confirmada.");
       await Promise.all([client.invalidateQueries({queryKey:["order-board",organizationId]}),client.invalidateQueries({queryKey:["kitchen",organizationId]}),client.invalidateQueries({queryKey:["native-orders",organizationId]}),client.invalidateQueries({queryKey:["pos-tables",organizationId]})]);
-      toast.success(successMessage);
+      if(response.data?.notification_status==="failed")
+        toast.warning("Pedido atualizado, mas o aviso pelo WhatsApp não foi confirmado.");
+      else if(response.data?.notification_status==="skipped")
+        toast.info("Pedido atualizado. O aviso automático não foi enviado; confira o WhatsApp da loja.");
+      else toast.success(successMessage);
       return true;
     } catch(e) {
       toast.error(errorText(e));
