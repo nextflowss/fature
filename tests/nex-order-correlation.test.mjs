@@ -115,7 +115,10 @@ test("codigo consulta pedido antes de travar lembrete e consulta novamente antes
  assert.ok(first>=0&&claim>first&&second>claim&&send>second);
  assert.match(functionCode,/contact_phone:canonicalBrazilianPhone\(customerPhone\)/);
  assert.match(functionCode,/menu_link_intent_at:new Date\(\)\.toISOString\(\)/);
- assert.match(functionCode,/isNewOrderRequest\(message\)/);
+ assert.match(functionCode,/await runAgentTurn\(/);
+ const runtime=read("base44/functions/nexWhatsAppCommerce/agentRuntime.mjs");
+ assert.match(runtime,/intent==="new_order"/);
+ assert.match(runtime,/intent==="order_status"/);
  assert.match(functionCode,/customerOrdersToday\(found\.orders,phone/);
  const workflow=JSON.parse(read("base44/workflows/Lia - Ajuda apos cardapio.jsonc"));
  assert.equal(workflow.definition.do[0].wait_for_customer.wait,"PT5M");
