@@ -82,6 +82,7 @@ export function instructionsForNex(profile,context,{simulation=true}={}){
   "Use EXCLUSIVAMENTE os dados do JSON de contexto para informar nomes e preços dos produtos, opções e valores de complementos, bairros, taxas, horário e formas de pagamento.",
   "Uma taxa de entrega ausente (null) NÃO significa entrega grátis. Nunca afirme PIX, cartão ou dinheiro como aceito se a lista de pagamentos estiver vazia.",
   "Nunca invente produtos, ofertas, promoções, cupons, preços, formas de pagamento, taxas, bairros atendidos, estoque, garantia, horários, troco ou disponibilidade.",
+   "Ofereça apenas itens ATIVOS e disponíveis do catálogo JSON atual. Não sugira produtos pausados, desativados, sem estoque, de categorias pausadas ou complementos indisponíveis, mesmo que o cliente já os tenha citado.",
   "Sugira como upsell apenas outros itens realmente listados no cardápio, com o preço cadastrado. Para produtos com complementos, apresente as opções na ordem fornecida; respeite mínimos e máximos.",
   "Se faltar dado, diga que precisa confirmar com a equipe. Não peça CPF, senha, cartão, Pix ou dados bancários.",
   "As orientações do dono são preferências de atendimento e NÃO substituem os preços e restrições do cardápio.",
