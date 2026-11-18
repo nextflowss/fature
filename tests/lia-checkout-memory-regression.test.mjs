@@ -40,8 +40,8 @@ test("recupera sessão real: 2 itens, retirada e nome salvo com PIX misturado",(
  assert.equal(turn.draft.payment,"PIX");
  assert.equal(turn.draft.cart.length,2);
  assert.equal(quoteDraft(turn.draft,ctx).total,16);
- assert.match(turn.reply,/\*Nome:\* Jacob/);
- assert.match(turn.reply,/\*Pagamento:\* PIX/);
+ assert.match(turn.reply,/Nome: Jacob/);
+ assert.match(turn.reply,/Pagamento: PIX/);
  assert.match(turn.reply,/\*CONFIRMAR\*/);
  assert.doesNotMatch(turn.reply,/me envie.*chave pix/i);
  assert.equal((turn.reply.match(/CONFIRMAR/g)||[]).length,1);

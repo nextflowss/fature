@@ -2,7 +2,7 @@
 // Base44 then checks the tool's action against the canonical ordering engine.
 import {nexBusinessContext} from "./openaiPrompt.mjs";
 import {LIA_SALES_CONVERSATION_SKILL} from "./salesConversationSkill.mjs";
-import {publicCatalog,freshDraft} from "./commerceModel.mjs";
+import {publicCatalog,freshDraft,isVerifiedPendingSelection} from "./commerceModel.mjs";
 import {applyAgentAction,agentStateSummary,safeAgentReply} from "./agentRuntime.mjs";
 import {postSaleIntent,isUnfinishedCart} from "./postSaleSupport.mjs";
 import {productOrFeeQuestion} from "./commerceModel.mjs";
@@ -26,6 +26,12 @@ export function agentInstructions(ctx,{forReply=false,mode="test"}={}){
   "Nunca invente produtos, preço, complementos, estoque, taxa, pagamento, status de pedido ou horário; use o contexto cadastrado.",
   "Somente produtos, categorias e complementos ATIVOS e DISPONÍVEIS no catálogo atual podem ser recomendados. Não ofereça itens pausados, desativados ou esgotados, ainda que apareçam em mensagens antigas, memória ou regras da loja.",
   "Use contexto, memória da conversa e etapa atual. Nunca faça o cliente responder a mesma pergunta.",
+  "Quando houver uma lista de sabores ativa, mantenha o título, as opções uma por linha e a pergunta ao final. Nunca transforme em parágrafo corrido.",
+  "O adicional de leite depende da opção Com Leite realmente cadastrada; nunca cobre valor só por mencionar Bacuri ou Maracujá.",
+  "Não faça confirmações intermediárias de sabor ou preparo. Registre cada escolha e confirme o conjunto uma única vez no resumo final.",
+  "Escolha sabores e complementos em sequência, um grupo por mensagem: primeiro coxinha, depois sabor do suco, depois leite. Não invente seleções que a pessoa não disse.",
+  "Em listas de sabores, apresente apenas alternativas ativas e não pausadas da própria loja. Nunca recombine opções de produtos diferentes.",
+  "Após um pedido completo, confirme um endereço cadastrado quando existir, sem presumir a entrega. Confirme alteração de nome e mudança de telefone com verificação.",
   "Sua função é vender por conversa natural e concluir pedidos; não se limite a mandar link nem a preencher formulários.",
   "O link do catálogo é a PRIMEIRA opção no cumprimento inicial, mas compras inteiras também podem ser feitas pelo WhatsApp.",
   "O Next Delivery valida o preço, opção, bairro, frete e pagamento. Você não é autorizada a criar pedidos sem confirmação expressa depois da comanda.",
@@ -107,6 +113,14 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
     engine:"agent_tool",action:support};
   }
  }
+ // Mandatory flavor/milk replies are validated by the ordering engine, not
+ // categorized by a probabilistic AI action. This also avoids a second AI call
+ // that could paraphrase the selected option or ask it again.
+ if(isVerifiedPendingSelection(stage,draft,message,ctx)){
+  const resolved=applyAgentAction({previous:{stage,draft},message,
+   plan:{intent:"choose_option",normalized_utterance:message},ctx,mode});
+  return {result:resolved,engine:"agent_tool",action:"verified_pending_choice"};
+ }
  if(!hasApiKey(key)){
   return {result:{stage,draft,shouldCreate:false,reply:agentUnavailableMessage(ctx,"OPENAI_NOT_CONFIGURED")},
    engine:"unavailable",reason:"OPENAI_NOT_CONFIGURED"};
@@ -137,7 +151,9 @@ export async function runAgentTurn({ctx,previous={},message="",mode="test",key,m
  // Keep the welcoming layout and verified public menu link intact:
   // a language model must not compress this into a single line.
   const canonicalWelcome=result.stage==="product"&&String(result.reply||"").includes("https://next-delivery.base44.app/");
-  if(result.shouldCreate===true||canonicalWelcome||["upsell","channel","zone","district","address","name","payment","change","review","done","submitting"].includes(result.stage)||result.lookupOrder){
+  // These are canonical store-controlled option menus. Natural-language
+  // paraphrasing would risk inventing flavors, milk choices or prices.
+  if(result.shouldCreate===true||canonicalWelcome||["complement","complement_pair","upsell","channel","zone","district","address","name","payment","change","review","done","submitting"].includes(result.stage)||result.lookupOrder){
   return {result,engine:"agent_tool",action:toolTurn.plan.intent};
  }
  const verified={

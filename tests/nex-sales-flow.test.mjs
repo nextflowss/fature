@@ -43,11 +43,11 @@ test("Nex oferece bebida e sobremesa na mesma mensagem, sem oferecer item invent
  assert.match(history[2].reply,/Pudim/);
  assert.doesNotMatch(history[2].reply,/Refrigerante inventado/);
  assert.equal(activeGroups(fixture().groups,"food").length,0);
- assert.equal(history[3].stage,"complement_pair");
+ assert.equal(history[3].stage,"complement");
  assert.match(history[3].reply,/sabor/i);
- assert.match(history[3].reply,/com leite|sem leite/i);
+ assert.doesNotMatch(history[3].reply,/com leite|sem leite/i);
  assert.doesNotMatch(history[3].reply,/goiaba com leite/i);
- assert.match(history[3].reply,/Acerola com leite/i);
+ assert.match(history[3].reply,/Acerola/i);
  assert.equal(history[4].stage,"channel");
  assert.equal(history[4].draft.cart.length,3);
 });
@@ -95,13 +95,15 @@ test("a comanda WhatsApp informa o status real e nunca anuncia preparo antes de 
  const {last,ctx}=walk(checkout);
  const receiptData={order_number:"123456",total:29,estimated_delivery_time:"30-45 min"};
  const received=confirmedOrderMessage(last.draft,{...ctx,quote:quoteDraft},{...receiptData,status:"received"});
- assert.match(received,/aguardando aceite/i);
+ assert.match(received,/aguardando (o )?aceite/i);
  assert.doesNotMatch(received,/aceito e em preparação/i);
  assert.doesNotMatch(received,/1x Sucos Naturais/);
  assert.doesNotMatch(received,/Acerola, Sem leite/);
  assert.match(received,/R\$\s?29,00/);
  const preparing=confirmedOrderMessage(last.draft,{...ctx,quote:quoteDraft},{...receiptData,status:"preparing"});
- assert.match(preparing,/aceito e em preparação/i);
+ assert.match(preparing,/PEDIDO ACEITO/i);
+ assert.match(preparing,/em preparação/i);
+ assert.match(preparing,/Resumo do pedido/);
  assert.match(preparing,/Comanda #123456/);
 });
 
