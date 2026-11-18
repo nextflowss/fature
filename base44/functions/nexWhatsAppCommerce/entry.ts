@@ -142,7 +142,7 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
    const priorProposal=conversation?.draft?.post_sale_pending;
    const presented=Boolean(priorProposal&&
     conversation?.last_sent_incoming_id===conversation?.last_incoming_id&&
-    (priorProposal.action==="cancel_request"||Number.isFinite(Number(priorProposal.total))));
+    (priorProposal.action==="cancel_request"||(priorProposal.total!==null&&priorProposal.total!==undefined&&Number.isFinite(Number(priorProposal.total)))));
    const allowMutation=presented&&index===inbound.length-1;
    const post=await processPostSale({svc,ctx,org,phone,message:text,previous,verifiedOrders:orders,mode,allowMutation});
    if(post?.handled){
