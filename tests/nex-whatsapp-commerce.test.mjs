@@ -32,7 +32,7 @@ test("conversa de venda completa mostra produtos e usa complementos na ordem, co
  let s={stage:"start",draft:freshDraft()};
  const ctx=fixture(),history=[];
  for(const msg of messages){const result=nextCommerceTurn(s,msg,ctx,"test");history.push(result);s={stage:result.stage,draft:result.draft};}
- assert.equal(history[0].stage,"product");assert.match(history[0].reply,/Combo Fit.*R\$/);
+ assert.equal(history[0].stage,"product");assert.match(history[0].reply,/cardápio|pedido.*WhatsApp/i);assert.doesNotMatch(history[0].reply,/Combo Fit.*R\$/);
  assert.equal(history[1].stage,"complement");assert.match(history[1].reply,/recheio/);
  assert.equal(history[2].stage,"cart");assert.match(history[2].reply,/R\$\s?34,00/);
  assert.equal(history[3].stage,"upsell");assert.match(history[3].reply,/Suco/);
