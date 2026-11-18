@@ -11,7 +11,8 @@ const phone="5598987654321";
 const zones=[{id:"z",name:"Canaã I",fee:5,active:true}];
 const products=[
  {id:"sand",name:"Sanduíche Natural",price:10,active:true,available:true},
- {id:"juice",name:"Sucos Naturais",price:8,active:true,available:true}
+ {id:"juice",name:"Sucos Naturais",price:8,active:true,available:true},
+ {id:"bolo",name:"Bolo de Pote",price:15,active:true,available:true}
 ];
 const groups=[
  {id:"fruit",name:"Sabores do suco",product_ids:["juice"],min_select:1,max_select:1,sort_order:1,active:true,
@@ -140,7 +141,7 @@ test("suco: questiona preparo em duas linhas e aceita abreviações sem inventar
   group_id:"fruit",option_ids:["go"]}]},complement_index:1});
  assert.equal(isVerifiedPendingSelection("complement",pending,"c/ leite",ctx),true);
  let selected=nextCommerceTurn({stage:"complement",draft:pending},"c/ leite",ctx,"test");
- assert.equal(selected.stage,"cart");
+ assert.equal(selected.stage,"cart",JSON.stringify({reply:selected.reply,pending:selected.draft.pending,selections:selected.draft.cart?.[0]?.selections}));
  assert.deepEqual(selected.draft.cart[0].selections.map(x=>x.option_ids[0]),["go","yes"]);
  assert.equal(quoteDraft(selected.draft,ctx).subtotal,10);
  const other=nextCommerceTurn({stage:"complement",draft:pending},"s/ leite",ctx,"test");
