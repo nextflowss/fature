@@ -116,3 +116,23 @@ test("without verified available products Sofia doesn't fabricate recommendation
  assert.match(response,/não tem opções disponíveis|confirmar as opções/);
  assert.doesNotMatch(response,/R\$\s*11,00|mais vendidos/);
 });
+
+
+test("real agent tool preserves official welcome layout without a second rewrite",async()=>{
+ const ctx=context(),key="sk-"+"a".repeat(25);
+ let calls=0;
+ const fake=async()=>{
+  calls++;
+  if(calls>1)throw Error("a greeting must not be reformatted by a second model call");
+  return {ok:true,status:200,json:async()=>({status:"completed",output:[{
+   type:"function_call",name:"operate_next_delivery",call_id:"call-welcome",
+   arguments:JSON.stringify({intent:"greet",normalized_utterance:"oi"})
+  }]})};
+ };
+ const result=await runAgentTurn({ctx,previous:{stage:"start",draft:freshDraft()},message:"oi",mode:"test",key,fetchImpl:fake});
+ assert.equal(calls,1);
+ assert.equal(result.action,"greet");
+ assert.equal(result.result.reply,storeWelcome(ctx));
+ assert.match(result.result.reply,/\n\n👉 \*Veja nosso cardápio/);
+ assert.equal(result.result.shouldCreate,false);
+});
