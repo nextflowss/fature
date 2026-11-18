@@ -89,7 +89,8 @@ test("post-sale: paid and preparing orders cannot be cancelled automatically",as
 });
 test("status notifications only for verified recorded transitions",async()=>{
  const pickup={...order(),status:"ready",fulfillment_type:"pickup"};
- assert.match(orderStatusNotice(pickup),/retirar na loja/i);
+ assert.match(orderStatusNotice(pickup),/PRONTO PARA RETIRADA/i);
+ assert.match(orderStatusNotice(pickup),/senha 11 no balcão/i);
  assert.doesNotMatch(orderStatusNotice({...order(),status:"ready",fulfillment_type:"delivery"}),/já pode retirar/);
  assert.equal(statusNotificationEligible({...order(),status:"preparing"},"preparing"),true);
  assert.equal(statusNotificationEligible({...order(),status:"preparing",status_notification_claim:"preparing"},"preparing"),false);
