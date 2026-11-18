@@ -3,7 +3,7 @@
 import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
 import {findRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
-import {checkoutApproval} from "./checkoutConversationPolicy.mjs";
+import {checkoutApproval,nextMissingDetail} from "./checkoutConversationPolicy.mjs";
 import {checkUserCheckoutTurn,reconcileCompletedStep} from "./checkoutAgentBridge.mjs";
 export const AGENT_ACTIONS=[
  "greet","add_items","choose_option","finish","decline","pickup","delivery",
@@ -69,6 +69,9 @@ export function agentStateSummary(ctx,stage,draft,extra={}){
   district:draft.district||"",
   name:trim(draft.name,80),
   payment:draft.payment||"",
+  missing_detail:nextMissingDetail(draft,ctx),
+  upsell_already_offered:Boolean(draft.upsell_shown),
+  checkout_started:Boolean(draft.checkout_started),
   last_question:trim(extra.lastQuestion,240),
   ...(extra.after?{last_action:extra.after}:{})
  };
@@ -165,6 +168,16 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
 export function safeAgentReply(text,result,ctx){
  const source=trim(text,1600);
  if(!source||/##|(?:\x60){3}|sou um humano|sou uma pessoa real/i.test(source))return "";
+ const d=result.draft||{};
+ const isCatalogGreeting=String(result.reply||"").includes("https://next-delivery.base44.app/");
+ const maxLength=isCatalogGreeting?850:320;
+ if(source.length>maxLength||(source.match(/\?/g)||[]).length>1)return "";
+ // The customer pays the store. Never collect a customer's Pix key, bank
+ // details or demand repeated payment/name confirmation.
+ if(/\b(chave\s*(?:do|de|para|do seu|da sua)?\s*pix|seu pix|sua chave pix|cpf|senha|numero do cartao|n[uú]mero do cart[aã]o)\b/i.test(source))return "";
+ if(d.name&&result.stage!=="name"&&/confirme? (?:seu|o seu) nome|nome completo|qual (?:o |é o )?seu nome/i.test(source))return "";
+ if(d.channel&&result.stage!=="channel"&&/(?:prefere|quer).*(?:entrega.*retirada|retirada.*entrega)/i.test(source))return "";
+ if(d.payment&&result.stage!=="payment"&&/(?:forma de pagamento.*\?|(?:vai|quer) pagar.*\?|pagamento (?:ser[aá]|é).*pix.*\?)/i.test(source))return "";
  const menu=storeMenuUrl(ctx.store||{});
  const urls=(source.match(/https?:\/\/[^\s]+/gi)||[]).map(u=>u.replace(/[),.!?]+$/,""));
  if(urls.some(url=>url!==menu))return "";
