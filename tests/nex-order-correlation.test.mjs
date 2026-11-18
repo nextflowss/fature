@@ -108,8 +108,8 @@ test("codigo consulta pedido antes de travar lembrete e consulta novamente antes
  const start=functionCode.indexOf("async function handleFollowUp");
  const body=functionCode.slice(start,functionCode.indexOf("export default async function",start));
  assert.match(body,/lookupCustomerOrders\(svc\.NativeOrder,\{organizationId:org,phone\}\)/);
- assert.match(body,/customerOrdersSince\(firstLookup\.orders,phone,session\.draft\?\.menu_link_intent_at\)/);
- assert.match(body,/customerOrdersSince\(secondLookup\.orders,phone,session\.draft\?\.menu_link_intent_at\)/);
+ assert.match(body,/customerOrdersSince\(firstLookup\.orders,phone,followupAnchor\)/);
+ assert.match(body,/customerOrdersSince\(secondLookup\.orders,phone,followupAnchor\)/);
  const first=body.indexOf("const firstLookup="),claim=body.indexOf("const claimed="),
   second=body.indexOf("const secondLookup="),send=body.indexOf('await providerJson(fetch,cfg.baseUrl,"/send/text"');
  assert.ok(first>=0&&claim>first&&second>claim&&send>second);
