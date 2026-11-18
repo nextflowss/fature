@@ -13,6 +13,7 @@ import {storeSalesBrief} from "../base44/functions/nexWhatsAppCommerce/salesStra
 import {nexBusinessContext as liveContext} from "../base44/functions/nexWhatsAppCommerce/openaiPrompt.mjs";
 import {nexBusinessContext as previewContext} from "../base44/functions/previewNex/openaiPrompt.mjs";
 import {runAgentTurn} from "../base44/functions/nexWhatsAppCommerce/agentOrchestrator.mjs";
+import {safeAgentReply} from "../base44/functions/nexWhatsAppCommerce/agentRuntime.mjs";
 
 const NOW=Date.parse("2026-11-18T15:00:00Z");
 const PAUSE="2099-01-01T00:00:00Z";
@@ -162,4 +163,12 @@ test("the assistant recommendation response never names paused products",async()
  assert.equal(result.result.shouldCreate,false);
  assert.ok(result.result.reply.includes("Coxinha"));
  assert.doesNotMatch(result.result.reply,/Coca-Cola|Bolo pausado|Combo pausado|Pizza desativada/);
+});
+
+
+test("the model's conversational rewrite is rejected if it mentions a paused product",()=>{
+ const ctx=rows(),result={stage:"product",draft:freshDraft(),reply:"Quer escolher?"};
+ assert.equal(safeAgentReply("Temos Coca-Cola por R$ 6,00, quer pedir?",result,ctx),"");
+ assert.equal(safeAgentReply("Temos Combo pausado por R$ 20,00",result,ctx),"");
+ assert.ok(safeAgentReply("A Coxinha custa R$ 11,00. Quer pedir?",result,ctx).length>0);
 });
