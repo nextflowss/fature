@@ -4,7 +4,9 @@ import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {freshDraft,quoteDraft} from "./commerceModel.mjs";
 import {confirmedOrderMessage} from "./salesPlaybook.mjs";
 import {requestOpenAI,hasApiKey,configuredModel} from "./openaiClient.mjs";
-import {runAgentTurn,addAgentHistory} from "./agentOrchestrator.mjs";
+import {runAgentTurn,addAgentHistory,agentInstructions} from "./agentOrchestrator.mjs";
+import {requestAgentToolPlan} from "./openaiAgentClient.mjs";
+import {agentStateSummary} from "./agentRuntime.mjs";
 
 import {decryptToken,providerJson,serverConfig} from "./uazapi-connection.mjs";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
@@ -191,6 +193,23 @@ async function handlePreview(req,body,b44){
  if(!user||!org)return error("LOGIN_REQUIRED",401);
  if(!(await ownerAuthorized(b44,user,org)))return error("FORBIDDEN",403);
  const svc=b44.asServiceRole.entities;
+ if(body.action==="agent_status"){
+  const key=Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"";
+  const model=configuredModel(Deno.env.get("NEXTDELIVERY_OPENAI_MODEL"));
+  if(!hasApiKey(key))return ok({configured:false,responding:false,reason:"OPENAI_NOT_CONFIGURED",model});
+  try{
+   const ctx=await loadContext(svc,org,"");
+   const plan=await requestAgentToolPlan({
+    key,model,
+    instructions:agentInstructions(ctx,{mode:"test"}),
+    history:[],message:"Oi",
+    state:agentStateSummary(ctx,"start",freshDraft())
+   });
+   return ok({configured:true,responding:true,toolReady:Boolean(plan.call),model});
+  }catch(e){
+   return ok({configured:true,responding:false,reason:cleaned(e?.code||"OPENAI_UNKNOWN",60),model});
+  }
+ }
  if(body.action==="sales_brief"){
   const ctx=await loadContext(svc,org,"");
   return ok({brief:storeSalesBrief(ctx)});
