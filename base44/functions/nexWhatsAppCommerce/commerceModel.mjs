@@ -182,6 +182,9 @@ export function presentGroup(group,profile={},hint="",productName=""){
  const flavor=/sabor/i.test(normalizeText(title)),milk=/leite/i.test(normalizeText(title));
  const product=String(productName||"").trim();
  const heading=flavor&&product?"Sabor de "+product:milk&&product?"Preparo de "+product:title;
+ if(milk&&opts.length===2&&opts.some(o=>normalizeText(o.name)==="com leite")&&
+    opts.some(o=>normalizeText(o.name)==="sem leite"))
+  return "*"+heading+"*\n\nCom leite ou sem leite?"+(profile.use_emojis===false?"":" 😊");
  const text=opts.map((o,index)=>(index+1)+". "+show(o)).join("\n");
  const closing=milk?"Com leite ou sem leite?":flavor?"Qual sabor você prefere?":
   min===0?"Quer algum adicional? Se não, responda *sem extras*.": "Qual opção você prefere?";
