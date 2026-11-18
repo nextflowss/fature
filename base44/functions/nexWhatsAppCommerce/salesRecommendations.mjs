@@ -1,13 +1,10 @@
 // Consultative, catalog-grounded recommendations for a natural WhatsApp seller.
 // Recommending never mutates the cart, claims popularity, or promises stock
 // that has not been verified by the active product catalog.
+import {sellableCatalog,isComplementAvailable,isOptionAvailable} from "./catalogRules.mjs";
 const normalized=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
  .toLowerCase().replace(/[!?.,;:]+/g," ").replace(/\s+/g," ").trim();
 const money=n=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(n);
-const valid=p=>p?.active!==false&&p?.available!==false&&
- (!p.paused_until||!Number.isFinite(Date.parse(p.paused_until))||Date.parse(p.paused_until)<=Date.now())&&
- (p.stock_enabled!==true||Number(p.stock_quantity||0)>0)&&
- Number.isFinite(Number(p.price))&&Number(p.price)>=0;
 const rank=p=>(Number(p?.featured===true)?-1000:0)+
  (Number.isFinite(Number(p?.sort_order))?Number(p.sort_order):100);
 const kindOf=(product,categories)=>{
@@ -31,16 +28,16 @@ function requestedKind(input){
  return "";
 }
 function isPossibleExtra(product,ctx){
- return (ctx.groups||[]).some(group=>group?.active!==false&&
+ return (ctx.groups||[]).some(group=>isComplementAvailable(group)&&
   Array.isArray(group.product_ids)&&group.product_ids.some(id=>String(id)===String(product.id))&&
-  (group.options||[]).some(opt=>opt?.active!==false&&Number(opt.price)>0));
+  (group.options||[]).some(opt=>isOptionAvailable(opt)&&Number(opt.price)>0));
 }
 function orderByPriority(items){
  return [...items].sort((a,b)=>rank(a)-rank(b)||String(a.name).localeCompare(String(b.name),"pt-BR"));
 }
 export function recommendationCandidates(input,ctx={},draft={}){
- const products=orderByPriority((Array.isArray(ctx.products)?ctx.products:[]).filter(valid));
- const categories=(Array.isArray(ctx.categories)?ctx.categories:[]).filter(c=>c.active!==false);
+ const products=orderByPriority(sellableCatalog(ctx.products||[],ctx.categories||[]));
+ const categories=Array.isArray(ctx.categories)?ctx.categories:[];
  const existing=new Set((draft.cart||[]).map(x=>String(x.product_id)));
  const options=products.filter(p=>!existing.has(String(p.id)));
  const kind=requestedKind(input);
