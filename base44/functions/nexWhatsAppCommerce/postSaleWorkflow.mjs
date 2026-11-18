@@ -15,6 +15,9 @@ const clean=(v,max=160)=>String(v||"").trim().slice(0,max);
 export const POST_SALE_TTL_MS=15*60*1000;
 export function postSaleAction(message){
  const t=normalize(message);
+ const directional=t.match(/(?:mudar|trocar|alterar|passar).*?\b(?:para|pra)\s+(?:a\s+|o\s+)?(entrega|delivery|retirada|retirar)\b/);
+ if(directional)return /entrega|delivery/.test(directional[1])?"switch_delivery":"switch_pickup";
+ if(/^(?:cancela|cancelar|desisto)$/i.test(t))return "cancel_request";
  if(/(?:cancelar|cancela|cancele|cancelamento|desistir|desisto).*(?:pedido|compra|comanda|senha)|(?:pedido|compra|comanda|senha).*(?:cancelar|cancela|cancelamento)|^(?:quero cancelar|pode cancelar|cancela ai)$/.test(t))return "cancel_request";
  if(/(?:mudar|trocar|alterar|quero|prefiro|vai ser|pode ser|passar).*(?:retirada|retirar|buscar na loja|vou buscar|pegar na loja)|^(?:vou buscar|prefiro retirar|retirada na loja)$/.test(t))return "switch_pickup";
  if(/(?:mudar|trocar|alterar|quero|prefiro|vai ser|pode ser|passar).*(?:entrega|delivery|entregar|receber em casa)|^(?:manda entregar|entrega no endereco|quero entrega)$/.test(t))return "switch_delivery";
@@ -139,11 +142,12 @@ async function confirmPostSale({svc,ctx,org,phone,pending,message}){
   "✅ A "+identifier(order)+" foi *cancelada* e a loja verá a atualização no sistema.":
   "✅ Atualizei a "+identifier(order)+" para *"+(patch.fulfillment_type==="pickup"?"retirada":"entrega")+"*!\n💰 Novo total: *"+money(patch.total)+"*. 😊",null);
 }
-export async function processPostSale({svc,ctx,org,phone,message,previous,verifiedOrders}){
+export async function processPostSale({svc,ctx,org,phone,message,previous,verifiedOrders,mode="live"}){
  if(!phone)return null;
  const draft=previous?.draft||{};
  const pending=draft.post_sale_pending;
  if(pending){
+  if(mode!=="live")return response(draft,"🧪 Modo teste: não alterei nenhum pedido real.",null);
   if(pending.action==="switch_delivery"&&!pending.total){
    const state=givenAddress(message,pending,ctx);
    if(!state.district)return response(draft,"Em qual *bairro* será a entrega? 🛵",state);
@@ -162,6 +166,8 @@ export async function processPostSale({svc,ctx,org,phone,message,previous,verifi
  }
  const intent=postSaleAction(message);
  if(!intent)return null;
+ if(mode!=="live"&&["cancel_request","switch_pickup","switch_delivery"].includes(intent))
+  return response(draft,"🧪 Simulação: em produção eu verificaria o pedido e pediria confirmação antes de alterar. Nenhuma comanda foi modificada.",null);
  if(!verifiedOrders?.verified)return response({},"Não consegui consultar seus pedidos com segurança agora. Não alterei nenhuma comanda.",null);
  const orders=customerOrdersToday(verifiedOrders.orders,phone,Date.now(),ctx.store.business_timezone||"America/Fortaleza");
  const selection=locatePostSaleOrder(orders,message);
