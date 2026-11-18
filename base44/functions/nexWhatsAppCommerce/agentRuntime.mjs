@@ -176,12 +176,14 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
  };
  if(intent==="order_status")return {...noMutation(state,"Consultando o seu pedido no sistema."),lookupOrder:true,intent};
  if(intent==="question"||intent==="chat"){
-  const kept=reconcileCompletedStep(noMutation(state,"Pergunta livre; responda apenas com os dados autorizados da loja."),ctx,mode);
+  const kept=reconcileCompletedStep(noMutation(state,"Claro! 😊 Me conta o que você procura e te ajudo com as opções da loja."),ctx,mode);
   return {...kept,intent};
  }
  if(intent==="greet"){
   if(["start","done"].includes(state.stage))execute("oi");
-  else result=noMutation(state,"O atendimento está em andamento; continue de onde o cliente parou.");
+  else result=noMutation(state,(state.draft.cart||[]).length?
+    "Oi! 😊 Seu pedido continua por aqui. Quer seguir com ele ou precisa de ajuda para escolher mais alguma coisa?":
+    "Oi! 😊 Que bom falar com você! Já sabe o que quer pedir ou prefere uma indicação do nosso cardápio?");
  }else if(intent==="new_order"){
   state=current("start",{...freshDraft(),followup_opt_out:Boolean(state.draft.followup_opt_out)});
   execute("oi");
@@ -236,6 +238,8 @@ export function applyAgentAction({previous={},message="",plan={},ctx={},mode="te
 export function safeAgentReply(text,result,ctx){
  const source=trim(text,1600);
  if(!source||/##|(?:\x60){3}|sou um humano|sou uma pessoa real/i.test(source))return "";
+ // Prompt/tool routing notes must never be transmitted as chat content.
+ if(/o atendimento est[aá] em andamento|continue de onde o cliente parou|pergunta livre; responda|dados autorizados da loja|chame (?:a )?ferramenta|operate_next_delivery|noMutation|current_state|verified_engine_reply/i.test(source))return "";
  const d=result.draft||{};
  const isCatalogGreeting=String(result.reply||"").includes("https://next-delivery.base44.app/");
  const maxLength=isCatalogGreeting?850:320;
