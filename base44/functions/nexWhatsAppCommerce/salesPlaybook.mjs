@@ -5,31 +5,47 @@ const normalized=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u03
 const money=value=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 const classOf=(product,categories)=>{
  const category=categories.find(c=>String(c.id)===String(product.category_id));
- const name=normalized(product.name);
- const type=normalized(category?.name);
+ const name=normalized(product.name),type=normalized(category?.name);
  if(/bebidas?|sucos?|refrigerantes?|refri|aguas?/.test(type)||/\b(suco|refri|refrigerante|coca|guarana|agua|mineral)\b/.test(name))return "beverage";
- if(/sobremesas?|doces?|bolos?|tortas?|sorvetes?/.test(type)||/\b(pudim|bolo|doce|torta|brigadeiro|sobremesa)\b/.test(name))return "dessert";
+ if(/sobremesas?|doces?|bolos?|tortas?|sorvetes?|acai|mousses?|pudins?/.test(type)||/\b(pudim|bolo|doce|torta|brigadeiro|sobremesa|mousse|sorvete|acai)\b/.test(name))return "dessert";
+ if(/salgados?|lanches?|pasteis?|pastel|coxinha|hamburguer|sanduiches?|esfihas?|pizzas?|refeicoes?|pratos?/.test(type)||
+  /\b(coxinha|pastel|salgado|hamburguer|sanduiche|esfiha|pizza|empada|quibe|kibe|tapioca|pao de queijo)\b/.test(name))return "savory";
  return "other";
 };
+const beverageType=p=>/\b(refrigerante|refri|coca|guarana|pepsi|sprite|fanta|soda)\b/.test(normalized(p.name))?"soda":
+ /\b(suco|natural|vitamina)\b/.test(normalized(p.name))?"juice":"other";
 export function crossSellSuggestions(draft,ctx){
- const products=Array.isArray(ctx.products)?ctx.products:[];
+ const products=(Array.isArray(ctx.products)?ctx.products:[]).filter(p=>
+  p?.active!==false&&p?.available!==false&&
+  (!p.paused_until||!Number.isFinite(Date.parse(p.paused_until))||Date.parse(p.paused_until)<=Date.now())&&
+  (p.stock_enabled!==true||Number(p.stock_quantity||0)>0));
  const categories=Array.isArray(ctx.categories)?ctx.categories:[];
  const cartIds=new Set((draft.cart||[]).map(i=>String(i.product_id)));
  const cartKinds=new Set(products.filter(p=>cartIds.has(String(p.id))).map(p=>classOf(p,categories)));
  const candidates=products.filter(p=>!cartIds.has(String(p.id)));
+ const sweetOnly=cartKinds.has("dessert")&&!cartKinds.has("savory");
+ const anyFood=cartKinds.has("dessert")||cartKinds.has("savory");
  const ordered=(kind)=>{
   const list=candidates.filter(p=>classOf(p,categories)===kind);
-  list.sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||
-   Number(/\b(suco|refri|pudim|bolo de pote)\b/.test(normalized(b.name)))-
-   Number(/\b(suco|refri|pudim|bolo de pote)\b/.test(normalized(a.name)))||
-   Number(a.price||0)-Number(b.price||0));
+  list.sort((a,b)=>{
+   const beverageRank=p=>kind==="beverage"?
+    (beverageType(p)==="soda"?0:beverageType(p)==="juice"?1:2):0;
+   return beverageRank(a)-beverageRank(b)||
+    Number(b.featured===true)-Number(a.featured===true)||
+    Number(a.sort_order||0)-Number(b.sort_order||0)||
+    Number(a.price||0)-Number(b.price||0);
+  });
   return list[0]||null;
  };
- if(ctx.store?.business_vertical==="services")return {beverage:null,dessert:null,other:null};
- const beverage=cartKinds.has("beverage")?null:ordered("beverage");
- const dessert=cartKinds.has("dessert")?null:ordered("dessert");
- const fallback=products.find(p=>p.featured===true&&!cartIds.has(String(p.id))&&!([beverage?.id,dessert?.id].includes(p.id)))||null;
- return {beverage,dessert,other:beverage||dessert?null:fallback};
+ if(ctx.store?.business_vertical==="services"||!(draft.cart||[]).length)return {beverage:null,dessert:null,other:null};
+ if(ctx.store?.business_vertical==="food"||anyFood){
+  const beverage=cartKinds.has("beverage")?null:ordered("beverage");
+  // A sweet-only basket needs a drink, not another dessert.
+  const dessert=cartKinds.has("dessert")?null:ordered("dessert");
+  return {beverage,dessert:sweetOnly?null:dessert,other:null};
+ }
+ const fallback=candidates.find(p=>p.featured===true)||null;
+ return {beverage:null,dessert:null,other:fallback};
 }
 export function crossSellPrompt(offer,profile={}){
  const {beverage,dessert,other}=offer;
