@@ -137,11 +137,20 @@ async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLab
   // Name changes require explicit WhatsApp confirmation. Moving a phone number
   // requires independent proof from the new WhatsApp number.
   if(channel==="whatsapp"){
-   const identity=await handleCustomerIdentityMessage({
-    svc,organizationId:org,phone,message:text,
-    stage:previous.stage,draft:previous.draft,mode
-   });
-   if(identity?.handled)agent={result:identity.result,engine:"agent_tool",action:"verified_profile"};
+   try{
+    const identity=await handleCustomerIdentityMessage({
+     svc,organizationId:org,phone,message:text,
+     stage:previous.stage,draft:previous.draft,mode
+    });
+    if(identity?.handled)agent={result:identity.result,engine:"agent_tool",action:"verified_profile"};
+   }catch(failure){
+    // Profile maintenance must never accidentally continue to checkout after a
+    // failed write, nor crash the WhatsApp inbox's normal order processing.
+    console.warn("nex_customer_identity_failed",cleaned(failure?.name||"ERROR",40));
+    agent={result:{stage:previous.stage,draft:previous.draft,shouldCreate:false,
+     reply:"Não consegui confirmar essa atualização agora. Nenhuma nova compra foi registrada. A equipe pode ajudar."},
+     engine:"agent_tool",action:"profile_update_failed"};
+   }
   }
   // Post-sale changes use a verified backend operation, not a model-selected
   // intent. Keep the working cart/checkout and inbox sequencing unchanged.
