@@ -17,7 +17,7 @@ export function compactChoiceNames(selected=[]){
 export function compactItemName(item){
  const name=clean(item?.name);
  const values=compactChoiceNames(item?.selected_complements);
- return name+(values.length?" ("+values.join(" ")+")":"");
+ return name+(values.length?" — "+values.join(" "):"");
 }
 export function compactItemLine(item,{bullet=false,separator}={}){
  const qty=Number(item?.quantity);
