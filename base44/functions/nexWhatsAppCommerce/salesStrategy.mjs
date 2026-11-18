@@ -1,9 +1,7 @@
 // Seller positioning derived solely from verified tenant data; never infer a
 // shopper's age, gender, income, health, or real personal preferences.
+import {sellableCatalog,isCategoryOpen} from "./catalogRules.mjs";
 const clip=(v,max=120)=>String(v||"").trim().slice(0,max);
-const positive=p=>p?.active!==false&&p?.available!==false&&
- (!p?.paused_until||Date.parse(p.paused_until)<=Date.now())&&
- (p?.stock_enabled!==true||Number(p.stock_quantity||0)>0);
 export const PUBLIC_ORIGIN="https://next-delivery.base44.app";
 export function storeMenuUrl(store={}){
  const slug=clip(store.public_slug||store.slug,100);
@@ -11,8 +9,8 @@ export function storeMenuUrl(store={}){
 }
 export function storeSalesBrief({store={},profile={},products=[],categories=[]}={}){
  const vertical=["food","retail","services"].includes(store.business_vertical)?store.business_vertical:"food";
- const available=products.filter(positive).filter(p=>Number.isFinite(Number(p.price))&&Number(p.price)>=0);
- const categoryMap=new Map(categories.filter(c=>c.active!==false).map(c=>[String(c.id),clip(c.name,70)]));
+ const available=sellableCatalog(products,categories);
+ const categoryMap=new Map(categories.filter(isCategoryOpen).map(c=>[String(c.id),clip(c.name,70)]));
  const featured=available.filter(p=>p.featured===true).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)).slice(0,3);
  const categoriesAvailable=[...new Set(available.map(p=>categoryMap.get(String(p.category_id))).filter(Boolean))].slice(0,8);
  const intent=vertical==="food"?
