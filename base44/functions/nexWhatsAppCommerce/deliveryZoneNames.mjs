@@ -25,14 +25,15 @@ export function canonicalZoneName(value){
   .toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
  if(!text)return "";
  const words=text.split(" ");
- // Require a place-name prefix. A lone "i" elsewhere is not the number 1.
- if(words.length>1){
-  const suffix=words[words.length-1];
-  const converted=roman[suffix]||ordinal[suffix]||
-    (/^0+\d{1,2}$/.test(suffix)?Number(suffix):null);
-  if(converted)words[words.length-1]=String(converted);
- }
- return words.join(" ");
+ // Require a place-name prefix. Standalone "i" is not universally the number 1.
+ // Convert every suffix-like token so ambiguous requests naming TWO zones
+ // (e.g. "Canaã I ou Canaã II") cannot silently select the last one.
+ return words.map((word,index)=>{
+  if(index===0)return word;
+  const converted=roman[word]||ordinal[word]||
+    (/^0+\d{1,2}$/.test(word)?Number(word):null);
+  return converted?String(converted):word;
+ }).join(" ");
 }
 
 export function matchRegisteredDeliveryZone(value,zones=[]){
