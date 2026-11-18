@@ -29,12 +29,12 @@ test("texto do cliente com dois produtos não perde coxinha nem suco",()=>{
  const recognized=findRequestedProducts(text,products);
  assert.deepEqual(recognized.map(x=>x.product_id),["co","su"]);
  let r=step({stage:"product",draft:freshDraft()},text);
- assert.equal(r.stage,"complement_pair");
+ assert.equal(r.stage,"complement");
  assert.equal(r.draft.pending.product_id,"su");
  assert.deepEqual(r.draft.cart.map(x=>x.product_id),["co"]);
  assert.deepEqual(r.draft.pending.selections[0].option_ids,["su-goiaba"]);
- assert.match(r.reply,/goiaba/i);
- assert.match(r.reply,/com leite|sem leite/i);
+ assert.match(r.reply,/Preparo|leite/i);
+ assert.doesNotMatch(r.reply,/Qual sabor/i);
  r=step(state(r),"com leite");
  assert.equal(r.stage,"cart");
  assert.deepEqual(r.draft.cart.map(x=>x.product_id),["co","su"]);
@@ -45,7 +45,7 @@ test("texto do cliente com dois produtos não perde coxinha nem suco",()=>{
 
 test("finaliza, não e não meu amigo nunca prendem o carrinho numa pergunta repetida",()=>{
  let r=step({stage:"product",draft:freshDraft()},"sucos naturais");
- assert.equal(r.stage,"complement_pair");
+ assert.equal(r.stage,"complement");
  r=step(state(r),"goiaba com leite");
  assert.equal(r.stage,"cart");
  assert.equal(r.draft.cart.length,1);

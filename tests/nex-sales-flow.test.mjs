@@ -43,11 +43,11 @@ test("Nex oferece bebida e sobremesa na mesma mensagem, sem oferecer item invent
  assert.match(history[2].reply,/Pudim/);
  assert.doesNotMatch(history[2].reply,/Refrigerante inventado/);
  assert.equal(activeGroups(fixture().groups,"food").length,0);
- assert.equal(history[3].stage,"complement_pair");
+ assert.equal(history[3].stage,"complement");
  assert.match(history[3].reply,/sabor/i);
- assert.match(history[3].reply,/com leite|sem leite/i);
+ assert.doesNotMatch(history[3].reply,/com leite|sem leite/i);
  assert.doesNotMatch(history[3].reply,/goiaba com leite/i);
- assert.match(history[3].reply,/Acerola com leite/i);
+ assert.match(history[3].reply,/Acerola/i);
  assert.equal(history[4].stage,"channel");
  assert.equal(history[4].draft.cart.length,3);
 });

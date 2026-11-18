@@ -49,14 +49,14 @@ test("identifica coxinha e suco no mesmo pedido, sem esquecer o segundo produto"
  assert.match(first.reply,/Certo|Coxinha/i);
  assert.doesNotMatch(first.reply,/meu bem|Aiii|arrasou|diva|💖/i);
 });
-test("após o sabor da coxinha, pergunta naturalmente o sabor e o leite do suco já solicitado",()=>{
+test("após sabor da coxinha pergunta apenas o sabor do suco",()=>{
  const {history,last}=play(["Quero uma coxinha e um suco.","Frango"]);
- assert.equal(last.stage,"complement_pair");
+ assert.equal(last.stage,"complement");
  assert.equal(last.draft.cart.length,1);
  assert.equal(last.draft.cart[0].product_id,"coxinha");
  assert.equal(last.draft.pending.product_id,"suco");
  assert.match(last.reply,/suco|Sucos Naturais/i);
- assert.match(last.reply,/leite/i);
+ assert.doesNotMatch(last.reply,/leite/i);
  assert.doesNotMatch(last.reply,/Responda pelo número|escolha 1/i);
  assert.equal(history[0].shouldCreate,false);
 });
@@ -126,12 +126,12 @@ test("estilo profissional mantém uma conversa cordial mesmo com vários itens",
  const ctx=fixture();
  ctx.profile.tone="professional";
  const {history,last}=play(["Quero uma coxinha e um suco.","Frango"],ctx);
- assert.equal(last.stage,"complement_pair");
+ assert.equal(last.stage,"complement");
  assert.equal(last.draft.cart.length,1);
  assert.equal(last.draft.pending.product_id,"suco");
  for(const result of history){
   assert.doesNotMatch(result.reply,/meu bem|anotadinho|aiii|arrasou|diva|amor|💖|💕/i);
  }
  assert.match(last.reply,/sabor/i);
- assert.match(last.reply,/leite/i);
+ assert.doesNotMatch(last.reply,/leite/i);
 });
