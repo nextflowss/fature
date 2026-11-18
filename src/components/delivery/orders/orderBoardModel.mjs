@@ -50,6 +50,7 @@ export function normalizeNative(order) {
   return {
     key: "native:" + order.id, id: String(order.id), source: "native", sourceLabel: "Cardápio Next",
     status, rawStatus: order.status, number: String(order.id).slice(-6).toUpperCase(),
+    ticketNumber: Number.isSafeInteger(order.ticket_number) && order.ticket_number>0 ? order.ticket_number : null,
     type: order.fulfillment_type === "table" ? "table" : order.fulfillment_type === "delivery" ? "delivery" : "pickup",
     customer: String(value(order.customer_name, "Cliente não informado")), phone: String(value(order.customer_phone)),
     time: value(order.confirmed_at,order.created_date), scheduled: value(order.scheduled_at),
