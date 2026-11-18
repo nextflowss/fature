@@ -12,7 +12,7 @@ const validMethods=(ctx,mode)=>{
  return known.length?known:mode==="test"?["PIX","Dinheiro","Cartão"]:[];
 };
 const result=(stage,draft,reply)=>({stage,draft,reply,shouldCreate:false});
-const nameQuestion=()=> "Qual *nome* coloco na comanda? 😊";
+const nameQuestion=()=> "Qual seu *nome* pra colocar na comanda? 😊";
 const channelQuestion=()=> "Você prefere *entrega* 🛵 ou *retirada* na loja?";
 const payQuestion=(ctx,mode)=> {
  const methods=validMethods(ctx,mode);
