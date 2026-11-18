@@ -1,6 +1,6 @@
 // The LLM selects an action; only this server-side adapter may change a cart.
 // A language-model utterance is never trusted as a price, order ID or payment.
-import {nextCommerceTurn,freshDraft,publicCatalog,quoteDraft,normalizeText} from "./commerceModel.mjs";
+import {nextCommerceTurn,freshDraft,publicCatalog,activeGroups,activeOptions,quoteDraft,normalizeText} from "./commerceModel.mjs";
 import {findDetailedRequestedProducts} from "./conversationIntent.mjs";
 import {storeMenuUrl} from "./salesStrategy.mjs";
 import {resemblesRegisteredDeliveryZone} from "./deliveryZoneNames.mjs";
@@ -53,12 +53,10 @@ export function pendingOptions(ctx,draft){
  if(!product)return null;
  const selected=new Set((draft.pending.selections||[]).map(x=>String(x.group_id)));
  return {name:product.name,quantity:draft.pending.quantity,
-  groups:(ctx.groups||[]).filter(g=>Array.isArray(g.product_ids)&&g.product_ids.map(String).includes(String(product.id))&&g.active!==false)
-   .filter(g=>!/^upsell\b/i.test(g.name||""))
-   .map(g=>({
+  groups:activeGroups(ctx.groups||[],product.id).map(g=>({
     id:String(g.id),name:trim(g.name,85),answered:selected.has(String(g.id)),
     min:Number(g.min_select??0),max:Number(g.max_select??1),
-    options:(g.options||[]).filter(o=>o.active!==false).map(o=>({id:String(o.id),name:trim(o.name,80),extra:Number(o.price||0)}))
+    options:activeOptions(g).map(o=>({id:String(o.id),name:trim(o.name,80),extra:Number(o.price||0)}))
    })).slice(0,8)
  };
 }
