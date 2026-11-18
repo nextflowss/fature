@@ -11,7 +11,7 @@ import {nameFromText,isPlausibleName} from "./checkoutConversationPolicy.mjs";
 import {declineExtraItems,finishCartIntent} from "./salesConversationSkill.mjs";
 import {warmReply} from "./conversationVoice.mjs";
 import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
-import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair,flavorMilkPrompt,parseFlavorMilk} from "./salesPlaybook.mjs";
+import {crossSellSuggestions,crossSellPrompt,selectCrossSell,flavorMilkPair} from "./salesPlaybook.mjs";
 import {orderItemLines,orderDeliveryAddress} from "./orderMessageFormat.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
