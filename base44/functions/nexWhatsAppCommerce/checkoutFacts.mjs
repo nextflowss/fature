@@ -8,7 +8,7 @@ const house=/^\d{1,6}[A-Za-z]?$/;
 const splitLines=v=>String(v||"").split(/\r?\n|;/).map(tidy).filter(Boolean);
 export function extractVerifiedStreet(text){
  const input=tidy(text).slice(0,260);
- const pattern=/^((?:rua|r\.?|avenida|av\.?|travessa|alameda|estrada|rodovia|quadra|loteamento|vila)\s+[^,;\n]{2,115}),\s*(\d{1,6}[A-Za-z]?)(?=$|[\s,;.])/i;
+ const pattern=/^((?:rua|r\.?|avenida|av\.?|travessa|alameda|estrada|rodovia|quadra|loteamento|vila)\s+[^,;\n]{1,115}),\s*(\d{1,6}[A-Za-z]?)(?=$|[\s,;.])/i;
  const found=input.match(pattern);
  if(!found)return null;
  const street=tidy(found[1]),number=found[2];
