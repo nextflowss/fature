@@ -43,7 +43,7 @@ export function catalogIntent(value,vertical="food"){
 }
 export function freshDraft(){
  return {cart:[],pending:null,complement_index:0,channel:"",zone_id:"",district:"",street:"",number:"",
-  reference:"",name:"",payment:"",change_for:0,upsell_shown:false,upsell_id:"",upsell_queue:[],upsell_return_to_checkout:false,queued_products:[],request_id:""};
+  reference:"",name:"",payment:"",change_for:0,cash_change_answered:false,upsell_shown:false,upsell_id:"",upsell_queue:[],upsell_return_to_checkout:false,queued_products:[],request_id:""};
 }
 export function publicCatalog(products=[],categories=[]){
  const categoryMap=new Map(categories.map(c=>[String(c.id),c]));
@@ -283,13 +283,14 @@ export function presentReview(draft,ctx){
   "🛵 *Entrega:* "+draft.street+", "+draft.number+" — "+draft.district+(draft.reference?" ("+draft.reference+")":""):
   "🏪 *Retirada:* na loja";
  return [
-  "🧾 *Confira seu pedido*",details,"",
-  "*Subtotal:* "+money(q.subtotal),
-  "*Taxa de entrega:* "+(q.fee===null?"a confirmar":money(q.fee)),
+  "🧾 *Seu pedido*",details,"",
+  ...(draft.channel==="delivery"?["*Subtotal:* "+money(q.subtotal),
+   "*Entrega:* "+(q.fee===null?"a confirmar":money(q.fee))]:[]),
   "*Total: "+(q.total===null?"a confirmar":money(q.total))+"*","",
   address,"*Nome:* "+draft.name,"*Pagamento:* "+(draft.payment||"a confirmar"),
-  draft.payment==="Dinheiro"&&draft.change_for?"*Troco para:* "+money(draft.change_for)+" (troco previsto: "+(q.total===null?"a confirmar":money(draft.change_for-q.total))+")":"",
-  "",q.total===null?"Ainda não é possível registrar sem a taxa de entrega.":"Está tudo certinho? 😊\nResponda *CONFIRMAR* para registrar ou *CANCELAR* para recomeçar."
+  draft.payment==="Dinheiro"&&draft.change_for?"*Troco para:* "+money(draft.change_for):"",
+  "",q.total===null?"Ainda não consigo registrar sem a taxa de entrega.":
+   "Posso registrar? 😊\nResponda *CONFIRMAR* para concluir."
  ].filter(x=>x!==undefined&&x!==null).join("\n").trim();
 }
 
@@ -470,7 +471,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   }
   if(/\b(retirada|retirar|buscar|balcao)\b/.test(msg)||msg==="2"){
    if(!availability.pickup)return commit("A retirada está fechada neste momento. Confira as outras opções.","channel");
-   d.channel="pickup";return commit("Perfeito! Envie *nome; pagamento* (ex.: Ana Silva; PIX). Se for dinheiro, pode informar o troco: *Ana Silva; Dinheiro; 50*.","name");
+   d.channel="pickup";return commit("🏪 Retirada combinada! 😊 Qual *nome* coloco no pedido e como prefere pagar?","name");
   }
   return commit("Você prefere *entrega* 🛵 ou *retirada* na loja?","channel");
  }
@@ -535,13 +536,13 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
  if(stage==="change"){
   const q=quote(d,ctx);
   if(isNo(msg)||/^(nao preciso|sem troco|valor exato|nao precisa)$/.test(msg)){
-   d.change_for=0;return commit(presentReview(d,ctx),"review");
+   d.change_for=0;d.cash_change_answered=true;return commit(presentReview(d,ctx),"review");
   }
   const amount=Number(msg.replace(/r\$/g,"").replace(/\s/g,"").replace(/\./g,"").replace(",","."));
   if(!Number.isFinite(amount)||amount<=0)return commit("Qual o valor em dinheiro para o troco? Ex.: *50* ou *100*.","change");
   if(q.total===null)return commit("A taxa de entrega não está configurada; não consigo calcular o troco até confirmar o total.","change");
   if(amount<q.total)return commit("O pedido totaliza "+money(q.total)+". O valor informado para troco precisa ser igual ou maior.","change");
-  d.change_for=Math.round(amount*100)/100;
+  d.change_for=Math.round(amount*100)/100;d.cash_change_answered=true;
   return commit(presentReview(d,ctx),"review");
  }
  if(stage==="review"){
