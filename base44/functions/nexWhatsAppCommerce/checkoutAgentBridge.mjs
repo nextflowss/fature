@@ -1,8 +1,9 @@
 // The AI understands intentions; this layer ensures real checkout state wins.
 // Never infer a payment, customer identity or order status from model output.
 import {nextCommerceTurn,presentReview,paymentOptions} from "./commerceModel.mjs";
+import {extractCheckoutBundle} from "./checkoutFacts.mjs";
 import {
- checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText
+ checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText,isPlausibleName
 } from "./checkoutConversationPolicy.mjs";
 const clean=s=>String(s||"").trim().slice(0,120);
 const validMethods=(ctx,mode)=>{
@@ -22,6 +23,7 @@ export function repairRememberedCheckout(draft,ctx,mode){
  const d={...draft};
  const saved=cleanSavedName(d.name,validMethods(ctx,mode));
  if(saved.name&&saved.name!==d.name)d.name=saved.name;
+ else if(!isPlausibleName(d.name))d.name="";
  if(!d.payment&&saved.payment)d.payment=saved.payment;
  if(d.payment==="Dinheiro"&&d.change_for>0)d.cash_change_answered=true;
  return d;
@@ -44,6 +46,24 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  const stage=previous.stage||"start";
  const d=repairRememberedCheckout(previous.draft||{},ctx,mode);
  const methods=validMethods(ctx,mode);
+ // A complete WhatsApp message may supply several facts at once, including
+ // address + name + payment in separate lines. Only validated fields are kept.
+ if(["zone","district","address","name","payment","cart"].includes(stage)&&
+   d.channel==="delivery"){
+  const bundle=extractCheckoutBundle(original);
+  if(bundle.address){
+   d.street=bundle.address.street;d.number=bundle.address.number;
+   const suppliedName=nameFromText(bundle.other);
+   if(suppliedName)d.name=suppliedName;
+   const paid=hasPaymentIntent(bundle.other,"name")?paymentFromText(bundle.other,methods):"";
+   if(paid){
+    if(d.payment!==paid)d.cash_change_answered=paid!=="Dinheiro";
+    d.payment=paid;
+   }
+   d.checkout_started=true;
+   return {handled:true,result:checkoutContinuation(d,ctx,mode)};
+  }
+ }
  // If address arrives before the client specifies which neighborhood it is in,
  // remember it and ask only for the missing zone. No delivery fee is guessed.
  if(["zone","district"].includes(stage)&&!d.street&&!d.number){
