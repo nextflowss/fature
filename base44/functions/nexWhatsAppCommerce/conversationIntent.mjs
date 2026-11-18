@@ -1,3 +1,4 @@
+import {canDrinkMentions} from "./beverageCatalogAlias.mjs";
 // Deterministic multi-item extraction. It only returns catalog-backed product IDs.
 // The customer text cannot add prices, alter options or bypass the checkout.
 const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
@@ -52,26 +53,43 @@ export function findRequestedProducts(input,products=[]){
 /** Preserve nearby customer modifiers (flavor, size, milk) per item.
  * Existing findRequestedProducts contract stays unchanged for other callers.
  */
-export function findDetailedRequestedProducts(input,products=[]){
- const found=findRequestedProducts(input,products);
+export function findDetailedRequestedProducts(input,products=[],groups=[]){
  const raw=phrase(input);
- if(!found.length)return [];
- const entries=found.map(item=>{
+ if(!raw)return [];
+ const base=findRequestedProducts(input,products);
+ const entries=base.map(item=>{
   const product=products.find(p=>String(p.id)===String(item.product_id));
   const toks=words(product?.name||"");
   const full=toks.join(" ");
-  let index=locate(raw,full),matchLength=full.length;
+  let index=locate(raw,full),length=full.length;
   if(index<0){
    const first=toks.find(w=>w.length>=4&&!isIgnored(w))||"";
-   if(first){index=locate(raw,first);matchLength=first.length;}
+   if(first){index=locate(raw,first);length=first.length;}
   }
-  return {...item,index,matchLength};
- });
- return entries.map((entry,i)=>{
-  const next=entries[i+1];
-  const end=entry.index>=0?entry.index+entry.matchLength:0;
-  const until=next&&next.index>=end?next.index:raw.length;
-  const detail=raw.slice(end,until).trim();
-  return {product_id:entry.product_id,quantity:entry.quantity,detail:detail.slice(0,130)};
+  return {...item,index,length,alias:false};
+ }).filter(x=>x.index>=0);
+ const aliases=canDrinkMentions(raw,products,groups).filter(mention=>{
+  // "um refri lata sabor coca" = one item with the Coca option.
+  const sameName=entries.find(d=>d.product_id===mention.product_id&&d.index<mention.index);
+  if(!sameName)return true;
+  const between=raw.slice(sameName.index+sameName.length,mention.index);
+  return /\be\s+(?:uma?\s+)?$/.test(between);
+ }).map(x=>({...x,alias:true}));
+ const sorted=[...entries,...aliases].sort((a,b)=>a.index-b.index||b.length-a.length);
+ const distinct=[];
+ for(const candidate of sorted){
+  if(distinct.some(x=>candidate.index<x.index+x.length&&x.index<candidate.index+candidate.length))continue;
+  distinct.push(candidate);
+ }
+ return distinct.slice(0,8).map((entry,i)=>{
+  const next=distinct[i+1];
+  const until=next&&next.index>=entry.index+entry.length?next.index:raw.length;
+  const extra=raw.slice(entry.index+entry.length,until).trim();
+  const detail=(entry.alias?entry.detail+" ":"")+extra;
+  return {
+   product_id:entry.product_id,
+   quantity:quantityBefore(raw,entry.index,i?distinct[i-1].index+distinct[i-1].length:0),
+   detail:detail.trim().slice(0,130)
+  };
  });
 }

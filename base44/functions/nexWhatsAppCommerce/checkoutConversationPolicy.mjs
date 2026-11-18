@@ -48,6 +48,16 @@ export function cleanSavedName(raw,allowed=[]){
  const cleaned=nameFromText(name);
  return cleaned?{name:cleaned,payment}:payment?{name:"",payment}:{name, payment:""};
 }
+// A street-and-number may arrive before the neighborhood in quick WhatsApp
+// messages. Record it for later, but never guess a missing street or house no.
+export function streetNumberFromText(message){
+ const raw=String(message||"").trim().slice(0,240);
+ const match=raw.match(/^((?:(?:rua|r\.?|avenida|av\.?|travessa|alameda|estrada|rodovia|quadra)\s+)[^,;]{1,130}),\s*(\d{1,7}[a-z]?)\s*$/i);
+ if(!match)return null;
+ const street=match[1].trim(),number=match[2].trim();
+ return street.length>=4?{street,number}:null;
+}
+
 export function nextMissingDetail(draft,ctx,mode="test"){
  const cart=Array.isArray(draft?.cart)?draft.cart:[];
  if(!cart.length||draft?.pending||draft?.queued_products?.length)return "item";
