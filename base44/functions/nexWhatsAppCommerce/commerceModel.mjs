@@ -59,6 +59,12 @@ export function activeGroups(groups,productId){
  return groups.filter(g=>isComplementAvailable(g)&&!/^upsell\b/i.test(String(g.name||""))&&Array.isArray(g.product_ids)&&g.product_ids.map(String).includes(String(productId)))
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0));
 }
+function itemChoiceGroups(groups,productId){
+ const ordered=activeGroups(groups,productId);
+ // Flavor first even if a store's group sort order puts milk ahead.
+ return flavorMilkPair(ordered)?ordered.sort((a,b)=>
+  Number(/sabor/i.test(b.name))-Number(/sabor/i.test(a.name))):ordered;
+}
 export function activeOptions(group){
  return (Array.isArray(group?.options)?group.options:[]).filter(isOptionAvailable)
   .sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0));
@@ -166,17 +172,21 @@ function inferProductSelections(groups,detail){
  return groups.map(g=>prefillSingleOption(g,detail)).filter(Boolean);
 }
 
-export function presentGroup(group,profile={},hint=""){
+export function presentGroup(group,profile={},hint="",productName=""){
  const cola=colaQuestion(group,hint);
  if(cola)return cola;
  const opts=activeOptions(group),min=Number(group.min_select??0),max=Number(group.max_select??1);
  if(!opts.length)return "Essa opção não está disponível agora. Posso te ajudar com outra escolha?";
  const show=o=>"*"+o.name+"*"+(Number(o.price)>0?" (+"+money(o.price)+")":"");
  const title=String(group.name||"Opções").replace(/[!?]+$/,"").trim();
- if(opts.length===2&&min===1&&max===1)
-  return "Para *"+title+"*, qual você prefere?"+(profile.use_emojis===false?"":" 😊")+"\n"+show(opts[0])+" ou "+show(opts[1])+"?";
- return "Para *"+title+"*, temos:\n"+opts.map(o=>"• "+show(o)).join("\n")+"\n"+
-  (min===0?"Se não quiser adicionar, pode dizer *sem extras*.":"Pode me dizer "+(min===max?min:min+" a "+max)+" opção(ões), pelo nome ou número.");
+ const flavor=/sabor/i.test(normalizeText(title)),milk=/leite/i.test(normalizeText(title));
+ const product=String(productName||"").trim();
+ const heading=flavor&&product?"Sabor de "+product:milk&&product?"Preparo de "+product:title;
+ const text=opts.map((o,index)=>(index+1)+". "+show(o)).join("\n");
+ const closing=milk?"Com leite ou sem leite?":flavor?"Qual sabor você prefere?":
+  min===0?"Quer algum adicional? Se não, responda *sem extras*.": "Qual opção você prefere?";
+ // One item/group per question. Enumerate only active, non-paused menu options.
+ return "*"+heading+"*\n\n"+text+"\n\n"+closing+(profile.use_emojis===false?"":" 😊");
 }
 
 function quote(draft,ctx){
@@ -326,17 +336,15 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    if(!selected)continue; // It may have become unavailable.
    d.pending={product_id:String(selected.id),quantity:1,selections:[]};
    d.complement_index=0;
-   const groups=activeGroups(ctx.groups,selected.id);
-   if(groups.length)return commit("Para *"+selected.name+"*:\n"+
-     (flavorMilkPair(groups)?flavorMilkPrompt(groups,ctx.profile):presentGroup(groups[0],ctx.profile)),
-     flavorMilkPair(groups)?"complement_pair":"complement");
+   const groups=itemChoiceGroups(ctx.groups,selected.id);
+   if(groups.length)return commit(presentGroup(groups[0],ctx.profile,"",selected.name),"complement");
    d.cart.push(d.pending);d.pending=null;
   }
   d.upsell_return_to_checkout=false;
   return commit("Perfeito! "+askChannel(),"channel");
  };
  const selectItem=(selected,quantity,fromQueue=false,detail="")=>{
-  const associated=activeGroups(ctx.groups,selected.id);
+  const associated=itemChoiceGroups(ctx.groups,selected.id);
   d.pending={product_id:String(selected.id),quantity,selections:inferProductSelections(associated,detail)};
   d.pending_hint=String(detail||"").slice(0,130);
   d.complement_index=0;
@@ -346,10 +354,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
    const selectedGroups=new Set(d.pending.selections.map(x=>x.group_id));
    if(associated.every(g=>selectedGroups.has(String(g.id))))return finishPending();
    d.complement_index=associated.findIndex(g=>!selectedGroups.has(String(g.id)));
-   const intro=fromQueue?"Agora, para *"+selected.name+"*: ":quantity+"x *"+selected.name+"* anotado. ";
-   return commit(intro+(flavorMilkPair(associated)?
-    flavorMilkPrompt(associated,ctx.profile,d.pending.selections):"\n"+presentGroup(associated[d.complement_index],ctx.profile,detail)),
-    flavorMilkPair(associated)?"complement_pair":"complement");
+   return commit(presentGroup(associated[d.complement_index],ctx.profile,detail,selected.name),"complement");
   }
   return finishPending();
  };
@@ -412,24 +417,38 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   return selectItem(selected,mentioned.length?mentioned[0].quantity:parseQuantity(original),false,mentioned[0]?.detail||"");
  }
  if(stage==="complement"){
-  const associated=activeGroups(ctx.groups,d.pending?.product_id);
+  const associated=itemChoiceGroups(ctx.groups,d.pending?.product_id);
   const g=associated[d.complement_index];
   if(!d.pending||!g)return commit("Vamos escolher o produto novamente.\n"+presentProducts(ctx.products,ctx.profile,ctx.store),"product");
-  const parsed=parseOptionSelection(original,g);
-  if(parsed.error)return commit(colaQuestion(g,original)||parsed.error+"\n"+presentGroup(g,ctx.profile,d.pending_hint),"complement");
+  // A customer may voluntarily answer flavor and milk together; retain those
+  // explicit choices, but never demand both in the same question.
+  const option=prefillSingleOption(g,original);
+  const parsed=option?{ids:option.option_ids}:parseOptionSelection(original,g);
+  if(parsed.error)return commit(colaQuestion(g,original)||
+   "Não consegui identificar essa opção.\n\n"+presentGroup(g,ctx.profile,d.pending_hint,
+    ctx.products.find(p=>String(p.id)===String(d.pending?.product_id))?.name),"complement");
   d.pending.selections.push({group_id:String(g.id),option_ids:parsed.ids});
+  if(flavorMilkPair(associated)){
+   for(const extra of associated.filter(item=>String(item.id)!==String(g.id))){
+    const selected=prefillSingleOption(extra,original);
+    if(selected&&!d.pending.selections.some(x=>String(x.group_id)===String(extra.id)))
+     d.pending.selections.push(selected);
+   }
+  }
   d.complement_index+=1;
   const next=associated.findIndex((item,index)=>index>=d.complement_index&&!d.pending.selections.some(x=>String(x.group_id)===String(item.id)));
-  if(next>=0){d.complement_index=next;return commit(presentGroup(associated[next],ctx.profile),"complement");}
+  if(next>=0){d.complement_index=next;return commit(presentGroup(associated[next],ctx.profile,"",
+    ctx.products.find(p=>String(p.id)===String(d.pending?.product_id))?.name),"complement");}
   return finishPending();
  }
  if(stage==="complement_pair"){
-  const associated=activeGroups(ctx.groups,d.pending?.product_id);
-  if(!d.pending||!flavorMilkPair(associated))return commit("Vamos escolher o item novamente.","product");
-  const parsed=parseFlavorMilk(original,associated,d.pending.selections);
-  if(parsed.error)return commit(parsed.error+"\n"+flavorMilkPrompt(associated,ctx.profile,d.pending.selections),"complement_pair");
-  d.pending.selections.push(...parsed.selections);
-  return finishPending();
+  // Resume sessions saved before the sequential flavor/milk rollout.
+  const associated=itemChoiceGroups(ctx.groups,d.pending?.product_id);
+  if(!d.pending||!associated.length)return commit("Vamos escolher o item novamente.","product");
+  const unanswered=associated.findIndex(g=>!d.pending.selections.some(s=>String(s.group_id)===String(g.id)));
+  if(unanswered<0)return finishPending();
+  d.complement_index=unanswered;
+  return nextCommerceTurn({stage:"complement",draft:d},original,rawContext,mode);
  }
  if(stage==="cart"){
   const information=productOrFeeQuestion(original,ctx);
