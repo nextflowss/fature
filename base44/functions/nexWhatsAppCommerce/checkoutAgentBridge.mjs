@@ -2,7 +2,7 @@
 // Never infer a payment, customer identity or order status from model output.
 import {nextCommerceTurn,presentReview,paymentOptions} from "./commerceModel.mjs";
 import {
- checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail
+ checkoutApproval,paymentFromText,nameFromText,hasPaymentIntent,cleanSavedName,nextMissingDetail,streetNumberFromText
 } from "./checkoutConversationPolicy.mjs";
 const clean=s=>String(s||"").trim().slice(0,120);
 const validMethods=(ctx,mode)=>{
@@ -44,6 +44,15 @@ export function checkUserCheckoutTurn({previous,message,plan,ctx,mode="test"}){
  const stage=previous.stage||"start";
  const d=repairRememberedCheckout(previous.draft||{},ctx,mode);
  const methods=validMethods(ctx,mode);
+ // If address arrives before the client specifies which neighborhood it is in,
+ // remember it and ask only for the missing zone. No delivery fee is guessed.
+ if(["zone","district"].includes(stage)&&!d.street&&!d.number){
+  const address=streetNumberFromText(original);
+  if(address){
+   d.street=address.street;d.number=address.number;
+   return {handled:true,result:result(stage,d,"Rua e número anotados! 😊 Só preciso do *bairro* para conferir a entrega.")};
+  }
+ }
  // WhatsApp webhooks can arrive in a burst: a customer may send "Rua C, 11"
  // and "Jacob" before the prior response reaches their phone. Remember a
  // clear standalone name even if the address turn is currently in flight.
@@ -107,6 +116,7 @@ export function reconcileCompletedStep(step,ctx,mode="test"){
  if(!step||step.shouldCreate||["review","submitting","done","product","complement","complement_pair","upsell"].includes(step.stage))return step;
  const d=step.draft||{};
  if(step.stage==="cart"&&(d.checkout_started||d.channel))return checkoutContinuation(d,ctx,mode);
+ if(step.stage==="address"&&d.street&&d.number)return checkoutContinuation(d,ctx,mode);
  if(step.stage==="name"&&d.name)return checkoutContinuation(d,ctx,mode);
  if(step.stage==="payment"&&d.payment)return checkoutContinuation(d,ctx,mode);
  if(step.stage==="channel"&&d.channel)return checkoutContinuation(d,ctx,mode);
