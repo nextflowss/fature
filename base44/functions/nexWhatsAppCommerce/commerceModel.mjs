@@ -7,7 +7,7 @@ import {findRequestedProducts,findDetailedRequestedProducts} from "./conversatio
 import {colaVariant,colaQuestion} from "./beverageCatalogAlias.mjs";
 import {extractVerifiedStreet} from "./checkoutFacts.mjs";
 import {matchRegisteredDeliveryZone} from "./deliveryZoneNames.mjs";
-import {nameFromText,isPlausibleName} from "./checkoutConversationPolicy.mjs";
+import {nameFromText,isPlausibleName,cashTenderAmount} from "./checkoutConversationPolicy.mjs";
 import {declineExtraItems,finishCartIntent} from "./salesConversationSkill.mjs";
 import {warmReply} from "./conversationVoice.mjs";
 import {storeWelcome,storeMenuUrl} from "./salesStrategy.mjs";
@@ -18,6 +18,7 @@ import {compactItemLine} from "./itemDisplay.mjs";
 
 const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
 export const normalizeText = value => String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
+const normalizeOptionAnswer=value=>normalizeText(value).replace(/\bc\s*\/\s*leite\b/g,"com leite").replace(/\bs\s*\/\s*leite\b/g,"sem leite");
 const clean = (v,n=160)=>String(v??"").trim().slice(0,n);
 const isYes = text=>/^(sim|s|1|quero|adicionar|pode|isso|ok|confirma|confirmar|fechar pedido|fechar)$/i.test(normalizeText(text));
 const isNo = text=>/^(nao|n|2|pular|sem|dispenso|agora nao|sem complemento|sem adicionais)$/i.test(normalizeText(text));
@@ -107,7 +108,7 @@ export function findProduct(text,products){
  return null;
 }
 export function parseOptionSelection(text,group){
- const value=normalizeText(text);
+ const value=normalizeOptionAnswer(text);
  const coke=colaVariant(group,text);
  if(coke){
   if(coke.ambiguous)return {error:colaQuestion(group,text)};
@@ -142,13 +143,13 @@ export function parseOptionSelection(text,group){
 // Auto-select only a unique active mandatory option from the actual store menu.
 function prefillSingleOption(group,detail){
  if(!detail||Number(group.min_select??0)!==1||Number(group.max_select??1)!==1)return null;
- const text=normalizeText(detail).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+ const text=normalizeOptionAnswer(detail).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
  const available=activeOptions(group);
  if(!text||!available.length)return null;
  const coke=colaVariant(group,detail);
  if(coke)return coke.ambiguous?null:{group_id:String(group.id),option_ids:[coke.id]};
  const field=normalizeText(group.name);
- if(/\bleite\b/.test(field)){
+ if(/\bleite\b/.test(field)||available.some(o=>normalizeText(o.name)==="com leite")){
   const choice=/\bsem leite\b/.test(text)?"sem leite":/\bcom leite\b/.test(text)?"com leite":"";
   if(!choice)return null;
   const selected=available.filter(o=>normalizeText(o.name)===choice);
@@ -208,7 +209,8 @@ export function presentGroup(group,profile={},hint="",productName=""){
   if(withMilk&&withoutMilk){
    const extra=Number(withMilk.price)>0?" (+"+money(withMilk.price)+")":"";
    const withoutExtra=Number(withoutMilk.price)>0?" (+"+money(withoutMilk.price)+")":"";
-   return "Com leite"+extra+" ou sem leite"+withoutExtra+"?"+friendly;
+   const question=/\bsuco/.test(normalizeText(product))?"Qual preparo do seu suco?":"Qual preparo você prefere?";
+   return question+"\n\n*C/ Leite*"+extra+"\n*S/ Leite*"+withoutExtra;
   }
  }
  const point=/\b(ponto(?: da| de| do)? (?:carne|hamburguer|hamburger|burger|bife)|grau de cozimento|cozimento da carne)\b/.test(normalizeText(title));
@@ -357,6 +359,15 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   groups:rawContext.groups||[],categories:rawContext.categories||[],zones:(rawContext.zones||[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)),
   store:rawContext.store||{},profile:rawContext.profile||{}};
  const d={...freshDraft(),...(previous.draft||{})};
+ // Keep the previous validated conversation snapshot immutable. A retry or
+ // out-of-order WhatsApp message must not inherit mutations from another turn.
+ const cloneSelections=rows=>(Array.isArray(rows)?rows:[]).map(row=>({
+  ...row,option_ids:Array.isArray(row.option_ids)?[...row.option_ids]:[]
+ }));
+ d.cart=(Array.isArray(d.cart)?d.cart:[]).map(item=>({...item,selections:cloneSelections(item.selections)}));
+ d.pending=d.pending?{...d.pending,selections:cloneSelections(d.pending.selections)}:null;
+ d.queued_products=(Array.isArray(d.queued_products)?d.queued_products:[]).map(x=>({...x}));
+ d.upsell_queue=Array.isArray(d.upsell_queue)?[...d.upsell_queue]:[];
  let stage=previous.stage||"start";
  const original=clean(incoming,1200);
  const msg=normalizeText(original);
@@ -631,7 +642,7 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   if(isNo(msg)||/^(nao preciso|sem troco|valor exato|nao precisa)$/.test(msg)){
    d.change_for=0;d.cash_change_answered=true;return commit(presentReview(d,ctx),"review");
   }
-  const amount=Number(msg.replace(/r\$/g,"").replace(/\s/g,"").replace(/\./g,"").replace(",","."));
+  const amount=cashTenderAmount(original);
   if(!Number.isFinite(amount)||amount<=0)return commit("Qual o valor em dinheiro para o troco? Ex.: *50* ou *100*.","change");
   if(q.total===null)return commit("A taxa de entrega não está configurada; não consigo calcular o troco até confirmar o total.","change");
   if(amount<q.total)return commit("O pedido totaliza "+money(q.total)+". O valor informado para troco precisa ser igual ou maior.","change");

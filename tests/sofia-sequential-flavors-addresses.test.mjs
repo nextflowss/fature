@@ -42,7 +42,7 @@ test("coxinha -> suco -> leite sao tres perguntas sequenciais, sem opcoes pausad
  assert.doesNotMatch(r.reply,/Maracujá|Com leite|Sem leite/);
  r=go(r.stage,r.draft,"goiaba");
  assert.equal(r.stage,"complement");
- assert.equal(r.reply,"Com leite ou sem leite? 😊");
+ assert.match(r.reply,/^Qual preparo do seu suco\?\n\n\*C\/ Leite\*\n\*S\/ Leite\*$/);
  assert.doesNotMatch(r.reply,/Preparo de Suco Natural/);
  assert.doesNotMatch(r.reply,/Goiaba|Acerola|Frango/);
  r=go(r.stage,r.draft,"sem leite");
@@ -61,7 +61,7 @@ test("pergunta de leite não repete título e informa acréscimo cadastrado",()=
  };
  const original=JSON.stringify(milk);
  const question=presentGroup(milk,{use_emojis:false},"","Sucos Naturais");
- assert.match(question,/^Com leite \(\+R\$\s?2,00\) ou sem leite\?$/);
+ assert.match(question,/^Qual preparo do seu suco\?\n\n\*C\/ Leite\* \(\+R\$\s?2,00\)\n\*S\/ Leite\*$/);
  assert.doesNotMatch(question,/Preparo de Sucos Naturais/);
  assert.equal(JSON.stringify(milk),original);
 });

@@ -46,17 +46,17 @@ function mockExchange(intent,reply,normalized=""){
  };
  return {mock,calls};
 }
-test("OpenAI chama a ferramenta, mas a pergunta de checkout vem do estado verificado e não da reescrita",async()=>{
- const {mock,calls}=mockExchange("pickup","Claro! Para a retirada, me diz seu nome e como prefere pagar? 😊");
+test("OpenAI usa ferramenta para finalizar, mas pergunta verificada do checkout prevalece",async()=>{
+ const {mock,calls}=mockExchange("finish","Quer acrescentar mais alguma coisa?");
  const old=fromCart();
- const actual=await runAgentTurn({ctx:ctx(),previous:{...old,last_reply:"Quer acrescentar algum item?"},message:"RETIRADA",mode:"test",key:KEY,fetchImpl:mock});
+ const actual=await runAgentTurn({ctx:ctx(),previous:{...old,last_reply:"Quer acrescentar algum item?"},message:"vamos finalizar",mode:"test",key:KEY,fetchImpl:mock});
  assert.equal(actual.engine,"agent_tool");
- assert.equal(actual.action,"pickup");
+ assert.equal(actual.action,"finish");
  assert.equal(actual.result.stage,"upsell");
- assert.equal(actual.result.draft.preferred_channel,"retirada");
+ assert.equal(actual.result.draft.preferred_channel||"","");
  assert.equal(actual.result.draft.cart.length,2);
  assert.equal(actual.result.shouldCreate,false);
- const resumed=applyAgentAction({previous:{stage:actual.result.stage,draft:actual.result.draft},message:"sem adicionais",plan:{intent:"decline"},ctx:ctx(),mode:"test"});
+ const resumed=applyAgentAction({previous:{stage:actual.result.stage,draft:actual.result.draft},message:"retirada",plan:{intent:"pickup"},ctx:ctx(),mode:"test"});
  assert.equal(resumed.stage,"name");
  assert.equal(resumed.draft.channel,"pickup");
  assert.match(resumed.reply,/nome/);
@@ -135,12 +135,12 @@ test("IA jamais envia outro domínio ou omite o cardápio que condiciona o lembr
 
 test("falha na API não simula uma conversa normal nem cria pedidos",async()=>{
  const previous=fromCart(),context=ctx();
- const offline=await runAgentTurn({ctx:context,previous,message:"retirada",key:"",mode:"test"});
+ const offline=await runAgentTurn({ctx:context,previous,message:"preciso de uma informação",key:"",mode:"test"});
  assert.equal(offline.engine,"unavailable");
  assert.equal(offline.result.stage,"cart");
  assert.equal(offline.result.shouldCreate,false);
  assert.match(offline.result.reply,/IA ainda não foi ativada|instabilidade/i);
- const down=await runAgentTurn({ctx:context,previous,message:"retirada",key:KEY,fetchImpl:async()=>{
+ const down=await runAgentTurn({ctx:context,previous,message:"preciso de uma informação",key:KEY,fetchImpl:async()=>{
   throw new Error("network");
  }});
  assert.equal(down.engine,"unavailable");

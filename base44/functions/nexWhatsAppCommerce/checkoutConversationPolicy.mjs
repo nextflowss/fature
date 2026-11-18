@@ -25,6 +25,33 @@ export function checkoutApproval(message){
  const t=norm(message);
  return /^(confirmar|confirma|confirmo|confirmado|pode confirmar|sim|sim confirma|sim pode confirmar|pode registrar|pode enviar|pode fazer o pedido|tudo certo|ta certo|esta certo|correto|isso|isso mesmo|pode seguir|fechado|fechou|ok|pode fechar|esta tudo certo)$/.test(t);
 }
+// Fulfillment choice must be made by the customer in THIS order, never inferred
+// from their previous delivery address, earlier purchases or the LLM intent.
+export function explicitFulfillmentChoice(message){
+ const raw=String(message||"");
+ if(raw.length>130||/[?¿]/.test(raw))return "";
+ const t=norm(raw);
+ if(/\bnao\s+(?:quero|vou|prefiro|mude|mudar|troque|trocar|pode|preciso)\b/.test(t))return "";
+ const destination=t.match(/\b(?:para|pra|pro)\s+(?:a\s+|o\s+)?(entrega|delivery|retirada|retirar|buscar|balcao)\s*$/);
+ const standalone=t.match(/^(?:(?:eu\s+)?(?:quero|prefiro|escolho|vou|vai ser|sera|e|pode ser|opcao|fazer)\s+)*(entrega|delivery|retirada|retirar|buscar|balcao)(?:\s+(?:na loja|em casa|no balcao))?$/);
+ const intent=destination?.[1]||standalone?.[1]||"";
+ return /^(retirada|retirar|buscar|balcao)$/.test(intent)?"pickup":
+  /^(entrega|delivery)$/.test(intent)?"delivery":"";
+}
+// Parse one explicit cash tender amount in a cash-change step. Never treat a
+// random address/phone number or a sentence with multiple numbers as a tender.
+export function cashTenderAmount(message){
+ let t=String(message||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ if(!t||t.length>90||/[?]/.test(t))return null;
+ t=t.replace(/^(?:quero\s+)?(?:troco\s*)?(?:(?:pra|para|de|em|p\/)\s*)?/,"")
+  .replace(/^r\$\s*/,"").replace(/\s*(?:reais|real)$/,"").trim();
+ if(!/^\d{1,6}(?:\.\d{3})*(?:,\d{1,2})?$/.test(t)&&
+  !/^\d{1,6}(?:\.\d{1,2})?$/.test(t))return null;
+ const number=t.includes(",")?Number(t.replace(/\./g,"").replace(",",".")):
+  /^\d+\.\d{3}$/.test(t)?Number(t.replace(/\./g,"")):Number(t);
+ return Number.isFinite(number)&&number>0&&number<=100000?Math.round(number*100)/100:null;
+}
+
 export function paymentFromText(message,allowed=[]){
  const t=norm(message),options=(Array.isArray(allowed)?allowed:[]).map(x=>String(x));
  if(/\b(nao (vou|quero|posso) pagar|sem pix|nao pelo pix|nao no pix)\b/.test(t))return "";
