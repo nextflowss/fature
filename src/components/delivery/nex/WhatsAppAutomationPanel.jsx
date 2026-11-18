@@ -37,6 +37,7 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
    if(operation==="enable_test"){setPhone("");toast.success("Modo teste ativado! Agora envie um novo Oi pelo número autorizado.");}
    if(operation==="disable_auto")toast.success("Atendimento automático pausado. A conexão WhatsApp continua ativa.");
    if(operation==="enable_live")toast.success("Atendimento liberado para os clientes.");
+   if(operation==="enable_typing")toast.success("Detecção de digitação habilitada no WhatsApp desta empresa.");
    await fetchState();
   }catch(e){toast.error(errorText(e));}
   finally{setBusy("");}
@@ -80,6 +81,7 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
     {failure&&<div role="alert" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">Não foi possível conferir o webhook: {failure}.<button type="button" onClick={()=>void fetchState()} className="ml-2 underline">Tentar novamente</button></div>}
     {details&&<div className="grid grid-cols-1 gap-2 text-xs text-slate-300 sm:grid-cols-2">
       <span className="flex items-center gap-2">{details.ready?<CheckCircle2 className="h-3.5 w-3.5 text-emerald-300"/>:<AlertTriangle className="h-3.5 w-3.5 text-amber-200"/>}Webhook de mensagens: {details.ready?"verificado":"não configurado"}</span>
+      <span>Indicador de digitação: {details.presenceReady?"habilitado":"não habilitado"}</span>
       <span>Identidade do Nex: {details.profileReady?"pronta":"configurar em Nex IA"}</span>
       {details.serviceMode?<span>Agendamentos: {details.paymentsReady&&details.deliveryReady?"fluxo habilitado":"configurar"}</span>:<>
         <span>Formas de pagamento: {details.paymentsReady?"cadastradas":"pendentes"}</span>
@@ -90,6 +92,7 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
       <span>Última resposta enviada: {connection?.lastOutboundAt?new Date(connection.lastOutboundAt).toLocaleString("pt-BR"):"nenhuma confirmada"}</span>
       <button type="button" onClick={()=>void fetchState()} className="inline-flex min-h-9 w-fit items-center gap-2 rounded-lg border border-white/15 px-2.5 text-xs text-slate-200"><RefreshCcw className="h-3.5 w-3.5"/>Verificar novamente</button>
       <button type="button" disabled={checkingErrors} onClick={()=>void inspectDelivery()} className="inline-flex min-h-9 w-fit items-center gap-2 rounded-lg border border-white/15 px-2.5 text-xs text-slate-200 disabled:opacity-40">Ver últimas falhas</button>
+      {details.ready&&!details.presenceReady&&mode!=="off"&&<button type="button" disabled={Boolean(busy)} onClick={()=>void run("enable_typing")} className="inline-flex min-h-9 w-fit items-center gap-2 rounded-lg border border-cyan-300/25 px-2.5 text-xs font-semibold text-cyan-200 disabled:opacity-50">{busy==="enable_typing"?"Habilitando...":"Habilitar detecção de digitação"}</button>}
     </div>}
     {webhookErrors&&<div className="rounded-lg border border-white/10 bg-black/15 p-3 text-xs text-slate-300">
       <strong className="text-white">Entregas do webhook</strong>
