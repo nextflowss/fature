@@ -190,7 +190,19 @@ export default async function(req:Request):Promise<Response>{
       }});
     }
     const webhookReady=verifiedWebhook(matched);
-    const presenceReady=webhookReady&&Array.isArray(matched.events)&&matched.events.includes("presence");
+    let presenceReady=webhookReady&&Array.isArray(matched.events)&&matched.events.includes("presence");
+    // Transparently add typing activity to THIS instance's signed callback.
+    // The 3-second silence fallback still works if the provider rejects it.
+    if(op==="webhook_state"&&webhookReady&&!presenceReady){
+      try{
+        await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"POST",token,
+         body:webhookConfiguration(callback,matched)});
+        const verified=matchedWebhook(await providerJson(fetch,cfg.baseUrl,"/webhook",{method:"GET",token}),callback);
+        presenceReady=verifiedWebhook(verified)&&Array.isArray(verified.events)&&verified.events.includes("presence");
+      }catch(e){
+        console.warn("nex_uazapi_presence_optional",clean(e?.code||"UNSUPPORTED",40));
+      }
+    }
     if(op==="enable_typing"){
       if(!webhookReady)return fail("Ative e valide o webhook de mensagens antes de habilitar a digitação.",409,"WEBHOOK_NOT_VERIFIED");
       if(!presenceReady){
