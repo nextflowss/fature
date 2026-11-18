@@ -1,0 +1,94 @@
+{
+  "name": "CustomerAddress",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "store_profile_id": {
+      "type": "string"
+    },
+    "customer_id": {
+      "type": "string"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "customer_name": {
+      "type": "string"
+    },
+    "address_key": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "street": {
+      "type": "string"
+    },
+    "number": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "postal_code": {
+      "type": "string"
+    },
+    "reference": {
+      "type": "string"
+    },
+    "last_used_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_order_id": {
+      "type": "string"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "organization_id",
+    "store_profile_id",
+    "contact_phone",
+    "address_key",
+    "street",
+    "number",
+    "district"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
