@@ -71,7 +71,7 @@ export default async function(req:Request):Promise<Response>{
     const enabled=body.enabled===true;
     const current=Array.isArray(profile.rules)?profile.rules:[];
     const id="nex_link_followup";
-    const text="Quando o cliente abrir o cardápio ou começar a montar o carrinho e ficar 5 minutos sem responder, oferecer ajuda uma única vez; antes conferir os pedidos reais do número na loja para não incomodar quem já comprou. Respeitar o horário, opt-out e não alterar pedidos.";
+    const text="Quando o cliente abrir o cardápio ou começar a montar o carrinho e ficar sem responder, oferecer ajuda uma única vez depois de 5 minutos; antes conferir os pedidos reais do número na loja para não incomodar quem já comprou. Respeitar o horário, opt-out e não alterar pedidos.";
     const existed=current.some(r=>r.id===id);
     const rules=existed?current.map(r=>r.id===id?{...r,text,active:enabled,updated_by_email:actor,updated_at:new Date().toISOString()}:r):
       [...current,{id,text,active:enabled,created_by_email:actor,created_at:new Date().toISOString()}];
