@@ -36,23 +36,25 @@ export function storeSalesBrief({store={},profile={},products=[],categories=[]}=
 export function storeWelcome({store={},profile={},products=[],categories=[]}={}){
  const brief=storeSalesBrief({store,profile,products,categories});
  const agent=clip(profile.display_name||"Lia",36);
- const intro=clip(profile.greeting,230)||"Olá! 😊 Eu sou a *"+agent+"*, assistente virtual da *"+brief.name+"*.";
- const headline=brief.vertical==="services"?"Conheça nossos serviços":brief.vertical==="retail"?"Confira nosso catálogo":"Veja nossas opções e faça seu pedido pelo cardápio";
- const lead=brief.menuUrl?"📲 *"+headline+":*\n"+brief.menuUrl:"";
- const teasers=products.filter(positive)
-  .filter(p=>Number.isFinite(Number(p.price))&&Number(p.price)>=0)
-  .sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||
-    Number(a.sort_order||0)-Number(b.sort_order||0))
-  .slice(0,3)
-  .map(p=>"• "+clip(p.name,72)+" — "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(p.price)));
- const preview=teasers.length?"✨ *Algumas opções para você conhecer:*\n"+teasers.join("\n"):"";
- const question=brief.vertical==="services"?
-  "Se quiser, também posso explicar os serviços por aqui. O que você procura?":
+ const intro=clip(profile.greeting,230)||
+  "Olá! 😊 Sou a *"+agent+"*, assistente da *"+brief.name+"*. Que bom ter você por aqui!";
+ const noun=brief.vertical==="services"?"serviços":brief.vertical==="retail"?"catálogo":"cardápio";
+ const lead=brief.menuUrl?"👉 *Veja nosso "+noun+":*\n"+brief.menuUrl:"";
+ const help=brief.vertical==="services"?
+  "Se preferir, posso te explicar nossas opções e ajudar por aqui mesmo no WhatsApp.":
   brief.vertical==="retail"?
-  "Se preferir, posso te ajudar a escolher pelo WhatsApp. O que está procurando?":
-  "Se preferir, eu também posso montar o pedido com você aqui no WhatsApp. O que gostaria de pedir?";
- return [intro,lead,preview,question].filter(Boolean).join("\n\n");
+  "Se preferir, posso te ajudar a escolher e fazer seu pedido aqui mesmo no WhatsApp.":
+  "Se preferir, posso te ajudar a escolher e montar seu pedido aqui mesmo no WhatsApp.";
+ const question=brief.vertical==="services"?
+  "*Já sabe qual serviço procura ou prefere que eu te explique as opções?*":
+  brief.vertical==="retail"?
+  "*Já sabe o que procura ou prefere uma indicação?* 😊":
+  "*Já sabe o que quer pedir ou prefere que eu te indique algo gostoso?* 😋";
+ // The greeting is an invitation, not a catalog dump. Recommendations are
+ // given on request and always backed by real available products.
+ return [intro,lead,help,question].filter(Boolean).join("\n\n");
 }
+
 export function politeFollowUp({store={},session=null}={}){
  if(session?.stage&&session.stage!=="product")return "Oi! 😊 Seu pedido ficou em aberto. Posso ajudar a concluir? Se quiser continuar, seguimos de onde paramos, sem precisar repetir tudo.";
  const link=storeMenuUrl(store);

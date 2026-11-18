@@ -78,7 +78,7 @@ test("Nex atende saudações mesmo sem carrinho e em loja de produtos ou serviç
    products:[item],categories:[],groups:[],zones:[],
    store:{business_vertical:"retail",display_name:"Perfumaria",is_open:true,accept_pickup:true},profile
   },"test");
-  assert.equal(result.stage,"product",keyword);assert.match(result.reply,/Perfume Original/);
+  assert.equal(result.stage,"product",keyword);assert.match(result.reply,/Perfumaria/);assert.match(result.reply,/WhatsApp|ajudar a escolher/i);assert.doesNotMatch(result.reply,/Perfume Original.*R\$/);
  }
  const booked=nextCommerceTurn({stage:"start",draft:freshDraft()},"1",{
    products:[{...item,item_kind:"service",name:"Corte simples"}],categories:[],groups:[],zones:[],
