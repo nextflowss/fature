@@ -14,6 +14,7 @@ import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {enqueueWhatsApp,noteWhatsAppTyping,drainWhatsAppInbox} from "./whatsappInboxWorker.mjs";
 import {issueAsyncDispatch,verifyAsyncDispatch,ASYNC_DISPATCH_MODE} from "./asyncInboxDispatch.mjs";
+import {claimAsyncRecoveryAttempt,listAsyncRecoveryCandidates,asyncRecoveryStatus} from "./asyncInboxRecovery.mjs";
 import {summarizeInboxHealth} from "./inboxRecoveryModel.mjs";
 import {listInboxIncidents,closeReviewedInboxIncident,listIncidentPendingBacklog,closeReviewedPendingInboxMessage} from "./inboxIncidentAdmin.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
@@ -559,9 +560,42 @@ async function handleAsyncInboxDrain(body,b44){
   return error("ASYNC_DISPATCH_UNAVAILABLE",503);
  if(!await verifyAsyncDispatch(cfg.encryptionKey,source,proof,conn.id))
   return error("ASYNC_DISPATCH_DENIED",403);
+ // Both the primary event and independent watchdogs must acquire a persisted
+ // CAS attempt claim. Fail closed when the contact might still be processing.
+ const claim=await claimAsyncRecoveryAttempt(svc,source,{
+  requireAge:body.retry==="watchdog"||body.retry==="manual"
+ });
+ if(!claim.allowed)return ok({skipped:true,reason:claim.reason});
  const output=await processWhatsAppInbox(svc,b44,org,source.contact_key,conn,cfg,source);
  if(output.status==="overflow")return error("INBOX_OVERFLOW",503);
  return ok({processing:output.status,count:output.count||0});
+}
+// Tenant-scoped, read-only monitor. The HMAC is deliberately never returned.
+async function handleAsyncPendingHealth(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const state=await listAsyncRecoveryCandidates(b44.asServiceRole.entities,auth.org);
+ return ok(state);
+}
+// A human recovery action is test-only and requires deliberate UI confirmation.
+// Derive the HMAC from the stored inbox row, never from an untrusted browser.
+async function handleManualAsyncRecovery(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ if(body.confirm_test_recovery!==true)return error("EXPLICIT_CONFIRMATION_REQUIRED",400);
+ const inboxId=cleaned(body.inbox_id,120);
+ if(!inboxId)return error("INBOX_ID_REQUIRED",400);
+ const svc=b44.asServiceRole.entities;
+ const row=await svc.NexWhatsAppInbox.get(inboxId).catch(()=>null);
+ if(!row||row.organization_id!==auth.org)return error("INBOX_NOT_FOUND",404);
+ const status=asyncRecoveryStatus(row);
+ if(!status.eligible)return ok({skipped:true,reason:status.reason});
+ // handleAsyncInboxDrain re-checks tenant, current connection, test number,
+ // HMAC, worker activity, unresolved incidents, and CAS attempt counters.
+ return handleAsyncInboxDrain({
+  organization_id:auth.org,inbox_id:inboxId,
+  dispatch_proof:row.dispatch_proof,retry:"manual"
+ },b44);
 }
 async function handleInboxDrain(body,b44){
  const user=await b44.auth.me().catch(()=>null);
@@ -730,6 +764,8 @@ export default async function(req:Request):Promise<Response>{
   if(body.EventType)return await handleWebhook(req,body,b44);
   if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
   if(body.action==="process_inbox_async")return await handleAsyncInboxDrain(body,b44);
+  if(body.action==="inbox_async_health")return await handleAsyncPendingHealth(body,b44);
+  if(body.action==="inbox_async_manual_recovery")return await handleManualAsyncRecovery(body,b44);
   if(body.action==="inbox_health")return await handleInboxHealth(body,b44);
   if(body.action==="inbox_incidents")return await handleInboxIncidentList(body,b44);
   if(body.action==="inbox_incident_close")return await handleInboxIncidentClose(body,b44);
