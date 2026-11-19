@@ -64,6 +64,27 @@
     },
     "resolution_outcome": {
       "type": "string"
+    },
+    "dispatch_mode": {
+      "type": "string",
+      "enum": [
+        "workflow_test",
+        "direct"
+      ]
+    },
+    "dispatch_connection_id": {
+      "type": "string"
+    },
+    "dispatch_issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dispatch_nonce": {
+      "type": "string"
+    },
+    "dispatch_proof": {
+      "type": "string",
+      "description": "HMAC temporario para workflow, somente no backend; nunca enviar ao frontend ou logs."
     }
   },
   "required": [
