@@ -77,7 +77,7 @@ if(!isDedicatedTestDB){
   await inbox.insert(event("a1"));
   const claimed=await queue.claimReady(3200,15);
   assert.equal(claimed.kind,"claimed");
-  await assert.rejects(queue.finalize({...claimed.batch,claimToken:"fake"},
+  await assert.rejects(queue.finalize({...claimed.batch,claimToken:"00000000-0000-4000-8000-000000000000"},
    "processed","receipt-verified-0001"),/FINALIZATION_CONFLICT/);
   const row=await pool.query("SELECT status FROM sofia_inbox");
   assert.equal(row.rows[0].status,"processing");
