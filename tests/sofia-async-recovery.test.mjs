@@ -10,6 +10,7 @@ const pending=(id,age=45000,rest={})=>({
  id,organization_id:"store-A",contact_key:"test@s.whatsapp.net",
  incoming_id:"UAZ-"+id,body:"CONFIRMAR",status:"pending",
  received_at:iso(age),updated_date:"v1",dispatch_mode:"workflow_test",
+ dispatch_issued_at:iso(age),
  dispatch_attempt_count:0,...rest
 });
 const matches=(row,filter)=>Object.entries(filter).every(([k,v])=>
@@ -37,6 +38,13 @@ test("somente pending assinado com 30s completos e tentativas restantes eh elegi
  assert.equal(asyncRecoveryStatus(pending("over",45000,{dispatch_attempt_count:ASYNC_RETRY_MAX_ATTEMPTS}),NOW).reason,"MAX_ATTEMPTS_REACHED");
  assert.equal(asyncRecoveryStatus(pending("done",45000,{status:"processed"}),NOW).reason,"NOT_PENDING_ASYNC");
  assert.equal(asyncRecoveryStatus(pending("direct",45000,{dispatch_mode:"direct"}),NOW).reason,"NOT_PENDING_ASYNC");
+});
+test("assinatura expirada nao pode ser reutilizada pelo watchdog nem pelo operador",async()=>{
+ const expired=pending("expired",11*60*1000);
+ const h=fixture([expired]);
+ assert.equal(asyncRecoveryStatus(expired,NOW).reason,"SIGNATURE_EXPIRED");
+ assert.equal((await claimAsyncRecoveryAttempt(h.svc,expired,{now:NOW})).reason,"SIGNATURE_EXPIRED");
+ assert.equal(h.stats().writes,0);
 });
 test("claim CAS registra tentativa antes de processar e nunca armazena resposta/pedido",async()=>{
  const h=fixture();
