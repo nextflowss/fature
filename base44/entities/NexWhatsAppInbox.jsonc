@@ -51,6 +51,19 @@
     "failure_class": {
       "type": "string",
       "description": "Categoria segura da falha para auditoria; sem conteudo da conversa ou segredo."
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolved_by": {
+      "type": "string"
+    },
+    "resolution_audit_id": {
+      "type": "string"
+    },
+    "resolution_outcome": {
+      "type": "string"
     }
   },
   "required": [
