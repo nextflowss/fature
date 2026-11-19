@@ -18,7 +18,8 @@ async function inTransaction<T>(pool:pg.Pool,run:(client:PoolClient)=>Promise<T>
 }
 
 export class PostgresInbox implements InboxStore{
- constructor(private readonly pool:pg.Pool){}
+ private readonly pool:pg.Pool;
+ constructor(pool:pg.Pool){this.pool=pool;}
  async insert(message:InboundMessage):Promise<"created"|"duplicate">{
   // Cursor and inbox row must commit together. A worker locks the cursor
   // before choosing a batch, so a concurrent inbound cannot break the quiet
@@ -56,7 +57,8 @@ type InboxRow={
  received_at:Date|string;
 };
 export class PostgresDurableInboxQueue implements DurableInboxQueue{
- constructor(private readonly pool:pg.Pool){}
+ private readonly pool:pg.Pool;
+ constructor(pool:pg.Pool){this.pool=pool;}
  async claimReady(quietMs:number,maxBatch:number):Promise<ClaimResult>{
   if(!Number.isInteger(quietMs)||quietMs<1000||quietMs>120000||
    !Number.isInteger(maxBatch)||maxBatch<1||maxBatch>30)throw Error("INVALID_CLAIM_LIMITS");
