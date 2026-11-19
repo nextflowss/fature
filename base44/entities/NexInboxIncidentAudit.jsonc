@@ -17,7 +17,8 @@
     "action": {
       "type": "string",
       "enum": [
-        "manual_close_no_replay"
+        "manual_close_no_replay",
+        "manual_pending_close_no_replay"
       ]
     },
     "outcome": {
@@ -26,7 +27,9 @@
         "order_and_reply_verified",
         "order_only_verified",
         "reply_only_verified",
-        "neither_executed_verified"
+        "neither_executed_verified",
+        "handled_by_human",
+        "obsolete_after_review"
       ]
     },
     "evidence_reference": {
@@ -50,6 +53,9 @@
     "attempted_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "verified_customer_contact": {
+      "type": "boolean"
     }
   },
   "required": [
