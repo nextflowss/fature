@@ -111,10 +111,17 @@ test("falha ao enviar resposta nunca dispara segunda tentativa automatica",async
 test("ack de envio sem persistencia vira incidente, nunca resposta duplicada",async()=>{
  const pending=row("one","sim");
  const h=fixture([pending]);
- h.svc.NexWhatsAppInbox.updateMany=async()=>({updated:0});
+ const original=h.svc.NexWhatsAppInbox.updateMany;
+ let count=0;
+ h.svc.NexWhatsAppInbox.updateMany=async(...args)=>{
+  count++;
+  return count===1?original(...args):{updated:0};
+ };
  const result=await drainWhatsAppInbox(h.svc,h.options);
- assert.equal(result.status,"contended");
- assert.equal(h.stats().deliveries,0);
+ assert.equal(result.status,"reconciliation_required");
+ assert.equal(result.reason,"DELIVERY_ACK_NOT_PERSISTED");
+ assert.equal(h.stats().deliveries,1);
+ assert.equal(pending.status,"processing");
 });
 test("diagnostico administrativo e legivel apenas por proprietario",()=>{
  const source=fs.readFileSync("base44/functions/nexWhatsAppCommerce/entry.ts","utf8");
@@ -124,6 +131,6 @@ test("diagnostico administrativo e legivel apenas por proprietario",()=>{
  assert.match(section,/organization_id:org/);
  assert.match(section,/summarizeInboxHealth\(found\)/);
  assert.match(source,/body\.action==="inbox_health"/);
- assert.doesNotMatch(section,/return ok\(\{.*found/);
+ assert.match(section,/return ok\(\{health:summarizeInboxHealth\(found\)/);
  assert.doesNotMatch(source.split("async function handleInboxDrain(body,b44){")[1].split("async function handleOrderStatusNotification")[0],/body:""/);
 });
