@@ -15,11 +15,20 @@ export async function enqueueWhatsApp(svc,input){
  if(!org||!contact||!id||!String(input.body||"").trim())fail("INBOX_INVALID");
  const existing=rows(await svc.NexWhatsAppInbox.filter({...subject(org,contact),incoming_id:id},{limit:3}));
  if(existing.length)return {duplicate:true,record:existing[0]};
+ const signed=String(input.dispatch_mode||"")==="workflow_test";
+ const dispatch=signed?{
+  dispatch_mode:"workflow_test",
+  dispatch_connection_id:String(input.dispatch_connection_id||"").slice(0,120),
+  dispatch_issued_at:String(input.dispatch_issued_at||"").slice(0,45),
+  dispatch_nonce:String(input.dispatch_nonce||"").slice(0,100),
+  dispatch_proof:String(input.dispatch_proof||"").slice(0,64)
+ }:{};
  const record=await svc.NexWhatsAppInbox.create({
   ...subject(org,contact),incoming_id:id,body:String(input.body).slice(0,1200),
   contact_phone:String(input.contact_phone||"").slice(0,18),
   customer_label:String(input.customer_label||"").slice(0,80),
-  source_timestamp:Number(input.source_timestamp)||Date.now(),received_at:iso(),status:"pending"
+  source_timestamp:Number(input.source_timestamp)||Date.now(),received_at:iso(),status:"pending",
+  ...dispatch
  });
  return {duplicate:false,record};
 }
