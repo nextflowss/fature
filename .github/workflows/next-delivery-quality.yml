@@ -31,3 +31,7 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
+      - name: Install standalone Sofia bridge
+        run: npm install --prefix services/sofia-bridge --no-audit --no-fund
+      - name: Typecheck standalone Sofia bridge
+        run: npm run typecheck --prefix services/sofia-bridge
