@@ -14,7 +14,7 @@ import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {enqueueWhatsApp,noteWhatsAppTyping,drainWhatsAppInbox} from "./whatsappInboxWorker.mjs";
 import {summarizeInboxHealth} from "./inboxRecoveryModel.mjs";
-import {listInboxIncidents,closeReviewedInboxIncident} from "./inboxIncidentAdmin.mjs";
+import {listInboxIncidents,closeReviewedInboxIncident,listIncidentPendingBacklog,closeReviewedPendingInboxMessage} from "./inboxIncidentAdmin.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
@@ -500,6 +500,26 @@ async function handleInboxIncidentClose(body,b44){
  return outcome.ok?ok({closed:true,no_replay:true,audit_id:outcome.audit_id}):
   error(outcome.code,outcome.status);
 }
+async function handleInboxPendingList(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const outcome=await listIncidentPendingBacklog(b44.asServiceRole.entities,{
+  organizationId:auth.org,blockerId:cleaned(body.blocker_id,120)
+ });
+ return outcome.ok?ok({blocker_id:outcome.blocker_id,pending:outcome.pending,
+  sample_partial:outcome.sample_partial,has_processing:outcome.has_processing}):
+  error(outcome.code,outcome.status);
+}
+async function handleInboxPendingClose(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const outcome=await closeReviewedPendingInboxMessage(b44.asServiceRole.entities,{
+  organizationId:auth.org,blockerId:cleaned(body.blocker_id,120),
+  pendingId:cleaned(body.pending_id,120),operator:auth.user,decision:body.decision
+ });
+ return outcome.ok?ok({closed:true,no_replay:true,audit_id:outcome.audit_id}):
+  error(outcome.code,outcome.status);
+}
 async function handleInboxDrain(body,b44){
  const user=await b44.auth.me().catch(()=>null);
  if(!user||user.role!=="admin")return error("FORBIDDEN",403);
@@ -669,6 +689,8 @@ export default async function(req:Request):Promise<Response>{
   if(body.action==="inbox_health")return await handleInboxHealth(body,b44);
   if(body.action==="inbox_incidents")return await handleInboxIncidentList(body,b44);
   if(body.action==="inbox_incident_close")return await handleInboxIncidentClose(body,b44);
+  if(body.action==="inbox_pending_list")return await handleInboxPendingList(body,b44);
+  if(body.action==="inbox_pending_close")return await handleInboxPendingClose(body,b44);
   if(body.action==="order_status_notification")return await handleOrderStatusNotification(body,b44);
   if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);
