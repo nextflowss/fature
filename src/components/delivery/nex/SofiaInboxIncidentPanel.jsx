@@ -2,6 +2,7 @@ import {useState} from "react";
 import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
 import {AlertTriangle,ClipboardCheck,RefreshCcw,ShieldAlert} from "lucide-react";
+import SofiaPendingBacklogReview from "./SofiaPendingBacklogReview";
 
 const DEFAULT_CHECK={verified_session:false,verified_orders:false,verified_provider:false,acknowledge_no_replay:false};
 const OUTCOMES=[
@@ -108,6 +109,7 @@ export default function SofiaInboxIncidentPanel({organizationId,automationMode})
     <button type="button" onClick={reset} className="text-xs text-slate-300 underline">Cancelar revisão</button>
    </div>
    <p className="text-xs leading-5 text-slate-300">Confirme o resultado usando os registros reais da sessão, dos pedidos e da UAZAPI. Este formulário registra sua declaração, mas não verifica automaticamente o provedor.</p>
+   <SofiaPendingBacklogReview key={chosen.id} organizationId={organizationId} incident={chosen} paused={paused}/>
    <label className="block text-xs text-slate-200">Resultado confirmado
     <select value={outcome} onChange={e=>setOutcome(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/20 bg-[#0b1017] p-2 text-sm text-white">
      {OUTCOMES.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
