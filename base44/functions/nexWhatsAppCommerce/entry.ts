@@ -13,6 +13,7 @@ import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {enqueueWhatsApp,noteWhatsAppTyping,drainWhatsAppInbox} from "./whatsappInboxWorker.mjs";
+import {summarizeInboxHealth} from "./inboxRecoveryModel.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
@@ -459,6 +460,19 @@ async function processWhatsAppInbox(svc,b44,org,contact,conn,cfg,source){
  });
  return output;
 }
+// Read-only, tenant-scoped operational health endpoint. Never returns message
+// text, phone numbers, contact identifiers, provider credentials or raw errors.
+async function handleInboxHealth(body,b44){
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user)return error("LOGIN_REQUIRED",401);
+ const org=cleaned(body.organization_id,120);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org))return error("INVALID_ORGANIZATION");
+ if(!(await ownerAuthorized(b44,user,org)))return error("FORBIDDEN",403);
+ const found=items(await b44.asServiceRole.entities.NexWhatsAppInbox.filter({
+  organization_id:org,status:{$in:["pending","processing","failed"]}
+ },{sort:"-received_at",limit:200}));
+ return ok({health:summarizeInboxHealth(found),sample_partial:found.length===200});
+}
 async function handleInboxDrain(body,b44){
  const user=await b44.auth.me().catch(()=>null);
  if(!user||user.role!=="admin")return error("FORBIDDEN",403);
@@ -469,9 +483,9 @@ async function handleInboxDrain(body,b44){
  if(!source||!source.organization_id||!validJid(source.contact_key))return error("INBOX_NOT_FOUND",404);
  if(source.status!=="pending")return ok({skipped:true,reason:"ALREADY_HANDLED"});
  if(Date.now()-Date.parse(String(source.received_at||""))>3*60*1000){
-  await svc.NexWhatsAppInbox.updateMany({id:source.id,organization_id:source.organization_id,status:"pending"},
-   {$set:{status:"failed",last_error:"EXPIRED_INBOX_EVENT",body:"",contact_phone:"",customer_label:""}}).catch(()=>undefined);
-  return ok({skipped:true,reason:"STALE_EVENT"});
+  // Never destroy an old unanswered customer message on a manual drain.
+  // An operator must investigate the original record before any reprocessing.
+  return ok({skipped:true,reason:"STALE_EVENT_RECONCILIATION_REQUIRED"});
  }
  const org=source.organization_id,contact=source.contact_key;
  const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
@@ -625,6 +639,7 @@ export default async function(req:Request):Promise<Response>{
   const b44=createClientFromRequest(req);
   if(body.EventType)return await handleWebhook(req,body,b44);
   if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
+  if(body.action==="inbox_health")return await handleInboxHealth(body,b44);
   if(body.action==="order_status_notification")return await handleOrderStatusNotification(body,b44);
   if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);
