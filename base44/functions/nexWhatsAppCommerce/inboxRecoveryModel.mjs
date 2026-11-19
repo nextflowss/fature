@@ -1,13 +1,14 @@
 // Operational inbox safety model. No database writes and no customer data in summaries.
-// A stale processing lease must be quarantined for human reconciliation, never replayed.
+// A stale processing lease must be flagged for human reconciliation, never replayed.
 export const WHATSAPP_STALE_PROCESSING_MS=15*60*1000;
 export const STALE_PROCESSING_CODE="STALE_PROCESSING_RECONCILIATION_REQUIRED";
+export const INBOX_RECONCILIATION_REQUIRED="INBOX_RECONCILIATION_REQUIRED";
 const dateMs=value=>{
  const parsed=Date.parse(String(value||""));
  return Number.isFinite(parsed)?parsed:0;
 };
 export function staleProcessingLease(row,now=Date.now()){
- const started=dateMs(row?.processing_started_at);
+ const started=dateMs(row?.processing_started_at)||dateMs(row?.updated_date)||dateMs(row?.received_at);
  return row?.status==="processing"&&started>0&&now-started>=WHATSAPP_STALE_PROCESSING_MS;
 }
 const codeGroup=value=>{
