@@ -30,7 +30,7 @@ O atendimento da Sofia no Next Delivery registrou erro de limite de consultas ao
 ## Limites e riscos conhecidos (NO-GO para produção)
 
 - **Não é uma comprovação automática dos sistemas externos.** As caixas representam declarações do operador. A evidência deve ser validada por processo interno independente.
-- **Auditoria é append-only na lógica deste endpoint, mas o esquema atual mantém permissão administrativa de edição/exclusão da entidade.** É necessário endurecer a imutabilidade/auditoria de banco antes de publicar.
+- **Auditoria append-only também no esquema:** `NexInboxIncidentAudit` define `rls.update=false` e `rls.delete=false`. Validar o comportamento real da política no Base44 staging antes de publicar.
 - Incidentes que possuem mensagens `pending` posteriores ficam bloqueados até existir um processo de reconciliação dessas pendências; nunca liberar um lote antigo automaticamente.
 - Incidentes `processing` presos precisam de verificação independente de que não existe worker ativo e de que eventual pedido/envio foi reconciliado.
 - Falhas legadas anteriores à PR #33 não são fechadas automaticamente.
