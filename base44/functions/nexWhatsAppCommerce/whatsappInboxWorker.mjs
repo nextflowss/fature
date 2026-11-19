@@ -1,6 +1,7 @@
 // Durable per-tenant WhatsApp inbox. Webhooks enqueue quickly; a Base44 workflow
 // wakes the drain after a silence window. No provider token is ever persisted here.
 import {orderInboundMessages,requiredQuietWait,shouldSuppressStaleReply,wait,WHATSAPP_MAX_BURST,WHATSAPP_QUIET_MS} from "./whatsappInboxModel.mjs";
+import {staleProcessingLease,INBOX_RECONCILIATION_REQUIRED,classifyInboxError} from "./inboxRecoveryModel.mjs";
 const rows=v=>Array.isArray(v)?v:Array.isArray(v?.items)?v.items:[];
 const iso=()=>new Date().toISOString();
 const stamp=v=>Date.parse(String(v||""))||0;
@@ -41,12 +42,25 @@ export async function noteWhatsAppTyping(svc,{organization_id,contact_key,state}
 const relevant=async(svc,scope)=>rows(await svc.NexWhatsAppInbox.filter({...scope,status:{$in:["pending","processing"]}},{limit:100}));
 const pendingOnly=list=>list.filter(row=>row.status==="pending");
 const processingOnly=list=>list.filter(row=>row.status==="processing");
-const finish=async(svc,claimed,status,error="")=>{
+const unresolved=async(svc,scope)=>rows(await svc.NexWhatsAppInbox.filter({
+ ...scope,status:"failed",last_error:INBOX_RECONCILIATION_REQUIRED
+},{limit:1})).length>0;
+const finish=async(svc,claimed,status,failureClass="")=>{
  const processedAt=iso();
- await Promise.all(claimed.map(async entry=>{
-  await svc.NexWhatsAppInbox.updateMany({id:entry.id,organization_id:entry.organization_id,contact_key:entry.contact_key,status:"processing"},
-   {$set:{status,processed_at:processedAt,last_error:error,body:"",customer_label:"",contact_phone:""}}).catch(()=>undefined);
- }));
+ const results=await Promise.allSettled(claimed.map(entry=>
+  svc.NexWhatsAppInbox.updateMany({
+   id:entry.id,organization_id:entry.organization_id,contact_key:entry.contact_key,status:"processing"
+  },{$set:{
+   status,processed_at:processedAt,
+   last_error:status==="failed"?INBOX_RECONCILIATION_REQUIRED:"",
+   failure_class:status==="failed"?failureClass:"",
+   // A failed customer message is retained in the admin-only inbox for manual
+   // reconciliation, never automatically replayed. Successful rows are cleared.
+   ...(status==="failed"?{}:{body:""}),
+   customer_label:"",contact_phone:""
+  }})
+ ));
+ return {ok:results.every(x=>x.status==="fulfilled"&&x.value?.updated===1)};
 };
 // runBatch and deliver are injected by the authenticated webhook handler;
 // only runBatch may touch cart/checkout, and deliver is the sole WA sender.
@@ -57,13 +71,23 @@ export async function drainWhatsAppInbox(svc,{organizationId,contactKey,runBatch
   fail("INBOX_WORKER_INVALID");
  const scope=subject(organizationId,contactKey);
  const startedAt=clock();
+ // Never process newer messages while an earlier ambiguous failure for this
+ // contact awaits manual reconciliation. Checked only once per drain, not on
+ // every quiet-window poll.
+ if(await unresolved(svc,scope))return {status:"reconciliation_required",reason:"UNRESOLVED_FAILED_MESSAGE"};
  let list=[],pending=[],typing=[];
  while(true){
   list=await relevant(svc,scope);
   pending=orderInboundMessages(pendingOnly(list));
   if(!pending.length)return {status:"idle"};
   // Never race a previous worker on this contact, even when its AI call is slow.
-  if(processingOnly(list).length){
+  const processing=processingOnly(list);
+  if(processing.some(row=>staleProcessingLease(row,clock()))){
+   // A previously interrupted worker might have already created an order or
+   // sent a WhatsApp reply. Never release/replay that lease automatically.
+   return {status:"reconciliation_required",reason:"STALE_PROCESSING",pending:pending.length};
+  }
+  if(processing.length){
    const remaining=maxWorkerWaitMs-(clock()-startedAt);
    if(remaining<=0)return {status:"busy",pending:pending.length};
    await sleep(Math.min(WHATSAPP_BUSY_POLL_MS,remaining));continue;
@@ -97,15 +121,17 @@ export async function drainWhatsAppInbox(svc,{organizationId,contactKey,runBatch
   const answer=await runBatch(inbox,lastId);
   // Duplicate webhooks after an acknowledged send may still be present.
   if(answer?.duplicate&&answer.sent){
-   await finish(svc,claimed,"processed");
-   return {status:"duplicate"};
+   const completed=await finish(svc,claimed,"processed");
+   return completed.ok?{status:"duplicate"}:
+    {status:"reconciliation_required",reason:"DUPLICATE_ACK_NOT_PERSISTED"};
   }
   const after=await relevant(svc,scope);
   const suppress=shouldSuppressStaleReply(after,inbox.map(x=>x.incoming_id));
   // An actual created order MUST be acknowledged, even if another message
   // arrives while we generate the final receipt.
   if(suppress&&!answer?.createdOrder){
-   await finish(svc,claimed,"processed");
+   const completed=await finish(svc,claimed,"processed");
+   if(!completed.ok)return {status:"reconciliation_required",reason:"SUPERSEDED_ACK_NOT_PERSISTED"};
    // If the new-message workflow already woke while this worker held the
    // contact lock, let this worker drain the newer burst itself. Bounded.
    if(followupRound<2)return drainWhatsAppInbox(svc,{
@@ -114,14 +140,16 @@ export async function drainWhatsAppInbox(svc,{organizationId,contactKey,runBatch
    return {status:"superseded",pending:pendingOnly(after).length};
   }
   await deliver(answer,lastId,latest);
-  await finish(svc,claimed,"processed");
+  const completed=await finish(svc,claimed,"processed");
+  if(!completed.ok)return {status:"reconciliation_required",reason:"DELIVERY_ACK_NOT_PERSISTED"};
   return {status:"delivered",count:inbox.length};
  }catch(error){
-  const code=String(error?.code||error?.message||"INBOX_FAILED").slice(0,70);
-  // Do not automatically replay a confirmation: checkout may have committed.
-  // Retain a scrubbed failed record for operator diagnosis.
-  await finish(svc,claimed,"failed",code);
-  console.warn("nex_inbox_worker_failed",code);
-  throw error;
+  const category=classifyInboxError(error?.code||error?.message);
+  // The checkout or WhatsApp send may have succeeded before this exception.
+  // Preserve the original message for an authorized operator; never replay.
+  const marked=await finish(svc,claimed,"failed",category);
+  console.warn("nex_inbox_worker_failed",category);
+  if(!marked.ok)throw Error("INBOX_RECONCILIATION_PERSIST_FAILED");
+  return {status:"reconciliation_required",reason:"FAILED_MESSAGE",failure_class:category};
  }
 }
