@@ -47,6 +47,10 @@
     },
     "last_error": {
       "type": "string"
+    },
+    "failure_class": {
+      "type": "string",
+      "description": "Categoria segura da falha para auditoria; sem conteudo da conversa ou segredo."
     }
   },
   "required": [
