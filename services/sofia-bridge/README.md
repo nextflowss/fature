@@ -17,7 +17,7 @@ Este serviço é uma aplicação autônoma em **TypeScript + Node.js 22**, com *
 
 1. Instale Node.js **22.18+**, PostgreSQL 14+ e configure um servidor HTTPS/reverse proxy com acesso externo.
 2. Em `services/sofia-bridge/`, execute `npm install`.
-3. Crie um banco dedicado externo e aplique `sql/001_inbox.sql` usando um administrador PostgreSQL separado. Não use banco da operação real nesta etapa.
+3. Crie um banco dedicado externo e aplique, nesta ordem, `sql/001_inbox.sql` e `sql/002_durable_worker.sql` usando um administrador PostgreSQL separado. Não use banco da operação real nesta etapa.
 4. Configure secrets do servidor (nunca em Vite, frontend, commit ou logs):
    - `DATABASE_URL`: conexão PostgreSQL exclusiva do bridge.
    - `SOFIA_INSTANCES_JSON`: JSON com instâncias de **teste** cadastradas no servidor, por exemplo:
@@ -30,11 +30,11 @@ Este serviço é uma aplicação autônoma em **TypeScript + Node.js 22**, com *
 
 ## Pendências antes de ficar operacional
 
-**Ainda NÃO existe worker que responda à fila externa.** Não envie clientes para esse webhook agora: ele registra as mensagens, mas não responde automaticamente. É uma fundação para desacoplar o fluxo.
+**O núcleo transacional do worker está implementado, mas NÃO existe um processo de produção que o execute, nem um adaptador de IA/pedidos.** Não envie clientes para esse webhook agora: ele registra as mensagens, mas não responde automaticamente. É uma fundação para desacoplar o fluxo.
 
 Para substituir completamente o circuito atual, implementar em fases:
 
-1. **Worker persistente** no servidor externo, agrupando por contato, com transação por conversa, tempo de silêncio e alerta de `processing` antigo; não repetir checkout/envio incerto.
+1. **Integrar o worker ao motor de pedidos**: o núcleo já tem `PostgresDurableInboxQueue` e `processNextBatch` com cursor transacional por contato, espera mínima de 3,2s, limite de 15 mensagens por lote, `FOR UPDATE SKIP LOCKED` e registro de processamento incerto. Falta o motor de negócio, a execução contínua e os alertas de `processing` antigo; não repetir checkout/envio incerto.
 2. **Portar/adaptar o motor Sofia** para serviço próprio: agentes OpenAI com chave própria, memória, regras de menu/compostos, oferta, cobrança, troco, confirmação e idempotência.
 3. **Contrato de dados independente**: PostgreSQL próprio para sessões, carrinho, catálogo e pedidos OU API autenticada e transacional de sincronização com Next Delivery (verificar quais operações ainda dependem do Base44). Não afirmar independência total da licença enquanto a fonte de verdade permanecer no Base44.
 4. **Outbox e verificação** do envio UAZAPI, confirmação de provider ID, controle de 429, reconciliação de falhas incertas, métricas, retenção LGPD.
@@ -57,3 +57,20 @@ Para substituir completamente o circuito atual, implementar em fases:
 - Mensagens sem texto (áudio/foto/PDF), cancelamento e alterações de pedido NÃO são suportadas pelo bridge nesta etapa.
 
 Rollback atual: descartar esta branch/PR, sem alteração na produção. Leia também `docs/SOFIA_BRIDGE_INDEPENDENCE_SDA.md` na raiz do repositório.
+
+## Núcleo da fila externa (etapa 2 — ainda não ativado)
+
+Arquivos: `src/processor.ts`, `src/postgres.ts` e `sql/002_durable_worker.sql`.
+
+- `PostgresInbox.insert` grava a mensagem e atualiza o cursor da conversa **na mesma transação PostgreSQL**. Se uma das etapas falhar, a requisição recebe erro e nada é confirmado como recebido.
+- `PostgresDurableInboxQueue.claimReady` seleciona apenas conversas sem `processing`, `uncertain` ou `failed` anterior; espera **3,2 segundos** desde a última mensagem e usa `FOR UPDATE SKIP LOCKED` para evitar que dois processadores reivindiquem a mesma conversa.
+- Cada lote contém até **15 mensagens**, na ordem do timestamp do provedor, data de chegada e ID. Lotes maiores entram em `uncertain/BATCH_TOO_LARGE` e precisam de revisão humana; não geram resposta/pedido pela metade.
+- `processNextBatch` recebe um `ExternalOrderEngine` injetado. Ele somente encerra como `processed` quando um adaptador externo devolve `kind:"committed"` com comprovante verificável. Erro, timeout ou falta de comprovante viram `uncertain`, nunca retry automático.
+- `finalize` exige o `claimToken` exato e todos os IDs, com rollback em conflito. Lotes em `processing` que sobrevivem a uma queda **não são liberados automaticamente**: a investigação humana é obrigatória.
+- O `server.ts` **não** importa nem inicia o worker. Nenhum código novo liga IA, pedidos ou UAZAPI automaticamente. **Não habilitar consumo de mensagens até existir um adaptador transacional de negócio testado.**
+
+### Testes
+
+A PR usa os testes unitários `tests/sofia-external-worker.test.mjs` e os testes PostgreSQL em `tests/sofia-external-postgres.integration.test.mjs`. O último exige uma base **exclusiva de testes** chamada `sofia_test`, acessada via `SOFIA_TEST_DATABASE_URL`; na ausência da variável, o teste é ignorado. O GitHub Actions provê PostgreSQL 16 efêmero para integração sem Base44.
+
+**Nenhuma dessas rotinas aplica migração à produção, ativa webhook, altera dados Base44 ou envia WhatsApp real.**
