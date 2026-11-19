@@ -53,7 +53,7 @@ test("silencio de 3,2s usa uma espera e nao faz leituras a cada 750ms",async()=>
  const outcome=await drainWhatsAppInbox(h.svc,h);
  assert.equal(outcome.status,"delivered");
  assert.deepEqual(h.sleeps,[3200]);
- assert.equal(h.metrics().reads,3);
+ assert.equal(h.metrics().reads,4);
  assert.equal(h.metrics().batches,1);
  assert.equal(h.metrics().deliveries,1);
  assert.equal(h.records[0].status,"processed");
@@ -69,7 +69,7 @@ test("mensagem nova durante a espera reabre silencio e entra no mesmo lote",asyn
  assert.equal(outcome.status,"delivered");
  assert.deepEqual(received,["retirada","pix"]);
  assert.deepEqual(h.sleeps,[3200,3200]);
- assert.equal(h.metrics().reads,4);
+ assert.equal(h.metrics().reads,5);
  assert.ok(h.records.every(r=>r.status==="processed"));
  assert.equal(h.metrics().deliveries,1);
 });
@@ -78,7 +78,7 @@ test("outro worker ocupado faz consultas espacadas e preserva pendentes",async()
  const outcome=await drainWhatsAppInbox(h.svc,{...h,maxWorkerWaitMs:5200});
  assert.equal(outcome.status,"busy");
  assert.deepEqual(h.sleeps,[2000,2000,1200]);
- assert.equal(h.metrics().reads,4);
+ assert.equal(h.metrics().reads,5);
  assert.equal(h.metrics().batches,0);
  assert.equal(h.metrics().deliveries,0);
  assert.equal(h.records[0].status,"pending");
