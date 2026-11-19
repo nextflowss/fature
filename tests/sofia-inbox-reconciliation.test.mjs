@@ -134,3 +134,15 @@ test("diagnostico administrativo e legivel apenas por proprietario",()=>{
  assert.match(section,/return ok\(\{health:summarizeInboxHealth\(found\)/);
  assert.doesNotMatch(source.split("async function handleInboxDrain(body,b44){")[1].split("async function handleOrderStatusNotification")[0],/body:""/);
 });
+test("falha de outra organizacao nao bloqueia pedidos da loja atual",async()=>{
+ const other={...row("old","CONFIRMAR","failed"),organization_id:"tenant-other",
+  last_error:INBOX_RECONCILIATION_REQUIRED};
+ const local=row("new","retirada");
+ const h=fixture([other,local]);
+ const outcome=await drainWhatsAppInbox(h.svc,h.options);
+ assert.equal(outcome.status,"delivered");
+ assert.equal(other.status,"failed");
+ assert.equal(local.status,"processed");
+ assert.equal(local.body,"");
+ assert.equal(h.stats().deliveries,1);
+});
