@@ -1,0 +1,86 @@
+{
+  "name": "NexInboxIncidentAudit",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "inbox_id": {
+      "type": "string"
+    },
+    "provider_message_id": {
+      "type": "string"
+    },
+    "operator_id": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "manual_close_no_replay"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "order_and_reply_verified",
+        "order_only_verified",
+        "reply_only_verified",
+        "neither_executed_verified"
+      ]
+    },
+    "evidence_reference": {
+      "type": "string"
+    },
+    "verified_session": {
+      "type": "boolean"
+    },
+    "verified_orders": {
+      "type": "boolean"
+    },
+    "verified_provider": {
+      "type": "boolean"
+    },
+    "original_status": {
+      "type": "string"
+    },
+    "original_failure_class": {
+      "type": "string"
+    },
+    "attempted_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "organization_id",
+    "inbox_id",
+    "operator_id",
+    "action",
+    "outcome",
+    "evidence_reference",
+    "attempted_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
