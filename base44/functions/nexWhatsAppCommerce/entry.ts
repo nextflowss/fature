@@ -14,6 +14,7 @@ import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {enqueueWhatsApp,noteWhatsAppTyping,drainWhatsAppInbox} from "./whatsappInboxWorker.mjs";
 import {summarizeInboxHealth} from "./inboxRecoveryModel.mjs";
+import {listInboxIncidents,closeReviewedInboxIncident} from "./inboxIncidentAdmin.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
@@ -473,6 +474,32 @@ async function handleInboxHealth(body,b44){
  },{sort:"-received_at",limit:200}));
  return ok({health:summarizeInboxHealth(found),sample_partial:found.length===200});
 }
+// Administrative incident reconciliation. Authorization is re-evaluated on
+// every call. No endpoint here sends WhatsApp, starts a worker, or creates orders.
+async function inboxReviewAuth(b44,body){
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user)return {error:"LOGIN_REQUIRED",status:401};
+ const org=cleaned(body.organization_id,120);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org))return {error:"INVALID_ORGANIZATION",status:400};
+ if(!(await ownerAuthorized(b44,user,org)))return {error:"FORBIDDEN",status:403};
+ return {org,user};
+}
+async function handleInboxIncidentList(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const result=await listInboxIncidents(b44.asServiceRole.entities,auth.org);
+ return ok(result);
+}
+async function handleInboxIncidentClose(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const outcome=await closeReviewedInboxIncident(b44.asServiceRole.entities,{
+  organizationId:auth.org,inboxId:cleaned(body.inbox_id,120),operator:auth.user,
+  decision:body.decision
+ });
+ return outcome.ok?ok({closed:true,no_replay:true,audit_id:outcome.audit_id}):
+  error(outcome.code,outcome.status);
+}
 async function handleInboxDrain(body,b44){
  const user=await b44.auth.me().catch(()=>null);
  if(!user||user.role!=="admin")return error("FORBIDDEN",403);
@@ -640,6 +667,8 @@ export default async function(req:Request):Promise<Response>{
   if(body.EventType)return await handleWebhook(req,body,b44);
   if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
   if(body.action==="inbox_health")return await handleInboxHealth(body,b44);
+  if(body.action==="inbox_incidents")return await handleInboxIncidentList(body,b44);
+  if(body.action==="inbox_incident_close")return await handleInboxIncidentClose(body,b44);
   if(body.action==="order_status_notification")return await handleOrderStatusNotification(body,b44);
   if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);
