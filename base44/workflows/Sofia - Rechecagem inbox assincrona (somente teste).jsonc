@@ -1,0 +1,84 @@
+{
+  "name": "Sofia - Verificacao independente da inbox (somente teste)",
+  "description": "Segunda e terceira verificacao de mensagens de teste assinadas e ainda pendentes, sem replay de falhas ambiguas ou processamentos ativos.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "NexWhatsAppInbox",
+      "events": [
+        "create"
+      ]
+    },
+    "condition": "${ .trigger.data.dispatch_mode == \"workflow_test\" and .trigger.data.status == \"pending\" and .trigger.data.dispatch_proof != null }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sofia_test_async_inbox_recovery",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "wait_for_primary": {
+          "wait": "PT45S",
+          "then": "retry_if_pending",
+          "x-base44": {
+            "title": "Aguardar processamento principal",
+            "description": "Retorno seguro apenas se a mensagem ainda estiver pendente"
+          }
+        }
+      },
+      {
+        "retry_if_pending": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "nexWhatsAppCommerce",
+            "args": {
+              "action": "process_inbox_async",
+              "retry": "watchdog",
+              "organization_id": "${ .trigger.data.organization_id }",
+              "inbox_id": "${ .trigger.entity_id }",
+              "dispatch_proof": "${ .trigger.data.dispatch_proof }"
+            }
+          },
+          "then": "wait_second_check",
+          "x-base44": {
+            "title": "Primeira recuperação assinada",
+            "description": "Backend valida HMAC, empresa, conexao, teste, processamento e limite de tentativas"
+          }
+        }
+      },
+      {
+        "wait_second_check": {
+          "wait": "PT2M",
+          "then": "final_retry_if_pending",
+          "x-base44": {
+            "title": "Aguardar segunda verificação",
+            "description": "Evita repetir uma operacao que ainda esteja em execucao"
+          }
+        }
+      },
+      {
+        "final_retry_if_pending": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "nexWhatsAppCommerce",
+            "args": {
+              "action": "process_inbox_async",
+              "retry": "watchdog",
+              "organization_id": "${ .trigger.data.organization_id }",
+              "inbox_id": "${ .trigger.entity_id }",
+              "dispatch_proof": "${ .trigger.data.dispatch_proof }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Ultima rechecagem automatica",
+            "description": "Somente registro pending, sem worker ativo, sem falha ambigua; nunca reexecutar compra confirmada"
+          }
+        }
+      }
+    ]
+  }
+}
