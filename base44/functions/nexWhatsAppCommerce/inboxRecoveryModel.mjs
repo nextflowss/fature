@@ -11,6 +11,14 @@ export function staleProcessingLease(row,now=Date.now()){
  const started=dateMs(row?.processing_started_at)||dateMs(row?.updated_date)||dateMs(row?.received_at);
  return row?.status==="processing"&&started>0&&now-started>=WHATSAPP_STALE_PROCESSING_MS;
 }
+export function classifyInboxError(value){
+ const code=String(value||"").slice(0,150);
+ if(/rate limit|entity_list|too many requests/i.test(code))return "RATE_LIMIT";
+ if(/timeout|timed out/i.test(code))return "TIMEOUT";
+ if(/session_version_conflict|concurrent|lease_lost/i.test(code))return "CONCURRENCY";
+ if(/send|provider|network/i.test(code))return "DELIVERY_OR_NETWORK";
+ return "OTHER";
+}
 const codeGroup=value=>{
  const text=String(value||"").slice(0,120);
  if(/rate limit|entity_list/i.test(text))return "RATE_LIMIT";
@@ -28,7 +36,7 @@ export function summarizeInboxHealth(entries=[],now=Date.now()){
   counts[row.status]++;
   if(staleProcessingLease(row,now))counts.stale_processing++;
   if(row.status==="failed"){
-   const key=codeGroup(row.last_error);
+   const key=String(row.failure_class||"").slice(0,35)||codeGroup(row.last_error);
    error_groups[key]=(error_groups[key]||0)+1;
   }
   if(row.status==="pending"){
