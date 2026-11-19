@@ -78,7 +78,8 @@ test("nova habilitacao esta desligada por padrao em toda conexao e continua rest
  const source=fs.readFileSync("base44/functions/nexWhatsAppCommerce/entry.ts","utf8");
  assert.match(source,/conn\.async_dispatch_enabled===true&&conn\.automation_mode==="test"/);
  assert.match(source,/if\(asyncTest\)\{/);
- assert.match(source,/processing:"awaiting_workflow"/);
+ assert.match(source,/processing:validQueued\?/);
+ assert.match(source,/"awaiting_workflow"/);
  assert.match(source,/const outcome=await processWhatsAppInbox\(svc,b44,org,contact,conn,cfg,queued.record\)/);
 });
 test("worker somente executa apos verificacao de organizacao, status, conexao, teste e HMAC",()=>{
@@ -120,6 +121,7 @@ test("webhook nao chama worker antes do retorno se teste assincrono for habilita
  const early=code.indexOf("if(asyncTest){",enqueue);
  const fallback=code.indexOf("const outcome=await processWhatsAppInbox(",enqueue);
  assert.ok(start>=0&&enqueue>0&&early>enqueue&&fallback>early);
- assert.ok(code.slice(early,fallback).includes('processing:"awaiting_workflow"'));
+ assert.ok(code.slice(early,fallback).includes('processing:validQueued?'));
+ assert.ok(code.slice(early,fallback).includes('"awaiting_workflow"'));
  assert.doesNotMatch(code.slice(early,fallback),/providerJson|\/send\/text|runTurn/);
 });
