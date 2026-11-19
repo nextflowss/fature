@@ -20,7 +20,9 @@ function inboxHarness({busy=false,insertDuringWait=false}={}){
     reads++;
     return records.filter(r=>r.organization_id===query.organization_id&&
      r.contact_key===query.contact_key&&
-     (!query.status||query.status.$in.includes(r.status)));
+     (!query.status||(typeof query.status==="string"?r.status===query.status:
+      query.status.$in.includes(r.status)))&&
+     (!query.last_error||r.last_error===query.last_error));
    },
    updateMany:async(query,operations)=>{
     const row=records.find(r=>r.id===query.id&&r.organization_id===query.organization_id&&
