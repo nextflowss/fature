@@ -5,6 +5,8 @@ import {AlertTriangle,RefreshCcw,ShieldCheck} from "lucide-react";
 
 const reason={
  WAIT_FOR_QUIET:"Aguardando a janela de seguranca",
+ SIGNATURE_EXPIRED:"Assinatura vencida; requer investigacao",
+ MISSING_SIGNED_DISPATCH:"Evento sem assinatura verificavel",
  MAX_ATTEMPTS_REACHED:"Limite atingido, exige investigacao",
  SAFE_TO_EVALUATE:"Elegivel para verificacao",
  NOT_PENDING_ASYNC:"Mensagem ja tratada ou nao assincrona",
