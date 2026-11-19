@@ -1,0 +1,53 @@
+{
+  "name": "Sofia - Inbox WhatsApp assincrona (somente teste)",
+  "description": "Despacho opt-in somente de mensagens assinadas em modo teste; aguarda silencio antes de chamar o backend. Nao habilita atendimento live, nem troca o webhook da UAZAPI.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "NexWhatsAppInbox",
+      "events": [
+        "create"
+      ]
+    },
+    "condition": "${ .trigger.data.dispatch_mode == \"workflow_test\" and .trigger.data.status == \"pending\" and .trigger.data.dispatch_proof != null }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sofia_test_async_inbox_worker",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "wait_for_quiet": {
+          "wait": "PT4S",
+          "then": "drain_signed_inbox",
+          "x-base44": {
+            "title": "Aguardar mensagens consecutivas",
+            "description": "Janela de espera inicial de 4s; o worker ainda aplica a espera inteligente por conversa"
+          }
+        }
+      },
+      {
+        "drain_signed_inbox": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "nexWhatsAppCommerce",
+            "args": {
+              "action": "process_inbox_async",
+              "organization_id": "${ .trigger.data.organization_id }",
+              "inbox_id": "${ .trigger.entity_id }",
+              "dispatch_proof": "${ .trigger.data.dispatch_proof }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Processar mensagem assinada em ambiente de teste",
+            "description": "Backend verifica HMAC de curta duracao, conexao, tenant e numero autorizado antes de chamar a IA"
+          }
+        }
+      }
+    ]
+  }
+}
