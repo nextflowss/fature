@@ -17,13 +17,13 @@ const dateMs=value=>{const t=Date.parse(String(value||""));return Number.isFinit
 const result=(code,status=409)=>({ok:false,code,status});
 const scopeFor=row=>({organization_id:row.organization_id,contact_key:row.contact_key});
 const incidentRequired=row=>row?.status==="failed"&&row?.last_error===INBOX_RECONCILIATION_REQUIRED;
-const isIncident=row=>incidentRequired(row)||staleProcessingLease(row);
+const isIncident=(row,now)=>incidentRequired(row)||staleProcessingLease(row,now);
 const contactTail=value=>{
  const local=String(value||"").split("@")[0];
  return /^\d{10,15}$/.test(local)?local.slice(-4):"";
 };
 export function incidentView(row,now=Date.now()){
- if(!isIncident(row))return null;
+ if(!isIncident(row,now))return null;
  const timestamp=dateMs(row.received_at);
  const age=timestamp?Math.floor(Math.max(0,now-timestamp)/60000):null;
  return {
