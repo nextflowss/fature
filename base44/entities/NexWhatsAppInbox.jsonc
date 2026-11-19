@@ -85,6 +85,15 @@
     "dispatch_proof": {
       "type": "string",
       "description": "HMAC temporario para workflow, somente no backend; nunca enviar ao frontend ou logs."
+    },
+    "dispatch_attempt_count": {
+      "type": "integer",
+      "default": 0,
+      "description": "Quantidade de invocacoes do executor assincrono em modo de teste."
+    },
+    "dispatch_last_attempt_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [
