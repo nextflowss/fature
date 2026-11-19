@@ -3,6 +3,7 @@
 // unresolved failure or a worker that may already be executing for the contact.
 export const ASYNC_RETRY_MIN_AGE_MS=30*1000;
 export const ASYNC_RETRY_MAX_ATTEMPTS=5;
+export const ASYNC_RETRY_PROOF_LIFETIME_MS=10*60*1000;
 export const ASYNC_BACKLOG_SAMPLE=100;
 const ms=value=>{const parsed=Date.parse(String(value||""));return Number.isFinite(parsed)?parsed:0;};
 const rows=value=>Array.isArray(value)?value:Array.isArray(value?.items)?value.items:[];
@@ -10,6 +11,9 @@ const scope=row=>({organization_id:row.organization_id,contact_key:row.contact_k
 const eligible=row=>row?.status==="pending"&&row?.dispatch_mode==="workflow_test";
 export function asyncRecoveryStatus(row,now=Date.now()){
  if(!eligible(row))return {eligible:false,reason:"NOT_PENDING_ASYNC"};
+ const issued=ms(row.dispatch_issued_at);
+ if(!issued)return {eligible:false,reason:"MISSING_SIGNED_DISPATCH"};
+ if(now-issued>ASYNC_RETRY_PROOF_LIFETIME_MS)return {eligible:false,reason:"SIGNATURE_EXPIRED"};
  const received=ms(row.received_at);
  if(!received||received>now||now-received<ASYNC_RETRY_MIN_AGE_MS)
   return {eligible:false,reason:"WAIT_FOR_QUIET"};
@@ -35,6 +39,9 @@ export async function claimAsyncRecoveryAttempt(svc,row,{now=Date.now(),requireA
  }else if(!eligible(row)){
   return {allowed:false,reason:"NOT_PENDING_ASYNC"};
  }
+ const age=asyncRecoveryStatus(row,now);
+ if(!age.eligible&&["MISSING_SIGNED_DISPATCH","SIGNATURE_EXPIRED","MAX_ATTEMPTS_REACHED"].includes(age.reason))
+  return {allowed:false,reason:age.reason};
  const attempts=Math.max(0,Math.trunc(Number(row.dispatch_attempt_count)||0));
  if(attempts>=ASYNC_RETRY_MAX_ATTEMPTS)
   return {allowed:false,reason:"MAX_ATTEMPTS_REACHED"};
