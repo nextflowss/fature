@@ -1,0 +1,11 @@
+{
+  "name":"@next-delivery/sofia-bridge",
+  "private":true,
+  "version":"0.1.0",
+  "type":"module",
+  "description":"External UAZAPI ingress and direct-send adapter; no Base44 runtime dependency.",
+  "engines":{"node":">=22.18.0"},
+  "scripts":{"start":"node src/server.ts"},
+  "dependencies":{"pg":"^8.13.3"},
+  "devDependencies":{"@types/node":"^22.13.5","@types/pg":"^8.11.11","typescript":"^5.8.2"}
+}
