@@ -84,7 +84,7 @@ test("falha ambigua preserva a mensagem apenas para auditoria e impede replay",a
  assert.equal(pending.body,"CONFIRMAR");
  assert.equal(pending.last_error,INBOX_RECONCILIATION_REQUIRED);
  assert.equal(pending.failure_class,"RATE_LIMIT");
- assert.equal(pending.customer_phone,"");
+ assert.equal(pending.contact_phone,"");
  assert.equal(pending.customer_label,"");
  h.records.push(row("new","pix"));
  h.options.runBatch=async()=>{throw Error("Forbidden replay");};
