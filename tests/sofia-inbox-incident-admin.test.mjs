@@ -181,3 +181,18 @@ test("rotas de revisão são restritas e não chamam checkout ou envio",()=>{
  assert.match(ui,/action:"inbox_incident_close"/);
  assert.match(ui,/!paused/);
 });
+test("auditoria é escrita uma vez e protegida contra update/delete por RLS",()=>{
+ const schema=JSON.parse(fs.readFileSync("base44/entities/NexInboxIncidentAudit.jsonc","utf8"));
+ assert.equal(schema.name,"NexInboxIncidentAudit");
+ assert.equal(schema.rls.update,false);
+ assert.equal(schema.rls.delete,false);
+ assert.deepEqual(schema.rls.read,{user_condition:{role:"admin"}});
+ assert.deepEqual(schema.rls.create,{user_condition:{role:"admin"}});
+});
+test("falha ao salvar auditoria não libera mensagem nem registra falso sucesso",async()=>{
+ const h=setup();
+ h.svc.NexInboxIncidentAudit.create=async()=>{throw Error("AUDIT_STORE_UNAVAILABLE");};
+ await assert.rejects(h.run(),/AUDIT_STORE_UNAVAILABLE/);
+ assert.equal(h.records[0].last_error,INBOX_RECONCILIATION_REQUIRED);
+ assert.deepEqual(h.counters(),{updates:0,creates:0});
+});
