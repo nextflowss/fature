@@ -13,6 +13,7 @@ import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {enqueueWhatsApp,noteWhatsAppTyping,drainWhatsAppInbox} from "./whatsappInboxWorker.mjs";
+import {issueAsyncDispatch,verifyAsyncDispatch,ASYNC_DISPATCH_MODE} from "./asyncInboxDispatch.mjs";
 import {summarizeInboxHealth} from "./inboxRecoveryModel.mjs";
 import {listInboxIncidents,closeReviewedInboxIncident,listIncidentPendingBacklog,closeReviewedPendingInboxMessage} from "./inboxIncidentAdmin.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
@@ -406,13 +407,27 @@ async function handleWebhook(req,envelope,b44){
    return error("SEND_FAILED",502);
   }
  }
+ // Opt-in test path: record the message and return immediately. The entity
+ // workflow wakes after the quiet window and uses a short-lived HMAC proof.
+ // No production tenant changes behavior until staging verifies the scheduler.
+ const asyncTest=conn.async_dispatch_enabled===true&&conn.automation_mode==="test";
+ const signed=asyncTest?await issueAsyncDispatch(cfg.encryptionKey,{
+  organization_id:org,contact_key:contact,incoming_id:id,dispatch_connection_id:conn.id
+ }):{};
  const queued=await enqueueWhatsApp(svc,{
   organization_id:org,contact_key:contact,incoming_id:id,
   body:message.text,customer_label:message.senderName||"",
-  contact_phone:senderPhone,source_timestamp:Number(message.messageTimestamp)||Date.now()
+  contact_phone:senderPhone,source_timestamp:Number(message.messageTimestamp)||Date.now(),
+  ...signed
  });
- // Process after verified quiet time without relying on scheduled-workflow
- // credits. Overlapping webhooks join the same contact-scoped inbox.
+ if(asyncTest){
+  // A duplicate webhook must never migrate or reprocess a record created by
+  // the older synchronous path. Only the original signed create event is run.
+  const validQueued=queued.record?.dispatch_mode===ASYNC_DISPATCH_MODE;
+  return ok({queued:!queued.duplicate,duplicate:queued.duplicate,
+   processing:validQueued?(queued.duplicate?"already_queued":"awaiting_workflow"):"already_handled"});
+ }
+ // Current synchronous behavior is preserved for every existing connection.
  const outcome=await processWhatsAppInbox(svc,b44,org,contact,conn,cfg,queued.record);
  if(outcome.status==="overflow")return error("INBOX_OVERFLOW",503);
  if(outcome.status==="busy")console.warn("nex_inbox_contact_busy",org);
@@ -519,6 +534,34 @@ async function handleInboxPendingClose(body,b44){
  });
  return outcome.ok?ok({closed:true,no_replay:true,audit_id:outcome.audit_id}):
   error(outcome.code,outcome.status);
+}
+// Workflow-only executor. Never trust the tenant, contact, or current mode
+// from an unauthenticated request; re-read the signed record and connection.
+async function handleAsyncInboxDrain(body,b44){
+ const org=cleaned(body.organization_id,120);
+ const inboxId=cleaned(body.inbox_id,120);
+ const proof=cleaned(body.dispatch_proof,64);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!inboxId||
+  !/^[a-f0-9]{64}$/.test(proof))return error("ASYNC_DISPATCH_DENIED",403);
+ const svc=b44.asServiceRole.entities;
+ const source=await svc.NexWhatsAppInbox.get(inboxId).catch(()=>null);
+ if(!source||source.organization_id!==org||
+  source.dispatch_mode!==ASYNC_DISPATCH_MODE||!validJid(source.contact_key))
+  return error("ASYNC_DISPATCH_DENIED",403);
+ if(source.status!=="pending")return ok({skipped:true,reason:"ALREADY_HANDLED"});
+ const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
+ if(!conn||conn.status!=="connected"||conn.automation_mode!=="test"||
+  conn.async_dispatch_enabled!==true||conn.debounce_enabled===false||
+  !matchesTestPhone(source.contact_phone,conn.test_phone))
+  return error("ASYNC_DISPATCH_DENIED",403);
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.serverConfigured||cfg.encryptionKey.length<32)
+  return error("ASYNC_DISPATCH_UNAVAILABLE",503);
+ if(!await verifyAsyncDispatch(cfg.encryptionKey,source,proof,conn.id))
+  return error("ASYNC_DISPATCH_DENIED",403);
+ const output=await processWhatsAppInbox(svc,b44,org,source.contact_key,conn,cfg,source);
+ if(output.status==="overflow")return error("INBOX_OVERFLOW",503);
+ return ok({processing:output.status,count:output.count||0});
 }
 async function handleInboxDrain(body,b44){
  const user=await b44.auth.me().catch(()=>null);
@@ -686,6 +729,7 @@ export default async function(req:Request):Promise<Response>{
   const b44=createClientFromRequest(req);
   if(body.EventType)return await handleWebhook(req,body,b44);
   if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
+  if(body.action==="process_inbox_async")return await handleAsyncInboxDrain(body,b44);
   if(body.action==="inbox_health")return await handleInboxHealth(body,b44);
   if(body.action==="inbox_incidents")return await handleInboxIncidentList(body,b44);
   if(body.action==="inbox_incident_close")return await handleInboxIncidentClose(body,b44);
