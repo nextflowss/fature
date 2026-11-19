@@ -1,10 +1,13 @@
 // Durable per-tenant WhatsApp inbox. Webhooks enqueue quickly; a Base44 workflow
 // wakes the drain after a silence window. No provider token is ever persisted here.
-import {orderInboundMessages,requiredQuietWait,shouldSuppressStaleReply,wait,WHATSAPP_MAX_BURST} from "./whatsappInboxModel.mjs";
+import {orderInboundMessages,requiredQuietWait,shouldSuppressStaleReply,wait,WHATSAPP_MAX_BURST,WHATSAPP_QUIET_MS} from "./whatsappInboxModel.mjs";
 const rows=v=>Array.isArray(v)?v:Array.isArray(v?.items)?v.items:[];
 const iso=()=>new Date().toISOString();
 const stamp=v=>Date.parse(String(v||""))||0;
 const fail=(message)=>{throw new Error(message);};
+// One contact can have overlapping webhook requests. Do not query the Base44
+// inbox every 650-750ms while each request waits for the same quiet window.
+const WHATSAPP_BUSY_POLL_MS=2000;
 const subject=(organizationId,contactKey)=>({organization_id:organizationId,contact_key:contactKey});
 export async function enqueueWhatsApp(svc,input){
  const org=String(input.organization_id||""),contact=String(input.contact_key||""),id=String(input.incoming_id||"");
@@ -48,11 +51,12 @@ const finish=async(svc,claimed,status,error="")=>{
 // runBatch and deliver are injected by the authenticated webhook handler;
 // only runBatch may touch cart/checkout, and deliver is the sole WA sender.
 export async function drainWhatsAppInbox(svc,{organizationId,contactKey,runBatch,deliver,
- maxWorkerWaitMs=18000,followupRound=0}={}){
- if(!organizationId||!contactKey||typeof runBatch!=="function"||typeof deliver!=="function")
+ maxWorkerWaitMs=18000,followupRound=0,sleep=wait,clock=Date.now}={}){
+ if(!organizationId||!contactKey||typeof runBatch!=="function"||typeof deliver!=="function"||
+  typeof sleep!=="function"||typeof clock!=="function")
   fail("INBOX_WORKER_INVALID");
  const scope=subject(organizationId,contactKey);
- const startedAt=Date.now();
+ const startedAt=clock();
  let list=[],pending=[],typing=[];
  while(true){
   list=await relevant(svc,scope);
@@ -60,12 +64,15 @@ export async function drainWhatsAppInbox(svc,{organizationId,contactKey,runBatch
   if(!pending.length)return {status:"idle"};
   // Never race a previous worker on this contact, even when its AI call is slow.
   if(processingOnly(list).length){
-   if(Date.now()-startedAt>=maxWorkerWaitMs)return {status:"busy",pending:pending.length};
-   await wait(650);continue;
+   const remaining=maxWorkerWaitMs-(clock()-startedAt);
+   if(remaining<=0)return {status:"busy",pending:pending.length};
+   await sleep(Math.min(WHATSAPP_BUSY_POLL_MS,remaining));continue;
   }
   typing=rows(await svc.NexWhatsAppTypingState.filter(scope,{limit:3}));
-  const hold=requiredQuietWait(pending,typing,Date.now(),startedAt);
-  if(hold>0){await wait(Math.min(hold,750));continue;}
+  const hold=requiredQuietWait(pending,typing,clock(),startedAt);
+  // Re-evaluate on wake: new messages or typing events extend the quiet window.
+  // Avoid a read storm by sleeping until quiet expires (capped by its 3.2s window).
+  if(hold>0){await sleep(Math.min(hold,WHATSAPP_QUIET_MS));continue;}
   break;
  }
  if(pending.length>WHATSAPP_MAX_BURST)return {status:"overflow",pending:pending.length};
@@ -102,7 +109,7 @@ export async function drainWhatsAppInbox(svc,{organizationId,contactKey,runBatch
    // If the new-message workflow already woke while this worker held the
    // contact lock, let this worker drain the newer burst itself. Bounded.
    if(followupRound<2)return drainWhatsAppInbox(svc,{
-    organizationId,contactKey,runBatch,deliver,maxWorkerWaitMs,followupRound:followupRound+1
+    organizationId,contactKey,runBatch,deliver,maxWorkerWaitMs,followupRound:followupRound+1,sleep,clock
    });
    return {status:"superseded",pending:pendingOnly(after).length};
   }
