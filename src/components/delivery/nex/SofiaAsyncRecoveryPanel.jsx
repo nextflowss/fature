@@ -20,8 +20,8 @@ export default function SofiaAsyncRecoveryPanel({organizationId,mode}){
  const [report,setReport]=useState(null);
  const [busy,setBusy]=useState("");
  const [failure,setFailure]=useState("");
- const load=async()=>{
-  if(!organizationId||busy)return;
+ const load=async(force=false)=>{
+  if(!organizationId||(busy&&!force))return;
   setBusy("health");setFailure("");
   try{
    const response=await base44.functions.invoke("nexWhatsAppCommerce",{
@@ -46,7 +46,7 @@ export default function SofiaAsyncRecoveryPanel({organizationId,mode}){
    toast.success(status==="delivered"?"Mensagem de teste processada.":
     "Verificacao concluida. Confira o estado da mensagem.");
   }catch{setFailure("Nao foi possivel confirmar a verificacao. Consulte o estado antes de tentar de novo.");}
-  finally{setBusy("");await load();}
+  finally{setBusy("");await load(true);}
  };
  return <section className="space-y-3 rounded-xl border border-cyan-300/20 bg-[#0e1620] p-3 sm:p-4" aria-label="Recuperacao de mensagens assincronas">
   <div className="flex flex-wrap items-start justify-between gap-2">
