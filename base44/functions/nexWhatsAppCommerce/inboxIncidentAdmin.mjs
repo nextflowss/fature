@@ -119,9 +119,11 @@ export async function closeReviewedInboxIncident(svc,{organizationId,inboxId,ope
 // the original message in WhatsApp and handling the customer outside the bot.
 export const PENDING_NO_REPLAY_OUTCOMES=["handled_by_human","obsolete_after_review"];
 export const MAX_PENDING_REVIEW=100;
+// Mirror whatsappInboxModel.orderInboundMessages so an operator never closes
+// a newer pending message before one that would run first in the worker.
 const pendingOrder=(a,b)=>
- (Number(a.source_timestamp)||dateMs(a.received_at))-
- (Number(b.source_timestamp)||dateMs(b.received_at))||
+ Number(a.source_timestamp||0)-Number(b.source_timestamp||0)||
+ dateMs(a.received_at)-dateMs(b.received_at)||
  String(a.incoming_id||"").localeCompare(String(b.incoming_id||""));
 const pendingRows=async(svc,scope)=>entries(await svc.NexWhatsAppInbox.filter({
  ...scope,status:"pending"
