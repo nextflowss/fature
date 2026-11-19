@@ -210,3 +210,11 @@ test("rotas usam permissão do proprietário e UI nunca chama processamento auto
  assert.equal(schema.rls.update,false);
  assert.equal(schema.rls.delete,false);
 });
+test("desempate por horário de chegada segue a mesma ordem do worker",async()=>{
+ const h=harness({records:[failed(),
+  pending("later",100000,{source_timestamp:12345,updated_date:at(100000)}),
+  pending("earlier",200000,{source_timestamp:12345,updated_date:at(100000)})]});
+ const r=await h.list();
+ assert.deepEqual(r.pending.map(x=>x.id),["earlier","later"]);
+ assert.equal((await h.close("later")).code,"REVIEW_OLDEST_PENDING_FIRST");
+});
