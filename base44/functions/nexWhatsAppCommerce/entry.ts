@@ -13,6 +13,10 @@ import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {stableCheckoutRequestId} from "./checkoutIdempotency.mjs";
 import {retryNonCheckoutSessionConflict} from "./sessionConflictRetry.mjs";
 import {enqueueWhatsApp,noteWhatsAppTyping,drainWhatsAppInbox} from "./whatsappInboxWorker.mjs";
+import {issueAsyncDispatch,verifyAsyncDispatch,ASYNC_DISPATCH_MODE} from "./asyncInboxDispatch.mjs";
+import {claimAsyncRecoveryAttempt,listAsyncRecoveryCandidates,asyncRecoveryStatus} from "./asyncInboxRecovery.mjs";
+import {summarizeInboxHealth} from "./inboxRecoveryModel.mjs";
+import {listInboxIncidents,closeReviewedInboxIncident,listIncidentPendingBacklog,closeReviewedPendingInboxMessage} from "./inboxIncidentAdmin.mjs";
 import {storeSalesBrief,politeFollowUp,PUBLIC_ORIGIN} from "./salesStrategy.mjs";
 import {followupEligibility} from "./followUpPolicy.mjs";
 import {canonicalBrazilianPhone,lookupCustomerOrders,customerOrdersSince,customerOrdersToday,safeOrderStatus} from "./orderLookup.mjs";
@@ -404,13 +408,27 @@ async function handleWebhook(req,envelope,b44){
    return error("SEND_FAILED",502);
   }
  }
+ // Opt-in test path: record the message and return immediately. The entity
+ // workflow wakes after the quiet window and uses a short-lived HMAC proof.
+ // No production tenant changes behavior until staging verifies the scheduler.
+ const asyncTest=conn.async_dispatch_enabled===true&&conn.automation_mode==="test";
+ const signed=asyncTest?await issueAsyncDispatch(cfg.encryptionKey,{
+  organization_id:org,contact_key:contact,incoming_id:id,dispatch_connection_id:conn.id
+ }):{};
  const queued=await enqueueWhatsApp(svc,{
   organization_id:org,contact_key:contact,incoming_id:id,
   body:message.text,customer_label:message.senderName||"",
-  contact_phone:senderPhone,source_timestamp:Number(message.messageTimestamp)||Date.now()
+  contact_phone:senderPhone,source_timestamp:Number(message.messageTimestamp)||Date.now(),
+  ...signed
  });
- // Process after verified quiet time without relying on scheduled-workflow
- // credits. Overlapping webhooks join the same contact-scoped inbox.
+ if(asyncTest){
+  // A duplicate webhook must never migrate or reprocess a record created by
+  // the older synchronous path. Only the original signed create event is run.
+  const validQueued=queued.record?.dispatch_mode===ASYNC_DISPATCH_MODE;
+  return ok({queued:!queued.duplicate,duplicate:queued.duplicate,
+   processing:validQueued?(queued.duplicate?"already_queued":"awaiting_workflow"):"already_handled"});
+ }
+ // Current synchronous behavior is preserved for every existing connection.
  const outcome=await processWhatsAppInbox(svc,b44,org,contact,conn,cfg,queued.record);
  if(outcome.status==="overflow")return error("INBOX_OVERFLOW",503);
  if(outcome.status==="busy")console.warn("nex_inbox_contact_busy",org);
@@ -459,6 +477,126 @@ async function processWhatsAppInbox(svc,b44,org,contact,conn,cfg,source){
  });
  return output;
 }
+// Read-only, tenant-scoped operational health endpoint. Never returns message
+// text, phone numbers, contact identifiers, provider credentials or raw errors.
+async function handleInboxHealth(body,b44){
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user)return error("LOGIN_REQUIRED",401);
+ const org=cleaned(body.organization_id,120);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org))return error("INVALID_ORGANIZATION");
+ if(!(await ownerAuthorized(b44,user,org)))return error("FORBIDDEN",403);
+ const found=items(await b44.asServiceRole.entities.NexWhatsAppInbox.filter({
+  organization_id:org,status:{$in:["pending","processing","failed"]}
+ },{sort:"-received_at",limit:200}));
+ return ok({health:summarizeInboxHealth(found),sample_partial:found.length===200});
+}
+// Administrative incident reconciliation. Authorization is re-evaluated on
+// every call. No endpoint here sends WhatsApp, starts a worker, or creates orders.
+async function inboxReviewAuth(b44,body){
+ const user=await b44.auth.me().catch(()=>null);
+ if(!user)return {error:"LOGIN_REQUIRED",status:401};
+ const org=cleaned(body.organization_id,120);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org))return {error:"INVALID_ORGANIZATION",status:400};
+ if(!(await ownerAuthorized(b44,user,org)))return {error:"FORBIDDEN",status:403};
+ return {org,user};
+}
+async function handleInboxIncidentList(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const result=await listInboxIncidents(b44.asServiceRole.entities,auth.org);
+ return ok(result);
+}
+async function handleInboxIncidentClose(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const outcome=await closeReviewedInboxIncident(b44.asServiceRole.entities,{
+  organizationId:auth.org,inboxId:cleaned(body.inbox_id,120),operator:auth.user,
+  decision:body.decision
+ });
+ return outcome.ok?ok({closed:true,no_replay:true,audit_id:outcome.audit_id}):
+  error(outcome.code,outcome.status);
+}
+async function handleInboxPendingList(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const outcome=await listIncidentPendingBacklog(b44.asServiceRole.entities,{
+  organizationId:auth.org,blockerId:cleaned(body.blocker_id,120)
+ });
+ return outcome.ok?ok({blocker_id:outcome.blocker_id,pending:outcome.pending,
+  sample_partial:outcome.sample_partial,has_processing:outcome.has_processing}):
+  error(outcome.code,outcome.status);
+}
+async function handleInboxPendingClose(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const outcome=await closeReviewedPendingInboxMessage(b44.asServiceRole.entities,{
+  organizationId:auth.org,blockerId:cleaned(body.blocker_id,120),
+  pendingId:cleaned(body.pending_id,120),operator:auth.user,decision:body.decision
+ });
+ return outcome.ok?ok({closed:true,no_replay:true,audit_id:outcome.audit_id}):
+  error(outcome.code,outcome.status);
+}
+// Workflow-only executor. Never trust the tenant, contact, or current mode
+// from an unauthenticated request; re-read the signed record and connection.
+async function handleAsyncInboxDrain(body,b44){
+ const org=cleaned(body.organization_id,120);
+ const inboxId=cleaned(body.inbox_id,120);
+ const proof=cleaned(body.dispatch_proof,64);
+ if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!inboxId||
+  !/^[a-f0-9]{64}$/.test(proof))return error("ASYNC_DISPATCH_DENIED",403);
+ const svc=b44.asServiceRole.entities;
+ const source=await svc.NexWhatsAppInbox.get(inboxId).catch(()=>null);
+ if(!source||source.organization_id!==org||
+  source.dispatch_mode!==ASYNC_DISPATCH_MODE||!validJid(source.contact_key))
+  return error("ASYNC_DISPATCH_DENIED",403);
+ if(source.status!=="pending")return ok({skipped:true,reason:"ALREADY_HANDLED"});
+ const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
+ if(!conn||conn.status!=="connected"||conn.automation_mode!=="test"||
+  conn.async_dispatch_enabled!==true||conn.debounce_enabled===false||
+  !matchesTestPhone(source.contact_phone,conn.test_phone))
+  return error("ASYNC_DISPATCH_DENIED",403);
+ const cfg=serverConfig(k=>Deno.env.get(k)||"");
+ if(!cfg.serverConfigured||cfg.encryptionKey.length<32)
+  return error("ASYNC_DISPATCH_UNAVAILABLE",503);
+ if(!await verifyAsyncDispatch(cfg.encryptionKey,source,proof,conn.id))
+  return error("ASYNC_DISPATCH_DENIED",403);
+ // Both the primary event and independent watchdogs must acquire a persisted
+ // CAS attempt claim. Fail closed when the contact might still be processing.
+ const claim=await claimAsyncRecoveryAttempt(svc,source,{
+  requireAge:body.retry==="watchdog"||body.retry==="manual"
+ });
+ if(!claim.allowed)return ok({skipped:true,reason:claim.reason});
+ const output=await processWhatsAppInbox(svc,b44,org,source.contact_key,conn,cfg,source);
+ if(output.status==="overflow")return error("INBOX_OVERFLOW",503);
+ return ok({processing:output.status,count:output.count||0});
+}
+// Tenant-scoped, read-only monitor. The HMAC is deliberately never returned.
+async function handleAsyncPendingHealth(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ const state=await listAsyncRecoveryCandidates(b44.asServiceRole.entities,auth.org);
+ return ok(state);
+}
+// A human recovery action is test-only and requires deliberate UI confirmation.
+// Derive the HMAC from the stored inbox row, never from an untrusted browser.
+async function handleManualAsyncRecovery(body,b44){
+ const auth=await inboxReviewAuth(b44,body);
+ if(auth.error)return error(auth.error,auth.status);
+ if(body.confirm_test_recovery!==true)return error("EXPLICIT_CONFIRMATION_REQUIRED",400);
+ const inboxId=cleaned(body.inbox_id,120);
+ if(!inboxId)return error("INBOX_ID_REQUIRED",400);
+ const svc=b44.asServiceRole.entities;
+ const row=await svc.NexWhatsAppInbox.get(inboxId).catch(()=>null);
+ if(!row||row.organization_id!==auth.org)return error("INBOX_NOT_FOUND",404);
+ const status=asyncRecoveryStatus(row);
+ if(!status.eligible)return ok({skipped:true,reason:status.reason});
+ // handleAsyncInboxDrain re-checks tenant, current connection, test number,
+ // HMAC, worker activity, unresolved incidents, and CAS attempt counters.
+ return handleAsyncInboxDrain({
+  organization_id:auth.org,inbox_id:inboxId,
+  dispatch_proof:row.dispatch_proof,retry:"manual"
+ },b44);
+}
 async function handleInboxDrain(body,b44){
  const user=await b44.auth.me().catch(()=>null);
  if(!user||user.role!=="admin")return error("FORBIDDEN",403);
@@ -469,9 +607,9 @@ async function handleInboxDrain(body,b44){
  if(!source||!source.organization_id||!validJid(source.contact_key))return error("INBOX_NOT_FOUND",404);
  if(source.status!=="pending")return ok({skipped:true,reason:"ALREADY_HANDLED"});
  if(Date.now()-Date.parse(String(source.received_at||""))>3*60*1000){
-  await svc.NexWhatsAppInbox.updateMany({id:source.id,organization_id:source.organization_id,status:"pending"},
-   {$set:{status:"failed",last_error:"EXPIRED_INBOX_EVENT",body:"",contact_phone:"",customer_label:""}}).catch(()=>undefined);
-  return ok({skipped:true,reason:"STALE_EVENT"});
+  // Never destroy an old unanswered customer message on a manual drain.
+  // An operator must investigate the original record before any reprocessing.
+  return ok({skipped:true,reason:"STALE_EVENT_RECONCILIATION_REQUIRED"});
  }
  const org=source.organization_id,contact=source.contact_key;
  const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
@@ -625,6 +763,14 @@ export default async function(req:Request):Promise<Response>{
   const b44=createClientFromRequest(req);
   if(body.EventType)return await handleWebhook(req,body,b44);
   if(body.action==="process_inbox")return await handleInboxDrain(body,b44);
+  if(body.action==="process_inbox_async")return await handleAsyncInboxDrain(body,b44);
+  if(body.action==="inbox_async_health")return await handleAsyncPendingHealth(body,b44);
+  if(body.action==="inbox_async_manual_recovery")return await handleManualAsyncRecovery(body,b44);
+  if(body.action==="inbox_health")return await handleInboxHealth(body,b44);
+  if(body.action==="inbox_incidents")return await handleInboxIncidentList(body,b44);
+  if(body.action==="inbox_incident_close")return await handleInboxIncidentClose(body,b44);
+  if(body.action==="inbox_pending_list")return await handleInboxPendingList(body,b44);
+  if(body.action==="inbox_pending_close")return await handleInboxPendingClose(body,b44);
   if(body.action==="order_status_notification")return await handleOrderStatusNotification(body,b44);
   if(body.action==="follow_up")return await handleFollowUp(body,b44);
   return await handlePreview(req,body,b44);

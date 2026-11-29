@@ -108,6 +108,11 @@
       "type": "boolean",
       "default": true,
       "description": "Fila de mensagens automática com espera de silêncio; bloqueio interno somente para recuperação operacional."
+    },
+    "async_dispatch_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Habilitacao interna apenas em modo de teste, apos homologacao dos workflows. Nunca libera producao automaticamente."
     }
   },
   "required": [

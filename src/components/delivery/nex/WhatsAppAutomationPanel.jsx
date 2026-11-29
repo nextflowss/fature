@@ -3,6 +3,8 @@ import {base44} from "@/api/base44Client";
 import {toast} from "sonner";
 import {CirclePause,ShieldCheck,FlaskConical,CheckCircle2,AlertTriangle,RefreshCcw,Power} from "lucide-react";
 import NexCommercePreview from "./NexCommercePreview";
+import SofiaInboxIncidentPanel from "./SofiaInboxIncidentPanel";
+import SofiaAsyncRecoveryPanel from "./SofiaAsyncRecoveryPanel";
 import {connectionUiMessage} from "./connectionUiText.mjs";
 
 const errorText=e=>connectionUiMessage(e?.response?.data?.error||e?.message||"Não foi possível completar a configuração.");
@@ -122,6 +124,8 @@ export default function WhatsAppAutomationPanel({organizationId,connection,onCon
     <p className="text-[11px] leading-5 text-slate-500">O teste não envia mensagens para outros contatos nem cria pedidos. Para ativar produção, conclua o fluxo de teste até CONFIRMAR e configure taxas e pagamentos reais.</p>
     {connection?.lastAutomationError&&<p role="alert" className="text-xs text-rose-300">Última falha automatizada: {connection.lastAutomationError}</p>}
   </section>
+  <SofiaAsyncRecoveryPanel organizationId={organizationId} mode={mode}/>
+  <SofiaInboxIncidentPanel organizationId={organizationId} automationMode={mode}/>
   <NexCommercePreview organizationId={organizationId}/>
  </div>;
 }

@@ -47,6 +47,53 @@
     },
     "last_error": {
       "type": "string"
+    },
+    "failure_class": {
+      "type": "string",
+      "description": "Categoria segura da falha para auditoria; sem conteudo da conversa ou segredo."
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolved_by": {
+      "type": "string"
+    },
+    "resolution_audit_id": {
+      "type": "string"
+    },
+    "resolution_outcome": {
+      "type": "string"
+    },
+    "dispatch_mode": {
+      "type": "string",
+      "enum": [
+        "workflow_test",
+        "direct"
+      ]
+    },
+    "dispatch_connection_id": {
+      "type": "string"
+    },
+    "dispatch_issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dispatch_nonce": {
+      "type": "string"
+    },
+    "dispatch_proof": {
+      "type": "string",
+      "description": "HMAC temporario para workflow, somente no backend; nunca enviar ao frontend ou logs."
+    },
+    "dispatch_attempt_count": {
+      "type": "integer",
+      "default": 0,
+      "description": "Quantidade de invocacoes do executor assincrono em modo de teste."
+    },
+    "dispatch_last_attempt_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [
