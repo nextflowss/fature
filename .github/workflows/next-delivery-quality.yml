@@ -30,6 +30,10 @@ jobs:
       - name: Automated regressions
         id: regressions
         run: node --test tests/*.test.mjs
+      - name: Typecheck
+        id: typecheck
+        if: ${{ !cancelled() && steps.regressions.outcome != 'skipped' }}
+        run: npm run typecheck -- --noEmit
       - name: Lint
         id: lint
         if: ${{ !cancelled() && steps.regressions.outcome != 'skipped' }}
@@ -42,6 +46,7 @@ jobs:
         if: ${{ always() }}
         env:
           TEST_RESULT: ${{ steps.regressions.outcome }}
+          TYPECHECK_RESULT: ${{ steps.typecheck.outcome }}
           LINT_RESULT: ${{ steps.lint.outcome }}
           BUILD_RESULT: ${{ steps.build.outcome }}
         run: |
@@ -50,10 +55,11 @@ jobs:
             echo '| Verificacao | Resultado |'
             echo '| --- | --- |'
             printf '| Testes | %s |\n' "$TEST_RESULT"
+            printf '| Typecheck | %s |\n' "$TYPECHECK_RESULT"
             printf '| Lint | %s |\n' "$LINT_RESULT"
             printf '| Build | %s |\n' "$BUILD_RESULT"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$TEST_RESULT" != "success" ] || [ "$LINT_RESULT" != "success" ] || [ "$BUILD_RESULT" != "success" ]; then
-            echo "::error::Gate incompleto: testes=$TEST_RESULT lint=$LINT_RESULT build=$BUILD_RESULT"
+          if [ "$TEST_RESULT" != "success" ] || [ "$TYPECHECK_RESULT" != "success" ] || [ "$LINT_RESULT" != "success" ] || [ "$BUILD_RESULT" != "success" ]; then
+            echo "::error::Gate incompleto: testes=$TEST_RESULT typecheck=$TYPECHECK_RESULT lint=$LINT_RESULT build=$BUILD_RESULT"
             exit 1
           fi

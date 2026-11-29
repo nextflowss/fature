@@ -299,7 +299,7 @@ export default function PosReportPanel({ selectedOrganization }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                   <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "rgba(255,255,255,0.1)" }} tickLine={false} />
                   <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v) => `R$ ${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
-                  <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} contentStyle={{ background: "#0a0a0a", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12 }} labelStyle={{ color: "#fff" }} formatter={(value, name) => name === "revenue" ? [money.format(value), "Faturamento"] : [value, "Vendas"]} />
+                  <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} contentStyle={{ background: "#0a0a0a", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, fontSize: 12 }} labelStyle={{ color: "#fff" }} formatter={(value, name) => name === "revenue" ? [money.format(Number(value)), "Faturamento"] : [value, "Vendas"]} />
                   <Bar dataKey="revenue" fill="#22d3ee" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -393,6 +393,7 @@ export default function PosReportPanel({ selectedOrganization }) {
   );
 }
 
+/** @param {{icon: import("lucide-react").LucideIcon, label: React.ReactNode, value: React.ReactNode, helper?: React.ReactNode, color?: string}} props */
 function SummaryCard({ icon: Icon, label, value, helper, color = "cyan" }) {
   const colors = {
     cyan: "from-cyan-400/20 to-cyan-400/5 text-cyan-300 border-cyan-400/20",

@@ -4,6 +4,7 @@ import { Loader2, Smartphone, MessageSquare } from "lucide-react";
 import MfaMethodSetup from "@/components/MfaMethodSetup";
 import { CodeField, MfaHeader, MfaNotice, ResendLine, useCooldown } from "@/components/MfaParts";
 
+/** @type {{id: "totp" | "sms", name: string, icon: import("lucide-react").LucideIcon, description: string}[]} */
 const METHODS = [
   { id: "totp", name: "Authenticator app", icon: Smartphone,
     description: "Use an app like Google Authenticator or Duo to generate secure sign-in codes." },
@@ -17,7 +18,7 @@ const SMS_RESEND_SECONDS = 30;
 // The helper also offers session.forgetDevices(code, method) for a "forget remembered devices" control.
 export default function MfaManage({ session, returnTo }) {
   const [status, setStatus] = useState(null);
-  const [view, setView] = useState({ name: "list" });
+  const [view, setView] = useState(/** @type {{name: "list"} | {name: "setup" | "disable", method: "totp" | "sms"}} */ ({ name: "list" }));
   const [error, setError] = useState(null);
 
   const load = async () => {

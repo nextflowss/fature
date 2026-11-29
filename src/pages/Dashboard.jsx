@@ -91,6 +91,7 @@ const nav = [
 ];
 
 
+/** @param {{icon: import("lucide-react").LucideIcon, label: React.ReactNode, value: React.ReactNode, helper?: React.ReactNode, color?: string}} props */
 function MetricCard({ icon: Icon, label, value, helper, color = "cyan" }) {
   const colors = {
     cyan: "from-cyan-400/20 to-cyan-400/5 text-cyan-300 border-cyan-400/20",
