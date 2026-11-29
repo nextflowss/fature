@@ -26,8 +26,32 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
       - name: Automated regressions
+        id: regressions
         run: node --test tests/*.test.mjs
       - name: Lint
+        id: lint
+        if: ${{ !cancelled() && steps.regressions.outcome != 'skipped' }}
         run: npm run lint
       - name: Production build
+        id: build
+        if: ${{ !cancelled() && steps.regressions.outcome != 'skipped' }}
         run: npm run build
+      - name: Quality gate summary
+        if: ${{ always() }}
+        env:
+          TEST_RESULT: ${{ steps.regressions.outcome }}
+          LINT_RESULT: ${{ steps.lint.outcome }}
+          BUILD_RESULT: ${{ steps.build.outcome }}
+        run: |
+          {
+            echo '## Fature - verificacao de qualidade'
+            echo '| Verificacao | Resultado |'
+            echo '| --- | --- |'
+            printf '| Testes | %s |\n' "$TEST_RESULT"
+            printf '| Lint | %s |\n' "$LINT_RESULT"
+            printf '| Build | %s |\n' "$BUILD_RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$TEST_RESULT" != "success" ] || [ "$LINT_RESULT" != "success" ] || [ "$BUILD_RESULT" != "success" ]; then
+            echo "::error::Gate incompleto: testes=$TEST_RESULT lint=$LINT_RESULT build=$BUILD_RESULT"
+            exit 1
+          fi
