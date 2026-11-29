@@ -84,7 +84,7 @@ export default function StorePanel({ selectedOrganization, currentUser, agentAct
         if(response.data?.ok!==true)throw new Error(response.data?.error||"A loja não confirmou a alteração.");
         return response.data;
       },
-      onSuccess: () => { toast.success("Configurações salvas"); queryClient.invalidateQueries({ queryKey: ["store-profile"] }); },
+      onSuccess: () => { toast.success("Configurações salvas"); queryClient.invalidateQueries({ queryKey: ["store-profile",selectedOrganization] }); },
       onError: (e) => toast.error("Erro ao salvar: " + e.message),
     });
 

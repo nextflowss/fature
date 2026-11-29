@@ -1,3 +1,4 @@
+import { createRefreshBatch } from "@/components/delivery/performance/refreshBatch.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -6,7 +7,7 @@ import { ArrowLeft, CalendarClock, RefreshCw, Search, SlidersHorizontal, Utensil
 import OrderCard from "./OrderCard";
 import {normalizeOrderPage,collectOrderPages} from "./orderPageModel.mjs";
 import {useTenantPermissions} from "@/components/delivery/users/useTenantPermissions.js";
-import { STATUS_META, asArray, deriveOrderAverages, filterBoardOrders, moneyBR, normalizeNative, normalizePos, orderDateTime } from "./orderBoardModel.mjs";
+import { STATUS_META, asArray, countBoardStatuses, deriveOrderAverages, filterBoardOrders, moneyBR, normalizeNative, normalizePos, orderDateTime } from "./orderBoardModel.mjs";
 
 const LIMIT = 80;
 const PAGE = ["native","pos"];
@@ -84,13 +85,12 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
     if (!organizationId) return;
     const unsubs = PAGE.map(sourceKey=>{
       const entity = sourceKey==="native" ? base44.entities.NativeOrder : base44.entities.PosSale;
-      let timer;
+      const batch=createRefreshBatch(()=>client.invalidateQueries({queryKey:["order-board",organizationId,sourceKey]}),250);
       const unsub = entity.subscribe(event=>{
-        if (event.data?.organization_id && event.data.organization_id!==organizationId) return;
-        clearTimeout(timer);
-        timer = setTimeout(()=>client.invalidateQueries({queryKey:["order-board",organizationId,sourceKey]}),250);
+        if (event?.data?.organization_id && event.data.organization_id!==organizationId) return;
+        batch.request();
       });
-      return ()=>{clearTimeout(timer);unsub();};
+      return ()=>{batch.dispose();unsub?.();};
     });
     return ()=>unsubs.forEach(unsub=>unsub());
   },[organizationId,client]);
@@ -107,7 +107,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
   const pageOverlap=loaded.native.overlap||loaded.pos.overlap;
   const allRows = useMemo(()=>[...loaded.native.items.map(normalizeNative),...loaded.pos.items.map(normalizePos).filter(Boolean)],[loaded]);
   const scope = useMemo(()=>filterBoardOrders(allRows,{period,view:"all",source,type,search:search.trim(),table:tableFilter,day:now}),[allRows,period,source,type,search,tableFilter,now]);
-  const counts = useMemo(()=>Object.fromEntries(Object.keys(STATUS_META).map(status=>[status,scope.filter(row=>(row.status==="completed"&&row.type==="table"?"table_completed":row.status)===status).length])),[scope]);
+  const counts = useMemo(()=>countBoardStatuses(scope),[scope]);
   const activeRows = useMemo(()=>scope.filter(row=>["received","preparing","ready"].includes(row.status)),[scope]);
   const groups = viewColumns[view]||viewColumns.active;
   const averages = useMemo(()=>deriveOrderAverages(scope),[scope]);

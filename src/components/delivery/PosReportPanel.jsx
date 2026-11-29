@@ -1,3 +1,4 @@
+import { createRefreshBatch } from "@/components/delivery/performance/refreshBatch.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -7,7 +8,8 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const dayKey = (v) => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(v)); } catch { return ""; } };
+const dayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+const dayKey = (v) => { try { return dayFormatter.format(new Date(v)); } catch { return ""; } };
 
 const PERIOD_OPTIONS = [
   { value: "today", label: "Hoje" },
@@ -60,13 +62,12 @@ export default function PosReportPanel({ selectedOrganization }) {
 
   useEffect(() => {
     if (!selectedOrganization) return;
-    let timer;
+    const batch=createRefreshBatch(()=>client.invalidateQueries({queryKey:["pos-sales-report",selectedOrganization]}),350);
     const unsub = base44.entities.PosSale.subscribe((event) => {
       if (event?.data?.organization_id && event.data.organization_id !== selectedOrganization) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => client.invalidateQueries({queryKey:["pos-sales-report",selectedOrganization]}),350);
+      batch.request();
     });
-    return () => {clearTimeout(timer);unsub?.();};
+    return () => {batch.dispose();unsub?.();};
   }, [selectedOrganization, client]);
 
   const filteredSales = useMemo(() => {

@@ -6,13 +6,13 @@ import { queryClientInstance } from "@/lib/query-client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 import { activeSubscriptions, needsCoreData, sectionDataKey, getClientNetworkHints, shouldWarmSection } from "@/components/delivery/performance/sectionLoadModel.mjs";
-import { prefetchSectionData } from "@/components/delivery/performance/prefetchSectionData.mjs";
+import { createRefreshBatch } from "@/components/delivery/performance/refreshBatch.mjs";
 import { loadNativeData, summarizeReceipts, moneyCents } from "@/components/delivery/finance/nativeFinanceModel.mjs";
 import LoadingState from "@/components/delivery/performance/LoadingState";
 import AppLoadBoundary from "@/components/delivery/performance/AppLoadBoundary";
 import QuickNavSearch from "@/components/delivery/QuickNavSearch";
-import FinancePanel from "@/components/delivery/FinancePanel";
 import SettingsErrorBoundary from "@/components/delivery/store/SettingsErrorBoundary";
+const FinancePanel = lazy(() => import("@/components/delivery/FinancePanel"));
 const OrdersWorkspace = lazy(() => import("@/components/delivery/OrdersWorkspace"));
 const PosPanel = lazy(() => import("@/components/delivery/PosPanel"));
 const PosReportPanel = lazy(() => import("@/components/delivery/PosReportPanel"));
@@ -20,7 +20,7 @@ const ProductsPanel = lazy(() => import("@/components/delivery/ProductsPanel"));
 const StorePanel = lazy(() => import("@/components/delivery/StorePanel"));
 const NexPanel = lazy(() => import("@/components/delivery/nex/NexPanel"));
 const ServiceRequestsPanel = lazy(() => import("@/components/delivery/store/ServiceRequestsPanel"));
-const sectionModules={orders:()=>import("@/components/delivery/OrdersWorkspace"),pos:()=>import("@/components/delivery/PosPanel"),pos_report:()=>import("@/components/delivery/PosReportPanel"),products:()=>import("@/components/delivery/ProductsPanel"),stock:()=>import("@/components/delivery/ProductsPanel"),store:()=>import("@/components/delivery/StorePanel"),nex:()=>import("@/components/delivery/nex/NexPanel"),appointments:()=>import("@/components/delivery/store/ServiceRequestsPanel")};
+const sectionModules={finance:()=>import("@/components/delivery/FinancePanel"),orders:()=>import("@/components/delivery/OrdersWorkspace"),pos:()=>import("@/components/delivery/PosPanel"),pos_report:()=>import("@/components/delivery/PosReportPanel"),products:()=>import("@/components/delivery/ProductsPanel"),stock:()=>import("@/components/delivery/ProductsPanel"),store:()=>import("@/components/delivery/StorePanel"),nex:()=>import("@/components/delivery/nex/NexPanel"),appointments:()=>import("@/components/delivery/store/ServiceRequestsPanel")};
 const EMPTY_DATA=Object.freeze({receipts:[],payables:[]});
 const money = new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"});
 const dateKeyFormatter = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Fortaleza",year:"numeric",month:"2-digit",day:"2-digit"});
@@ -228,12 +228,11 @@ export default function Dashboard(){
   const pendingPayableTotal=pendingPayableRows.reduce((sum,row)=>sum+moneyCents(row.amount),0)/100;
   useEffect(()=>{
     if(!selectedOrganization||!needsCoreData(section))return;
-    let timer;
-    const invalidate=()=>{clearTimeout(timer);timer=setTimeout(()=>queryClientInstance.invalidateQueries({queryKey:["flowcontrol-data",selectedOrganization],refetchType:"active"}),350);};
-    const off=activeSubscriptions(section).map(name=>base44.entities[name].subscribe(event=>{if(!event?.data?.organization_id||event.data.organization_id===selectedOrganization)invalidate();}));
-    const resume=()=>{if(document.visibilityState==="visible")invalidate();};
+    const batch=createRefreshBatch(()=>queryClientInstance.invalidateQueries({queryKey:["flowcontrol-data",selectedOrganization],refetchType:"active"}),350);
+    const off=activeSubscriptions(section).map(name=>base44.entities[name].subscribe(event=>{if(!event?.data?.organization_id||event.data.organization_id===selectedOrganization)batch.request();}));
+    const resume=()=>{if(document.visibilityState==="visible")batch.request();};
     document.addEventListener("visibilitychange",resume);
-    return()=>{clearTimeout(timer);off.forEach(unsub=>unsub?.());document.removeEventListener("visibilitychange",resume);};
+    return()=>{batch.dispose();off.forEach(unsub=>unsub?.());document.removeEventListener("visibilitychange",resume);};
   },[selectedOrganization,section]);
   useEffect(()=>()=>window.clearTimeout(navWarmTimer.current),[]);
   const changeOrganization=id=>{
@@ -427,7 +426,7 @@ export default function Dashboard(){
       const hints={organizationId:selectedOrganization,ready:true,visible:document.visibilityState!=="hidden",...getClientNetworkHints(navigator)};
       if(!shouldWarmSection(hints))return;
       void sectionModules[id]?.().catch(()=>null);
-      if(needsCoreData(id))void prefetchSectionData({queryClient:queryClientInstance,load:()=>loadNativeData(base44.entities,selectedOrganization,id==="finance"),section:id,...hints});
+      // Hover warms JavaScript only; financial data is fetched on actual navigation.
     },260);
   };
   const navigateFromMenu=id=>{

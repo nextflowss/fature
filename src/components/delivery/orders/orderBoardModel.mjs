@@ -9,7 +9,12 @@ export const STATUS_META = Object.freeze({
   cancelled: { label: "CANCELADOS", title: "Cancelado", tint: "bg-[#f4a3a0]", card: "bg-[#f6b0aa]", empty: "Nenhum pedido cancelado" },
   unknown: { label: "NÃO MAPEADOS", title: "Status não confirmado", tint: "bg-[#e2e8f0]", card: "bg-[#f1f5f9]", empty: "Nenhum pedido sem status" },
 });
-export const moneyBR = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value || 0));
+const DEFAULT_ZONE="America/Fortaleza";
+const dayFormatter=new Intl.DateTimeFormat("en-US",{timeZone:DEFAULT_ZONE,year:"numeric",month:"2-digit",day:"2-digit"});
+const clockFormatter=new Intl.DateTimeFormat("pt-BR",{timeZone:DEFAULT_ZONE,hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const dateTimeFormatter=new Intl.DateTimeFormat("pt-BR",{timeZone:DEFAULT_ZONE,dateStyle:"short",timeStyle:"short"});
+const moneyFormatter=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+export const moneyBR = (value) => moneyFormatter.format(Number(value || 0));
 export const asArray = (result) => Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
 /** @param {any} v @param {any} [fallback] */
 const value = (v, fallback = "") => (v === null || v === undefined || v === "") ? fallback : v;
@@ -18,20 +23,21 @@ const orderDate = (v) => {
   const date = v ? new Date(v) : null;
   return date && !Number.isNaN(date.getTime()) ? date : null;
 };
-export function localDay(value, timeZone = "America/Fortaleza") {
+export function localDay(value, timeZone = DEFAULT_ZONE) {
   const date = orderDate(value);
   if (!date) return "";
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(date);
+  const formatter=timeZone===DEFAULT_ZONE?dayFormatter:new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"});
+  const parts = formatter.formatToParts(date);
   const get = key => parts.find(part => part.type === key)?.value;
   return [get("year"), get("month"), get("day")].join("-");
 }
 export function orderTime(value) {
   const date = orderDate(value);
-  return date ? new Intl.DateTimeFormat("pt-BR", { timeZone:"America/Fortaleza", hour:"2-digit", minute:"2-digit", second:"2-digit" }).format(date) : "—";
+  return date ? clockFormatter.format(date) : "—";
 }
 export function orderDateTime(value) {
   const date = orderDate(value);
-  return date ? new Intl.DateTimeFormat("pt-BR", { timeZone:"America/Fortaleza", dateStyle:"short", timeStyle:"short" }).format(date) : "—";
+  return date ? dateTimeFormatter.format(date) : "—";
 }
 const normalizedItems = (items = []) => Array.isArray(items) ? items.map((item, index) => ({
   id: String(item.id || item.item_id || index),
@@ -92,17 +98,22 @@ export function normalizePos(sale) {
 export const statusForColumn = (order) => order.status === "completed" && order.type === "table" ? "table_completed" : order.status;
 export function filterBoardOrders(orders, filters = {}) {
   const { period, view, source, type, search, day, table } = /** @type {any} */ (filters);
-  const yesterday = (() => { const key = localDay(day || new Date()); if (!key) return ""; const d = new Date(key + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0,10); })();
+  // Compute the reference day and normalized search only once per list.
+  const useDate=period==="today"||period==="yesterday";
+  let targetDay=useDate?localDay(day||new Date()):"";
+  if(period==="yesterday"&&targetDay){
+    const d=new Date(targetDay+"T12:00:00Z");
+    d.setUTCDate(d.getUTCDate()-1);
+    targetDay=d.toISOString().slice(0,10);
+  }
+  const needle=search?String(search).toLocaleLowerCase("pt-BR"):"";
   return orders.filter(order => {
-    const rowDay = localDay(order.time);
-    if (period === "today" && rowDay !== localDay(day || new Date())) return false;
-    if (period === "yesterday" && rowDay !== yesterday) return false;
+    if (useDate && localDay(order.time)!==targetDay) return false;
     if (period === "scheduled" && !order.scheduled) return false;
     if (source && source !== "all" && source !== order.source) return false;
     if (type && type !== "all" && type !== order.type) return false;
     if (table && !String(order.table).toLowerCase().includes(String(table).toLowerCase())) return false;
-    if (search) {
-      const needle = String(search).toLocaleLowerCase("pt-BR");
+    if (needle) {
       const haystack = [order.number, order.customer, order.phone, order.table, order.address].join(" ").toLocaleLowerCase("pt-BR");
       if (!haystack.includes(needle)) return false;
     }
@@ -110,6 +121,14 @@ export function filterBoardOrders(orders, filters = {}) {
     if (view && view !== "active" && view !== "all" && statusForColumn(order) !== view) return false;
     return true;
   }).sort((a,b)=>String(b.time || "").localeCompare(String(a.time||"")));
+}
+export function countBoardStatuses(orders) {
+  const counts=Object.fromEntries(Object.keys(STATUS_META).map(status=>[status,0]));
+  for(const order of orders){
+    const status=statusForColumn(order);
+    if(Object.hasOwn(counts,status))counts[status]++;
+  }
+  return counts;
 }
 export function deriveOrderAverages(orders) {
   const elapsed = (a,b) => {

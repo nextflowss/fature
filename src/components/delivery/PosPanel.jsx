@@ -1,3 +1,4 @@
+import { createRefreshBatch } from "@/components/delivery/performance/refreshBatch.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -106,16 +107,18 @@ export default function PosPanel({selectedOrganization,currentUser,exitGuardRef}
     staleTime:7000,refetchInterval:15000,
   });
   const profile=useQuery({
-    queryKey:["pos-store",selectedOrganization],enabled:!!selectedOrganization,
-    queryFn:async()=>asArray(await base44.entities.StoreProfile.filter({organization_id:selectedOrganization},{limit:1}))[0]||null,
+    queryKey:["store-profile",selectedOrganization],enabled:!!selectedOrganization,
+    queryFn:async()=>asArray(await base44.entities.StoreProfile.filter({organization_id:selectedOrganization},{limit:2}))[0]||null,
     staleTime:60000,
   });
   useEffect(()=>{
+    if(!selectedOrganization)return;
+    const batch=createRefreshBatch(()=>cache.invalidateQueries({queryKey:["pos-tables",selectedOrganization]}),250);
     const unsub=base44.entities.PosSale.subscribe(event=>{
       if(event?.data?.organization_id && event.data.organization_id!==selectedOrganization) return;
-      cache.invalidateQueries({queryKey:["pos-tables",selectedOrganization]});
+      batch.request();
     });
-    return ()=>unsub();
+    return ()=>{batch.dispose();unsub?.();};
   },[selectedOrganization,cache]);
   const allCategories=categories.data||[];
   const categoryList=allCategories.filter(isGroupVisible);
