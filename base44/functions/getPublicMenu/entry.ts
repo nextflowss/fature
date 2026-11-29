@@ -1,11 +1,18 @@
+import {hasActivePublicTenant} from "./publicTenantGuard.mjs";
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { isCategoryOpen, isPaused, isOptionAvailable, isComplementAvailable } from './catalogRules.mjs';
 import { effectiveChannels, validPublicSlug } from './availabilityRules.mjs';
 
+import {publicCategory} from "./publicCategory.mjs";
+
 export default async function(req: Request): Promise<Response> {
+  if(req.method!=="POST")return Response.json({error:"Método não permitido."},{status:405,headers:{Allow:"POST"}});
   try {
     const base44 = createClientFromRequest(req);
-    const body = await req.json().catch(() => ({}));
+    const raw=await req.text();
+    if(!raw||raw.length>2000)return Response.json({error:"Solicitação inválida."},{status:400});
+    const body=JSON.parse(raw);
+    if(!body||typeof body!=="object"||Array.isArray(body))return Response.json({error:"Solicitação inválida."},{status:400});
     const slug = String(body.slug || "").trim().toLowerCase();
 
     if (!validPublicSlug(slug)) return Response.json({ error: "Identificador da loja inválido" }, { status: 400 });
@@ -28,6 +35,7 @@ export default async function(req: Request): Promise<Response> {
     }
     if (!profile) return Response.json({ error: "Loja não encontrada" }, { status: 404 });
     const orgId = profile.organization_id;
+    if(!await hasActivePublicTenant(base44.asServiceRole.entities,orgId))return Response.json({error:"Loja indisponível."},{status:404});
     const channels=effectiveChannels(profile);
     const type=["food","retail","services"].includes(profile.business_vertical)?profile.business_vertical:"food";
     const serviceMode=type==="services";
@@ -104,7 +112,7 @@ export default async function(req: Request): Promise<Response> {
         delivery_zones_configured: zoneMode,
         delivery_zones: (zoneMode?(zonesResult.items||[]):[]).filter(z=>z.active!==false).sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0)||String(a.name).localeCompare(String(b.name),"pt-BR")).map(z=>({id:z.id,name:z.name,city:z.city||"",fee:Number(z.fee||0),estimated_minutes:Number(z.estimated_minutes||30)})),
       },
-      categories: (categoriesResult.items || []).filter(isCategoryOpen),
+      categories: (categoriesResult.items || []).filter(isCategoryOpen).map(publicCategory),
       products: (productsResult.items || []).filter(p=>(serviceMode?p.item_kind==="service":p.item_kind!=="service")&&(!p.category_id||(categoriesResult.items||[]).some(c=>c.id===p.category_id&&isCategoryOpen(c)))).map((p) => ({
         id: p.id, name: p.name, description: p.description, price: p.price,
         item_kind:p.item_kind||"product",service_duration_minutes:Number(p.service_duration_minutes||30),
@@ -121,7 +129,7 @@ export default async function(req: Request): Promise<Response> {
           .map((o) => ({ id: o.id, name: o.name, price: o.price, sort_order: o.sort_order || 0 })),
       })),
     });
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    return Response.json({ error: "Não foi possível carregar o catálogo." }, { status: 503 });
   }
 }
