@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { ArrowLeft, CalendarClock, RefreshCw, Search, SlidersHorizontal, UtensilsCrossed, X } from "lucide-react";
 import OrderCard from "./OrderCard";
+import {normalizeOrderPage,collectOrderPages} from "./orderPageModel.mjs";
 import {useTenantPermissions} from "@/components/delivery/users/useTenantPermissions.js";
 import { STATUS_META, asArray, deriveOrderAverages, filterBoardOrders, moneyBR, normalizeNative, normalizePos, orderDateTime } from "./orderBoardModel.mjs";
 
@@ -37,14 +38,13 @@ function useSourceOrders(organizationId, source) {
   const names = { native:"NativeOrder", pos:"PosSale" };
   return useInfiniteQuery({
     queryKey:["order-board",organizationId,source], enabled:Boolean(organizationId),
-    initialPageParam: undefined,
+    initialPageParam: 0,
     queryFn: async ({pageParam}) => {
       const filter = { organization_id:organizationId };
-      const options = { sort:"-created_date", limit:LIMIT, ...(pageParam ? {cursor:pageParam}:{}) };
-      const response = await base44.entities[names[source]].filter(filter,options);
-      return Array.isArray(response) ? { items:response, has_more:false } : { items:asArray(response), has_more:Boolean(response?.has_more), next_cursor:response?.next_cursor };
+      const response = await base44.entities[names[source]].filter(filter,"-created_date",LIMIT,pageParam);
+      return normalizeOrderPage(response,organizationId,pageParam,LIMIT);
     },
-    getNextPageParam:last=>last.has_more && last.next_cursor ? last.next_cursor : undefined,
+    getNextPageParam:(last,pages)=>collectOrderPages(pages).overlap?undefined:last.nextOffset,
     staleTime:12000, refetchInterval:20000, refetchOnWindowFocus:true, retry:1,
   });
 }
@@ -103,16 +103,14 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
     }, staleTime:60000,
   });
 
-  const allRows = useMemo(()=>{
-    const n=(native.data?.pages||[]).flatMap(page=>page.items||[]).map(normalizeNative);
-    const p=(pos.data?.pages||[]).flatMap(page=>page.items||[]).map(normalizePos).filter(Boolean);
-    return [...n,...p];
-  },[native.data,pos.data]);
+  const loaded = useMemo(()=>({native:collectOrderPages(native.data?.pages),pos:collectOrderPages(pos.data?.pages)}),[native.data,pos.data]);
+  const pageOverlap=loaded.native.overlap||loaded.pos.overlap;
+  const allRows = useMemo(()=>[...loaded.native.items.map(normalizeNative),...loaded.pos.items.map(normalizePos).filter(Boolean)],[loaded]);
   const scope = useMemo(()=>filterBoardOrders(allRows,{period,view:"all",source,type,search:search.trim(),table:tableFilter,day:now}),[allRows,period,source,type,search,tableFilter,now]);
   const counts = useMemo(()=>Object.fromEntries(Object.keys(STATUS_META).map(status=>[status,scope.filter(row=>(row.status==="completed"&&row.type==="table"?"table_completed":row.status)===status).length])),[scope]);
   const activeRows = useMemo(()=>scope.filter(row=>["received","preparing","ready"].includes(row.status)),[scope]);
   const groups = viewColumns[view]||viewColumns.active;
-  const averages = useMemo(()=>deriveOrderAverages(allRows),[allRows]);
+  const averages = useMemo(()=>deriveOrderAverages(scope),[scope]);
   const estimatedDeliveryMax = Number(String(settings.data?.estimated_delivery_time || "").match(/\d+/g)?.slice(-1)[0] || 0);
   const possibleLate = estimatedDeliveryMax > 0 ? scope.filter(row => row.source === "native" && row.type === "delivery" && ["received","preparing","ready","out_for_delivery"].includes(row.status) && Number.isFinite(new Date(row.time).getTime()) && (now.getTime() - new Date(row.time).getTime()) > estimatedDeliveryMax * 60000).length : null;
   const {permissions}=useTenantPermissions(organizationId,currentUser);
@@ -213,6 +211,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
     }
   };
   const loadMore=()=>Promise.all(queries.filter(q=>q.hasNextPage).map(q=>q.fetchNextPage()));
+  const refresh=()=>Promise.all([native.refetch(),pos.refetch(),settings.refetch()]);
   const instagramHandle=String(settings.data?.instagram_handle||"").replace(/^@/,"").trim();
   const instagramUrl=/^[a-zA-Z0-9._]{1,30}$/.test(instagramHandle)?"https://instagram.com/"+instagramHandle:null;
 
@@ -254,6 +253,7 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
       </div>
       {showAdvanced && <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2"><label className="text-xs font-semibold text-slate-300">Origem</label><select value={source} onChange={e=>setSource(e.target.value)} className="min-w-[170px] flex-1 rounded-lg border border-[#343c50] bg-[#0e121b] px-2 py-2 text-xs text-slate-100 sm:flex-none">{sources.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></div>}
     </div>
+    {(hasMore||pageOverlap)&&<p role="status" className="mb-3 rounded-lg border border-amber-400/25 p-3 text-xs text-amber-200">{pageOverlap?"A consulta mudou durante a paginação. Os pedidos repetidos foram removidos; atualize para conferir o resultado.":"Contagens e médias consideram somente os pedidos carregados. Use Exibir mais pedidos para ampliar."}{pageOverlap&&<button onClick={refresh} className="ml-2 underline">Atualizar consulta</button>}</p>}
     {partialFailure.length>0&&<p role="alert" className="mb-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">Não foi possível consultar todas as origens ({partialFailure.join(", ")}). Os resultados podem estar incompletos.</p>}
     {!canOperate&&!canPay&&!canCancel&&<p className="mb-3 rounded-lg border border-white/10 bg-white/[0.04] p-2.5 text-xs text-slate-300">Seu perfil tem acesso de consulta. Somente pessoas autorizadas podem alterar status, pagamentos e cancelamentos.</p>}
     {isLoading ? <div className="flex min-h-44 items-center justify-center text-sm text-slate-400"><RefreshCw className="mr-2 h-4 w-4 animate-spin"/>Carregando pedidos...</div> :

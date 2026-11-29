@@ -1,5 +1,5 @@
 // Faturê: only confirmed native receipts.
-export function moneyCents(value){if(value==null||value==="")throw Error("Valor financeiro ausente.");const n=Number(value),c=Math.round(n*100);if(!Number.isFinite(n)||n<0||!Number.isSafeInteger(c))throw Error("Valor financeiro inválido.");return c;}
+export function moneyCents(value){if(value==null||value===""||typeof value==="boolean"||(typeof value==="string"&&!value.trim()))throw Error("Valor financeiro ausente.");const n=Number(value),c=Math.round(n*100);if(!Number.isFinite(n)||n<0||!Number.isSafeInteger(c))throw Error("Valor financeiro inválido.");return c;}
 
 export function paymentCode(value){return ({dinheiro:"01",pix:"17","cartão de crédito":"03","cartão de débito":"04","cartão":"card_unspecified"})[String(value||"").trim().toLocaleLowerCase("pt-BR")]||"unknown";}
 

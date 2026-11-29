@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { Layers3, Package, ListPlus, PauseCircle, Boxes, FlaskConical, RefreshCw, ChevronRight, AlertTriangle, CheckCircle2, ArrowRight } from "lucide-react";
+import { Layers3, Package, ListPlus, PauseCircle, Boxes, FlaskConical, RefreshCw, AlertTriangle, CheckCircle2, ArrowRight } from "lucide-react";
 import CatalogGroups from "./CatalogGroups";
 import CatalogItems from "./CatalogItems";
 import CatalogPauses from "./CatalogPauses";
@@ -123,12 +123,7 @@ function CatalogContent({selectedOrganization,currentUser,workspace="catalog",on
         <item.icon className="h-4 w-4"/>{item.label}
       </button>)}
     </nav>
-    {!isStock&&<div className="flex flex-wrap items-center gap-1 text-[11px] font-medium text-slate-500">
-      <button onClick={()=>setTab("groups")} className={tab==="groups"?"text-cyan-300":"hover:text-white"}>1. Grupos</button><ChevronRight className="h-3 w-3"/>
-      <button onClick={()=>setTab("items")} className={tab==="items"?"text-cyan-300":"hover:text-white"}>2. Itens</button><ChevronRight className="h-3 w-3"/>
-      <button onClick={()=>setTab("complements")} className={tab==="complements"?"text-cyan-300":"hover:text-white"}>3. Complementos</button>
-      <span className="ml-auto text-slate-600">{productCount} item(ns) cadastrados</span>
-    </div>}
+    {!isStock&&<p className="text-right text-[11px] text-slate-500">{productCount} item(ns) cadastrados</p>}
     {canEdit===false&&<p className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-xs text-amber-200">Acesso de consulta. Somente administradores podem cadastrar, pausar ou movimentar estoque.</p>}
     {!loading&&<div className="min-w-0">
       {tab==="groups"&&<CatalogGroups organizationId={org} groups={categoryRows} products={productRows} canEdit={canEdit} onPause={onPause} onOpenItems={onOpenItems} onRefresh={refresh}/>}

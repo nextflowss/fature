@@ -20,7 +20,7 @@ const ProductsPanel = lazy(() => import("@/components/delivery/ProductsPanel"));
 const StorePanel = lazy(() => import("@/components/delivery/StorePanel"));
 const NexPanel = lazy(() => import("@/components/delivery/nex/NexPanel"));
 const ServiceRequestsPanel = lazy(() => import("@/components/delivery/store/ServiceRequestsPanel"));
-const sectionModules={orders:()=>import("@/components/delivery/OrdersWorkspace"),pos:()=>import("@/components/delivery/PosPanel"),pos_report:()=>import("@/components/delivery/PosReportPanel"),products:()=>import("@/components/delivery/ProductsPanel"),store:()=>import("@/components/delivery/StorePanel"),nex:()=>import("@/components/delivery/nex/NexPanel"),appointments:()=>import("@/components/delivery/store/ServiceRequestsPanel")};
+const sectionModules={orders:()=>import("@/components/delivery/OrdersWorkspace"),pos:()=>import("@/components/delivery/PosPanel"),pos_report:()=>import("@/components/delivery/PosReportPanel"),products:()=>import("@/components/delivery/ProductsPanel"),stock:()=>import("@/components/delivery/ProductsPanel"),store:()=>import("@/components/delivery/StorePanel"),nex:()=>import("@/components/delivery/nex/NexPanel"),appointments:()=>import("@/components/delivery/store/ServiceRequestsPanel")};
 const EMPTY_DATA=Object.freeze({receipts:[],payables:[]});
 const money = new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"});
 const dateKeyFormatter = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Fortaleza",year:"numeric",month:"2-digit",day:"2-digit"});
@@ -155,6 +155,8 @@ export default function Dashboard(){
   const [selectedReceipt,setSelectedReceipt]=useState(null);
   const [activeOrganization,setActiveOrganization]=useState("");
   const navWarmTimer=useRef(null);
+  const posExitGuardRef=useRef(null);
+  const canLeavePos=()=>section!=="pos"||!posExitGuardRef.current||posExitGuardRef.current();
   const {logout,user:authenticatedUser}=useAuth();
   const accessQuery = useQuery({
     queryKey: ["delivery-access", authenticatedUser?.id, authenticatedUser?.organization_id],
@@ -185,7 +187,7 @@ export default function Dashboard(){
   // operating pages that require an existing store. Legacy stores are kept.
   useEffect(()=>{
     if(!selectedOrganization||storeProfileQuery.isLoading||storeProfileQuery.isError)return;
-    if(!storeProfileQuery.data&&section!=="store")setSection("store");
+    if(!storeProfileQuery.data&&section!=="store"&&section!=="pos")setSection("store");
   },[selectedOrganization,storeProfileQuery.isLoading,storeProfileQuery.isError,storeProfileQuery.data,section]);
   const planAccess=useQuery({
     queryKey:["fature-plan-access",selectedOrganization,currentUser?.email],enabled:Boolean(selectedOrganization&&currentUser?.email),
@@ -209,10 +211,10 @@ export default function Dashboard(){
     return allowed;
   },[vertical,agentActive]);
 
-  useEffect(()=>{if(!navItems.some(item=>item.id===section))setSection("overview");},[navItems,section]);
+  useEffect(()=>{if(!navItems.some(item=>item.id===section)&&canLeavePos())setSection("overview");},[navItems,section]);
   const dataKey=sectionDataKey(selectedOrganization,section);
   const dataQuery=useQuery({
-    queryKey:dataKey,enabled:!!selectedOrganization&&needsCoreData(section)&&!accessQuery.isLoading,
+    queryKey:dataKey,enabled:!!selectedOrganization&&needsCoreData(section)&&!accessQuery.isLoading&&Boolean(currentUser?.id),
     queryFn:()=>loadNativeData(base44.entities,selectedOrganization,section==="finance"),
     staleTime:30000,gcTime:900000,retry:1,refetchOnMount:"always",refetchOnReconnect:true,
   });
@@ -235,7 +237,8 @@ export default function Dashboard(){
   },[selectedOrganization,section]);
   useEffect(()=>()=>window.clearTimeout(navWarmTimer.current),[]);
   const changeOrganization=id=>{
-    if(currentUser?.role!=="admin")return;
+    if(currentUser?.role!=="admin"||id===selectedOrganization||!canLeavePos())return;
+    window.clearTimeout(navWarmTimer.current);
     setSelectedReceipt(null);setPayableEditingId(null);setPayableEditForm(null);setPayableDeleteTarget(null);setPayableRefundTarget(null);setPayableFormOpen(false);
     setPayableForm({description:"",category:"Despesa fixa",supplier:"",amount:"",due_date:defaultDate,recurrence:"monthly",notes:""});
     setActiveOrganization(id);
@@ -243,7 +246,7 @@ export default function Dashboard(){
   const savePayable = async (event) => {
     event.preventDefault();
     const amount = Number(String(payableForm.amount).replace(",", "."));
-    if (!selectedOrganization || !payableForm.description.trim() || !Number.isFinite(amount) || amount <= 0 || !payableForm.due_date) {
+    if (currentUser?.role!=="admin" || !selectedOrganization || !payableForm.description.trim() || !Number.isFinite(amount) || amount <= 0 || !payableForm.due_date) {
       toast.error("Preencha descrição, valor e vencimento.");
       return;
     }
@@ -266,7 +269,7 @@ export default function Dashboard(){
   };
 
   const togglePayablePaid = async (row, forceRefund = false) => {
-    if (payableUpdatingIds.has(row.id)) return;
+    if (currentUser?.role!=="admin" || row.organization_id!==selectedOrganization || payableUpdatingIds.has(row.id)) return;
     const paid = row.status === "paid";
     if (paid && !forceRefund) {
       setPayableRefundTarget(row);
@@ -303,6 +306,7 @@ export default function Dashboard(){
   };
 
   const startPayableEdit = (row) => {
+    if(currentUser?.role!=="admin" || row.organization_id!==selectedOrganization)return;
     if (row.status === "paid") {
       setPayableRefundTarget(row);
       return;
@@ -321,6 +325,7 @@ export default function Dashboard(){
   };
 
   const deletePayableOccurrence = async (row) => {
+    if(currentUser?.role!=="admin" || row.organization_id!==selectedOrganization)return;
     if (row.status === "paid") {
       toast.info("Estorne o pagamento antes de excluir este lançamento.");
       return;
@@ -342,7 +347,7 @@ export default function Dashboard(){
   };
 
   const savePayableEdit = async (row) => {
-    if (!payableEditForm) return;
+    if (currentUser?.role!=="admin" || row.organization_id!==selectedOrganization || !payableEditForm) return;
     const amount = Number(String(payableEditForm.amount).replace(",", "."));
     if (!payableEditForm.description.trim() || !Number.isFinite(amount) || amount <= 0 || !payableEditForm.due_date) {
       toast.error("Preencha descrição, valor e vencimento.");
@@ -377,7 +382,7 @@ export default function Dashboard(){
   };
 
   useEffect(() => {
-    if (section !== "finance" || !dataQuery.isSuccess || !selectedOrganization || !data.payables?.length) return;
+    if (currentUser?.role!=="admin" || section !== "finance" || !dataQuery.isSuccess || !selectedOrganization || !data.payables?.length) return;
     const currentMonth = defaultDate.slice(0, 7);
     const recurring = new Map();
     data.payables.filter((row) => row.recurrence === "monthly" && row.series_key).forEach((row) => {
@@ -390,7 +395,7 @@ export default function Dashboard(){
       const due = `${currentMonth}-${String(day).padStart(2, "0")}`;
       return base44.entities.Payable.create({ ...Object.fromEntries(Object.entries(row).filter(([key]) => !["id","created_date","updated_date","created_by_id","is_sample","paid_at"].includes(key))), due_date: due, competence_month: currentMonth, occurrence_key: `${row.series_key}:${currentMonth}`, status: "pending" });
     })).then(() => queryClientInstance.invalidateQueries({ queryKey: ["flowcontrol-data", selectedOrganization] })).catch((error) => console.warn("Não foi possível gerar recorrência mensal", error));
-  }, [section, dataQuery.isSuccess, selectedOrganization, data.payables, defaultDate]);
+  }, [section, dataQuery.isSuccess, selectedOrganization, data.payables, defaultDate, currentUser?.role]);
 
 
   const periodControls=<><select aria-label="Período dos recebimentos" value={financialPeriod} onChange={e=>setFinancialPeriod(e.target.value)} className="rounded-xl border border-white/10 bg-[#151922] px-3 py-2 text-sm">{productPeriodOptions.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select><DateRangeFields period={financialPeriod} start={financialStart} end={financialEnd} onStart={setFinancialStart} onEnd={setFinancialEnd}/></>;
@@ -406,9 +411,9 @@ export default function Dashboard(){
   const sections = {
     overview:renderOverview,
     orders: () => <OrdersWorkspace key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} onOpenPos={()=>navigateFromMenu("pos")}/>,
-    pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser}/>,
+    pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} exitGuardRef={posExitGuardRef}/>,
     pos_report: () => <PosReportPanel key={selectedOrganization} selectedOrganization={selectedOrganization}/>,
-    finance: () => <FinancePanel key={selectedOrganization} {...{periodControls,periodReceipts,summary,paidPayableRows,pendingPayableRows,paidPayableTotal,pendingPayableTotal,payablesOpen,setPayablesOpen,payableFormOpen,setPayableFormOpen,payableForm,setPayableForm,savePayable,payableRows,formatInputDate,startPayableEdit,payableUpdatingIds,togglePayablePaid,MetricCard,Empty,money,safeDate}} onReceipt={setSelectedReceipt}/>,
+    finance: () => <FinancePanel key={selectedOrganization} canWritePayables={currentUser?.role==="admin"} {...{periodControls,periodReceipts,summary,paidPayableRows,pendingPayableRows,paidPayableTotal,pendingPayableTotal,payablesOpen,setPayablesOpen,payableFormOpen,setPayableFormOpen,payableForm,setPayableForm,savePayable,payableRows,formatInputDate,startPayableEdit,payableUpdatingIds,togglePayablePaid,MetricCard,Empty,money,safeDate}} onReceipt={setSelectedReceipt}/>,
     products: () => <ProductsPanel key={"catalog:"+selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} onOpenStock={()=>navigateFromMenu("stock")}/>,
     stock: () => <ProductsPanel key={"stock:"+selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} workspace="stock"/>,
     appointments: () => <ServiceRequestsPanel organizationId={selectedOrganization} currentUser={currentUser} key={selectedOrganization}/>,
@@ -427,6 +432,7 @@ export default function Dashboard(){
   };
   const navigateFromMenu=id=>{
     if(!navItems.some(item=>item.id===id))return;
+    if (id !== section && !canLeavePos()) return;
     window.clearTimeout(navWarmTimer.current);
     const toggle=document.getElementById("next-delivery-mobile-menu");
     if(toggle instanceof HTMLInputElement)toggle.checked=false;
@@ -454,7 +460,7 @@ export default function Dashboard(){
             <div className="flex items-center gap-2 text-xs"><span className={`h-2 w-2 rounded-full ${storeProfileQuery.data ? "bg-emerald-300" : "bg-amber-300"}`} /><span className="text-slate-400">{storeProfileQuery.data ? "Operação própria" : "Configure sua empresa"}</span></div>
             {currentUser?.email && <p className="mt-2 truncate text-[11px] text-slate-600">{currentUser.email}</p>}
           </div>
-          <button onClick={() => logout(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-rose-400/20 hover:bg-rose-400/10 hover:text-rose-200">
+          <button onClick={() => { if(canLeavePos()) logout(true); }} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-rose-400/20 hover:bg-rose-400/10 hover:text-rose-200">
             <LogOut className="h-4 w-4" /> Sair da conta
           </button>
         </div>
