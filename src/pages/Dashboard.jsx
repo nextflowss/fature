@@ -431,6 +431,7 @@ export default function Dashboard() {
   const [section, setSection] = useState("overview");
   const [ordersLegacyVisible, setOrdersLegacyVisible] = useState(false);
   const navWarmTimer = useRef(null);
+  const posExitGuardRef = useRef(null);
   const [analyticsTab, setAnalyticsTab] = useState("products");
   const [analyticsData, setAnalyticsData] = useState({ products: null, customers: null, decisions: null });
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
@@ -1765,7 +1766,7 @@ export default function Dashboard() {
     orders: () => <OrdersWorkspace key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} renderExternalOrders={renderOrders} onExternalVisibleChange={setOrdersLegacyVisible} externalLoading={dataQuery.isLoading && !dataQuery.data} externalError={dataQuery.isError && !dataQuery.data} onOpenPos={() => setSection("pos")} />,
     native_orders: () => <NativeOrdersPanel selectedOrganization={selectedOrganization} currentUser={currentUser} />,
     kitchen: () => <KitchenPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
-    pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} />,
+    pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} exitGuardRef={posExitGuardRef} />,
     pos_report: () => <PosReportPanel selectedOrganization={selectedOrganization} />,
     finance: renderFinance,
     goals: renderGoals,
@@ -1804,7 +1805,9 @@ export default function Dashboard() {
     }, 260);
   };
 
+  const canLeavePos = () => section !== "pos" || !posExitGuardRef.current || posExitGuardRef.current();
   const navigateFromMenu = (id) => {
+    if (id !== section && !canLeavePos()) return;
     window.clearTimeout(navWarmTimer.current);
     const toggle = document.getElementById("next-delivery-mobile-menu");
     if (toggle instanceof HTMLInputElement) toggle.checked = false;
@@ -1834,7 +1837,7 @@ export default function Dashboard() {
             <div className="flex items-center gap-2 text-xs"><span className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-300" : "bg-amber-300"}`} /><span className="text-slate-400">{connected ? "InstaDelivery conectado" : "Aguardando configuração"}</span></div>
             {currentUser?.email && <p className="mt-2 truncate text-[11px] text-slate-600">{currentUser.email}</p>}
           </div>
-          <button onClick={() => logout(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-rose-400/20 hover:bg-rose-400/10 hover:text-rose-200">
+          <button onClick={() => { if (canLeavePos()) logout(true); }} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-rose-400/20 hover:bg-rose-400/10 hover:text-rose-200">
             <LogOut className="h-4 w-4" /> Sair da conta
           </button>
         </div>
@@ -1850,7 +1853,7 @@ export default function Dashboard() {
             </div>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <QuickNavSearch items={navItems} currentSection={section} onNavigate={navigateFromMenu} userKey={`${selectedOrganization}:${currentUser?.email || "account"}`} />
-              {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="hidden max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:block sm:max-w-[220px]">
+              {currentUser?.role === "admin" && availableTenants.length > 0 && <select aria-label="Empresa em suporte" value={selectedOrganization} onChange={(event) => { if (canLeavePos()) setActiveOrganization(event.target.value); }} className="hidden max-w-[150px] rounded-xl border border-fuchsia-400/20 bg-black px-2.5 py-2 text-xs font-semibold text-fuchsia-200 outline-none sm:block sm:max-w-[220px]">
                 {availableTenants.map((tenant) => <option key={tenant.organization_id} value={tenant.organization_id}>{tenant.name}</option>)}
               </select>}
               <button onClick={() => {
@@ -1872,7 +1875,7 @@ export default function Dashboard() {
               </button>
             </div>
             {currentUser?.role === "admin" && availableTenants.length > 0 && <div className="w-full sm:hidden">
-              <select aria-label="Empresa em suporte (celular)" value={selectedOrganization} onChange={(event) => setActiveOrganization(event.target.value)} className="h-10 w-full min-w-0 rounded-lg border border-fuchsia-400/20 bg-black px-3 text-sm font-semibold text-fuchsia-200 outline-none">
+              <select aria-label="Empresa em suporte (celular)" value={selectedOrganization} onChange={(event) => { if (canLeavePos()) setActiveOrganization(event.target.value); }} className="h-10 w-full min-w-0 rounded-lg border border-fuchsia-400/20 bg-black px-3 text-sm font-semibold text-fuchsia-200 outline-none">
                 {availableTenants.map((tenant) => <option key={tenant.organization_id} value={tenant.organization_id}>{tenant.name}</option>)}
               </select>
             </div>}

@@ -13,7 +13,7 @@ import PosPendingSales from "@/components/delivery/pos/PosPendingSales";
 import NativeTableOrders from "@/components/delivery/pos/NativeTableOrders";
 import {useTenantPermissions} from "@/components/delivery/users/useTenantPermissions.js";
 import { isGroupVisible, isProductAvailable, isComplementActive, isOptionActive } from "@/components/delivery/catalog/catalogModel.mjs";
-import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents, scopeCustomerForMode } from "@/components/delivery/pos/posModel.mjs";
+import { addItem, createDraft, itemSignature, isSentLineEditable, money, pricePreview, validateCustomer, validatePayment, cleanPhone, cents, scopeCustomerForMode, hasUnsavedPosDraft, draftForNewTable } from "@/components/delivery/pos/posModel.mjs";
 
 const asArray = response=>Array.isArray(response)?response:(response?.items||[]);
 const errorMessage = error=>error?.response?.data?.error||error?.message||"Não foi possível completar a operação.";
@@ -40,7 +40,7 @@ const itemForCart = entry => {
   return {...line,line_key:itemSignature(line)};
 };
 
-export default function PosPanel({selectedOrganization,currentUser}) {
+export default function PosPanel({selectedOrganization,currentUser,exitGuardRef}) {
   const cache=useQueryClient();
   const [drafts,setDrafts]=useState(()=>[createDraft(1),createDraft(2)]);
   const [activeId,setActiveId]=useState(1);
@@ -56,6 +56,26 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   const [tableQuickSearch,setTableQuickSearch]=useState("");
   const lock=useRef(false);
   const draft=drafts.find(d=>d.id===activeId)||drafts[0];
+  const operationInProgress=()=>lock.current||busy||customerBusy||couponBusy;
+  useEffect(()=>{
+    const dirty=drafts.some(hasUnsavedPosDraft);
+    const working=busy||customerBusy||couponBusy;
+    const canLeave=()=>{
+      if(lock.current||working){toast.info("Aguarde a operação do PDV terminar.");return false;}
+      return !dirty||window.confirm("Existem alterações não salvas no PDV. Sair e descartar essas alterações?");
+    };
+    if(exitGuardRef)exitGuardRef.current=canLeave;
+    const beforeUnload=event=>{
+      if(!dirty&&!working&&!lock.current)return;
+      event.preventDefault();
+      event.returnValue="";
+    };
+    if(dirty||working)window.addEventListener("beforeunload",beforeUnload);
+    return ()=>{
+      if(exitGuardRef?.current===canLeave)exitGuardRef.current=null;
+      window.removeEventListener("beforeunload",beforeUnload);
+    };
+  },[drafts,busy,customerBusy,couponBusy,exitGuardRef]);
   const {permissions}=useTenantPermissions(selectedOrganization,currentUser);
   const canOperate=permissions.can_operate_pos===true;
   const update=(transform)=>setDrafts(prev=>prev.map(d=>d.id===activeId?transform(d):d));
@@ -110,12 +130,13 @@ export default function PosPanel({selectedOrganization,currentUser}) {
   });
   const itemOptions = useMemo(()=>options.map(group=>({...group,options:(group.options||[]).filter(isOptionActive)})),[options]);
 
-  const newTab=()=>{const id=nextId;setNextId(n=>n+1);setDrafts(d=>[...d,createDraft(id)]);setActiveId(id);setPendingSale(null);setSearch("");setCategory("all");};
-  const selectTab=id=>{setActiveId(id);setPendingSale(null);};
+  const newTab=()=>{if(operationInProgress())return;const id=nextId;setNextId(n=>n+1);setDrafts(d=>[...d,createDraft(id)]);setActiveId(id);setPendingSale(null);setSearch("");setCategory("all");};
+  const selectTab=id=>{if(operationInProgress())return;setActiveId(id);setPendingSale(null);};
   const closeTab=id=>{
+    if(operationInProgress())return;
     if(drafts.length===1){toast.info("Mantenha ao menos um pedido aberto.");return;}
     const item=drafts.find(d=>d.id===id);
-    if((item?.items?.length||0)>0&&!window.confirm("Fechar esta aba? Os itens não salvos na tela serão descartados."))return;
+    if(hasUnsavedPosDraft(item)&&!window.confirm("Fechar esta aba? As alterações não salvas serão descartadas."))return;
     setDrafts(old=>old.filter(d=>d.id!==id));
     if(activeId===id)setActiveId(drafts.find(d=>d.id!==id)?.id||1);
   };
@@ -215,18 +236,27 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     finally{lock.current=false;setBusy(false);}
   };
   const chooseTable=table=>{
-    if(draft.items.length&&!draft.savedTable&&!window.confirm("Substituir o carrinho atual pela comanda selecionada?"))return;
-    update(d=>({...d,...fromSaved(table)}));
+    if(operationInProgress())return false;
+    if(draft.savedTable?.id===table.id)return true;
+    const alreadyOpen=drafts.find(d=>d.savedTable?.id===table.id);
+    if(alreadyOpen){selectTab(alreadyOpen.id);return true;}
+    if(hasUnsavedPosDraft(draft)&&!window.confirm("Abrir outra comanda e descartar as alterações não salvas desta aba?"))return false;
+    update(d=>({...createDraft(d.id),...fromSaved(table)}));
     setPendingSale(null);
+    return true;
   };
   const handleTableQuick=()=>{
+    if(operationInProgress())return;
     const q=tableQuickSearch.trim();
     if(!q)return;
     const label=/^mesa\s/i.test(q)?q:"Mesa "+q.padStart(2,"0");
     const selected=(tables.data||[]).find(table=>String(table.table_label||"").toLocaleLowerCase("pt-BR")===label.toLocaleLowerCase("pt-BR"));
-    if(selected){chooseTable(selected);setTableQuickSearch("");return;}
-    if(draft.items.length&&!draft.savedTable&&!window.confirm("Trocar para uma nova mesa? O carrinho atual será mantido."))return;
-    update(d=>({...d,mode:"table",savedTable:null,tableDirty:false,customer:{...d.customer,table_label:label}}));
+    if(selected){if(chooseTable(selected))setTableQuickSearch("");return;}
+    if(draft.savedTable&&hasUnsavedPosDraft(draft)&&!window.confirm("Abrir uma nova mesa e descartar as alterações não salvas desta comanda?"))return;
+    if(!draft.savedTable&&draft.items.length&&!window.confirm("Trocar para uma nova mesa? O carrinho atual será mantido."))return;
+    update(d=>draftForNewTable(d,label));
+    setPendingSale(null);
+    setTableQuickSearch("");
     toast.info("Mesa ainda não aberta. Use o botão Abrir mesa.");
   };
   // Save is idempotent within a given draft. Table saves use the server's updated_date CAS.
@@ -258,12 +288,15 @@ export default function PosPanel({selectedOrganization,currentUser}) {
     finally{lock.current=false;setBusy(false);}
   };
   const send=async()=>{
+    if(operationInProgress())return;
     let sale=draft.savedTable;
     if(!sale||draft.tableDirty||draft.mode!=="table"){
       sale=await save({silently:true});
       if(!sale)return;
     }
     if(!sale.kitchen_dispatch_pending){toast.info("Não há novos itens aguardando envio.");return;}
+    if(lock.current)return;
+    lock.current=true;
     try{
       setBusy(true);
       const res=await base44.functions.invoke("manageKitchen",{action:"dispatch",source:"pos",id:sale.id,organization_id:selectedOrganization,expected_status:"pending"});
@@ -275,7 +308,7 @@ export default function PosPanel({selectedOrganization,currentUser}) {
       await tables.refetch();
       cache.invalidateQueries({queryKey:["order-board",selectedOrganization]});
     }catch(e){toast.error(errorMessage(e));}
-    finally{setBusy(false);}
+    finally{lock.current=false;setBusy(false);}
   };
   const finalize=async(confirmed)=>{
     if(lock.current)return;

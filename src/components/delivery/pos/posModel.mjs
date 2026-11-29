@@ -104,3 +104,25 @@ export function isSentLineEditable(item, batches = []) {
   const signature = String(item.line_key || itemSignature(item));
   return !batches.some(b => (b.items || []).some(sent => String(sent.line_key || sent.product_id) === signature));
 }
+
+/** Local work not yet recorded by the server. Do not persist customer data in browser storage. */
+export function hasUnsavedPosDraft(draft) {
+  if (!draft) return false;
+  const hasPaymentDraft = Boolean(String(draft.cash_received ?? "").trim()) ||
+    Boolean(draft.payment_parts?.length);
+  if (draft.savedTable) {
+    return Boolean(draft.tableDirty || hasPaymentDraft ||
+      (draft.payment_method && draft.payment_method !== (draft.savedTable.payment_method || "Dinheiro")));
+  }
+  return Boolean(draft.items?.length || hasPaymentDraft || draft.saleRequestId ||
+    [draft.notes, draft.discount, draft.extra_fee, draft.coupon_code, draft.coupon_discount]
+      .some(value => Boolean(value)) ||
+    Object.values(draft.customer || {}).some(value => typeof value === "string" && value.trim() !== ""));
+}
+
+/** A new table must never inherit items or the request ID of a previously opened table. */
+export function draftForNewTable(draft, label) {
+  const base = draft.savedTable ? createDraft(draft.id) : draft;
+  return { ...base, mode: "table", savedTable: null, tableDirty: false,
+    customer: { ...base.customer, table_label: label } };
+}
