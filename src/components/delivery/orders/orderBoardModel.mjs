@@ -1,4 +1,4 @@
-// Pure adaptation for unified Orders board. Never mutate imported orders.
+// Pure adaptation for unified Orders board. Native orders and POS only.
 export const STATUS_META = Object.freeze({
   received: { label: "RECEBIDOS", title: "Recebido", tint: "bg-[#fff0a3]", card: "bg-[#fff8d9]", empty: "Nenhum pedido recebido" },
   preparing: { label: "ACEITOS", title: "Aceito / em preparo", tint: "bg-[#9faefd]", card: "bg-[#eef1ff]", empty: "Nenhum pedido aceito" },
@@ -10,8 +10,6 @@ export const STATUS_META = Object.freeze({
   unknown: { label: "NÃO MAPEADOS", title: "Status não confirmado", tint: "bg-[#e2e8f0]", card: "bg-[#f1f5f9]", empty: "Nenhum pedido sem status" },
 });
 export const moneyBR = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value || 0));
-const externalPaymentCodes = { "01":"Dinheiro", "03":"Cartão de crédito", "04":"Cartão de débito", "10":"Vale alimentação", "11":"Vale refeição", "17":"Pix", "18":"Transferência" };
-const externalPaymentLabel = code => { const raw = String(code || "").trim(); return externalPaymentCodes[raw.padStart(2,"0")] || raw; };
 export const asArray = (result) => Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
 /** @param {any} v @param {any} [fallback] */
 const value = (v, fallback = "") => (v === null || v === undefined || v === "") ? fallback : v;
@@ -48,7 +46,7 @@ export function normalizeNative(order) {
   const status = Object.prototype.hasOwnProperty.call(STATUS_META, order.status) ? order.status : "unknown";
   const address = [order.address_street, order.address_number, order.address_district].filter(Boolean).join(", ");
   return {
-    key: "native:" + order.id, id: String(order.id), source: "native", sourceLabel: "Cardápio Next",
+    key: "native:" + order.id, id: String(order.id), source: "native", sourceLabel: "Pedidos próprios",
     status, rawStatus: order.status, number: String(order.id).slice(-6).toUpperCase(),
     ticketNumber: Number.isSafeInteger(order.ticket_number) && order.ticket_number>0 ? order.ticket_number : null,
     type: order.fulfillment_type === "table" ? "table" : order.fulfillment_type === "delivery" ? "delivery" : "pickup",
@@ -78,7 +76,7 @@ export function normalizePos(sale) {
   else if (sale.status === "completed") status = "completed";
   else status = "unknown";
   return {
-    key: "pos:" + sale.id, id: String(sale.id), source: "pos", sourceLabel: "PDV Next",
+    key: "pos:" + sale.id, id: String(sale.id), source: "pos", sourceLabel: "PDV / Mesas",
     status, number: String(sale.id).slice(-6).toUpperCase(),
     type: sale.sale_type === "table" ? "table" : (["delivery","pickup","counter"].includes(sale.fulfillment_type) ? sale.fulfillment_type : "counter"), table: String(value(sale.table_label)),
     customer: String(value(sale.customer_name, sale.table_label || "Balcão Express")), phone: String(value(sale.customer_phone)),
@@ -89,37 +87,6 @@ export function normalizePos(sale) {
     address: [sale.address_street,sale.address_number,sale.address_district].filter(Boolean).join(", "), district:String(value(sale.address_district)), notes:String(value(sale.notes)), operator:String(value(sale.operator_email)),
     items, batches, kitchenPending: sale.kitchen_dispatch_pending === true,
     editable:true, raw: sale,
-  };
-}
-const externalType = order => {
-  const raw = order.raw_last_payload || {};
-  const t = raw._fulfillment_type;
-  if (["delivery","pickup","counter_express","table"].includes(t)) return t === "counter_express" ? "counter" : t;
-  if (raw.mesa || raw.numero_mesa || raw.comanda) return "table";
-  if (raw.logradouro_destinatario || raw.bairro_destinatario || number(order.delivery_fee) > 0) return "delivery";
-  if (number(order.origin) === 2 && /balc[aã]o express/i.test(String(order.customer_name || ""))) return "counter";
-  if (number(order.origin) === 1 || number(order.origin) === 2) return "pickup";
-  return "unknown";
-};
-export function normalizeInsta(order) {
-  // Status codes 1..4 are confirmed in the current Next Delivery importer. 3 means ready, NOT delivered.
-  const known = { 1:"received", 2:"preparing", 3:"ready", 4:"cancelled" };
-  const status = known[number(order.status)] || "unknown";
-  const raw = order.raw_last_payload || {};
-  const address = [raw.logradouro_destinatario || raw.endereco_destinatario, raw.numero_destinatario, raw.bairro_destinatario].filter(Boolean).join(", ");
-  return {
-    key: "insta:" + order.id, id: String(order.id), externalId:String(order.order_id), storeId:order.store_id,
-    source:"insta", sourceLabel: order.marketplace_id ? "Marketplace via InstaDelivery" : "InstaDelivery",
-    status, rawStatus: order.status_label || order.status, number:String(order.order_id || order.id),
-    type:externalType(order), table:String(value(raw.mesa,raw.numero_mesa)),
-    customer:String(value(order.customer_name,"Cliente não informado")), phone:String(value(order.customer_phone)),
-    time:value(order.sold_at,order.created_date), scheduled:value(order.scheduled_for),
-    total:number(order.sale_value), subtotal:number(order.sale_value) - number(order.delivery_fee) + number(order.discount_value) - number(order.surcharge_value),
-    deliveryFee:number(order.delivery_fee), discount:number(order.discount_value), extraFee:number(order.surcharge_value),
-    payment:Array.isArray(order.payment_methods) ? order.payment_methods.map(externalPaymentLabel).join(", ") : "",
-    paymentState:"unknown", address, district:String(value(raw.bairro_destinatario)),
-    notes:String(value(order.notes)), operator:String(value(raw.usuario)),
-    items:[], editable:false, raw:order,
   };
 }
 export const statusForColumn = (order) => order.status === "completed" && order.type === "table" ? "table_completed" : order.status;
@@ -136,7 +103,7 @@ export function filterBoardOrders(orders, filters = {}) {
     if (table && !String(order.table).toLowerCase().includes(String(table).toLowerCase())) return false;
     if (search) {
       const needle = String(search).toLocaleLowerCase("pt-BR");
-      const haystack = [order.number, order.externalId, order.customer, order.phone, order.table, order.address].join(" ").toLocaleLowerCase("pt-BR");
+      const haystack = [order.number, order.customer, order.phone, order.table, order.address].join(" ").toLocaleLowerCase("pt-BR");
       if (!haystack.includes(needle)) return false;
     }
     if (view === "active" && !["received","preparing","ready"].includes(order.status)) return false;

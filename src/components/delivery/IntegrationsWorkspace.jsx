@@ -1,15 +1,14 @@
 import {useState} from "react";
-import {Database, MessageCircle, PlugZap, ShieldCheck, Sparkles} from "lucide-react";
+import {MessageCircle, PlugZap, ShieldCheck, Sparkles} from "lucide-react";
 import NexOpenAIStatus from "./nex/NexOpenAIStatus";
 import NexWhatsAppPanel from "./nex/NexWhatsAppPanel";
 import {useTenantPermissions} from "./users/useTenantPermissions.js";
 
 /**
  * Integrações são independentes da personalidade do Nex.
- * Renderiza o fluxo legado do InstaDelivery sem alterar suas operações.
  */
-export default function IntegrationsWorkspace({organizationId,currentUser,renderInstaDelivery}){
-  const [activeTab,setActiveTab]=useState("instadelivery");
+export default function IntegrationsWorkspace({organizationId,currentUser}){
+  const [activeTab,setActiveTab]=useState("whatsapp");
   const {permissions,loading}=useTenantPermissions(organizationId,currentUser);
   const mayManageWhatsApp=permissions.can_edit_store===true;
 
@@ -23,11 +22,6 @@ export default function IntegrationsWorkspace({organizationId,currentUser,render
     </div>
 
     <nav aria-label="Serviços integrados" className="nd-tabs" role="tablist">
-      <button type="button" role="tab" id="integration-tab-instadelivery" aria-selected={activeTab==="instadelivery"}
-        aria-controls="integration-panel-instadelivery" onClick={()=>setActiveTab("instadelivery")}
-        className={"nd-tab "+(activeTab==="instadelivery"?"nd-tab--active":"")}>
-        <Database className="h-4 w-4 shrink-0"/>InstaDelivery
-      </button>
       <button type="button" role="tab" id="integration-tab-whatsapp" aria-selected={activeTab==="whatsapp"}
         aria-controls="integration-panel-whatsapp" onClick={()=>setActiveTab("whatsapp")}
         className={"nd-tab "+(activeTab==="whatsapp"?"nd-tab--active":"")}>
@@ -40,9 +34,7 @@ export default function IntegrationsWorkspace({organizationId,currentUser,render
       </button>
     </nav>
 
-    {activeTab==="instadelivery"?
-      <div role="tabpanel" id="integration-panel-instadelivery" aria-labelledby="integration-tab-instadelivery" className="min-w-0">{renderInstaDelivery()}</div>:
-      activeTab==="openai"?<div role="tabpanel" id="integration-panel-openai" aria-labelledby="integration-tab-openai" className="mx-auto max-w-3xl">
+    {activeTab==="openai"?<div role="tabpanel" id="integration-panel-openai" aria-labelledby="integration-tab-openai" className="mx-auto max-w-3xl">
         {loading?<p className="p-4 text-xs text-slate-400">Verificando acesso...</p>:
           mayManageWhatsApp?<NexOpenAIStatus organizationId={organizationId}/>:
           <p className="rounded-xl border border-amber-400/20 p-4 text-sm text-amber-200">Somente o responsável da empresa pode configurar o Nex IA.</p>}

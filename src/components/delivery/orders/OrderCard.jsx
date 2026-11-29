@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { base44 } from "@/api/base44Client";
 import { Check, ChevronDown, ChevronUp, ClipboardCopy, Clock3, Edit3, ExternalLink, MessageCircle, Printer, RefreshCw, ShoppingBag, XCircle } from "lucide-react";
-import { asArray, moneyBR, orderDateTime, orderTime } from "./orderBoardModel.mjs";
+import { moneyBR, orderDateTime, orderTime } from "./orderBoardModel.mjs";
 
 const BUTTON = "inline-flex min-h-8 items-center justify-center gap-1 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40";
 const typeName = { delivery:"DELIVERY", pickup:"RETIRADA", counter:"BALCÃO EXPRESS", table:"MESA", unknown:"MODALIDADE NÃO IDENTIFICADA" };
@@ -21,27 +19,13 @@ const batchActionLabel = { received: "Iniciar preparo", preparing: "Marcar pront
 const methodLabel = method => String(method || "A conferir");
 const itemOptions = (item) => (item.selected_complements || []).flatMap(group => (group.options || []).map(o => o.name)).join(", ");
 
-export default function OrderCard({ order, organizationId, busy, canOperate, canPay=false, canCancelPermission=false, onAdvance, onAdvanceBatch, onPaid, onCancel, onOpenPos, onCopy, onPrint, onWhatsapp, instagramUrl }) {
+export default function OrderCard({ order, busy, canOperate, canPay=false, canCancelPermission=false, onAdvance, onAdvanceBatch, onPaid, onCancel, onOpenPos, onCopy, onPrint, onWhatsapp, instagramUrl }) {
   const [expanded, setExpanded] = useState(false);
   const status = order.status === "completed" && order.type === "table" ? "table_completed" : order.status;
   const tone = CARD_TONES[status] || CARD_TONES.unknown;
-  const isExternal = order.source === "insta";
-  const readOnly = (!canOperate&&!canPay&&!canCancelPermission) || isExternal;
+  const readOnly = !canOperate&&!canPay&&!canCancelPermission;
   const isBusy = busy === order.key;
-  const externalDetails = useQuery({
-    queryKey:["order-board-items", organizationId, order.externalId, order.id, order.storeId],
-    enabled: expanded && isExternal && Boolean(order.externalId) && Boolean(organizationId),
-    queryFn: async () => {
-      const res = await base44.entities.OrderItem.filter({ organization_id: organizationId, order_id: order.externalId, ...(order.storeId != null ? { store_id: order.storeId } : {}) }, { sort: "item_index", limit: 100 });
-      return asArray(res);
-    },
-    staleTime:60000,
-  });
-  const items = isExternal ? (externalDetails.data || []).map((entry,i) => ({
-    id:entry.id || i, name:entry.description || "Produto",
-    quantity:Number(entry.quantity||0), total:Number(entry.total_value||0),
-    notes:"", selected_complements:[],
-  })) : order.items;
+  const items = order.items || [];
   const canAdvance = order.source === "native"
     ? ["received","preparing","ready","out_for_delivery"].includes(order.status)
     : order.source === "pos" && (order.kitchenPending || (order.batches || []).some(b=>["received","preparing","ready"].includes(b.status)));
@@ -73,7 +57,6 @@ export default function OrderCard({ order, organizationId, busy, canOperate, can
         {order.paymentState === "paid" && <span className="rounded-full bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Pago</span>}
         {order.paymentState === "pending" && <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-medium text-slate-300">Pagamento pendente</span>}
         {order.paymentState === "unknown" && <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-medium text-slate-300">Pagamento não verificado</span>}
-        {isExternal && <span className="rounded-full bg-slate-800 px-2 py-1 text-[10px] font-semibold text-white">Somente leitura</span>}
         {order.status === "unknown" && <span className="rounded bg-amber-200 px-2 py-1 text-[10px] font-semibold text-amber-900">Status: {String(order.rawStatus || "não mapeado")}</span>}
       </div>
       {!readOnly && <div className="flex flex-wrap gap-1.5 pt-1">
@@ -140,11 +123,9 @@ export default function OrderCard({ order, organizationId, busy, canOperate, can
       </div>
       <div>
         <h4 className="mb-2 text-xs font-bold">Itens do pedido</h4>
-        {externalDetails.isLoading && <p className="text-slate-400">Carregando itens recebidos...</p>}
-        {externalDetails.isError && <p role="alert" className="text-rose-300">Não foi possível consultar os itens desta integração.</p>}
-        {!items.length && !externalDetails.isLoading && !externalDetails.isError && <p className="text-slate-400">Nenhum item detalhado disponível.</p>}
         <div className="space-y-2">
-          {items.map((item,index)=><div key={item.id||index} className="rounded-lg border border-[#353d4f] bg-[#1b202b] px-3 py-2">
+          {!items.length && <p className="text-slate-400">Nenhum item detalhado disponível.</p>}
+        {items.map((item,index)=><div key={item.id||index} className="rounded-lg border border-[#353d4f] bg-[#1b202b] px-3 py-2">
             <div className="flex justify-between gap-2"><span className="font-semibold">{item.quantity}× {item.name}</span><span className="shrink-0 font-medium">{moneyBR(item.total)}</span></div>
             {itemOptions(item) && <p className="mt-1 pl-3 text-slate-400">{itemOptions(item)}</p>}
             {item.notes && <p className="mt-1 pl-3 text-slate-400">{item.notes}</p>}
@@ -156,7 +137,6 @@ export default function OrderCard({ order, organizationId, busy, canOperate, can
         {order.phone?.replace(/\D/g,"").length>=10 && order.status==="completed" && <button onClick={() => onWhatsapp(order,true)} className={BUTTON + " border-amber-400/40 bg-amber-400/10 text-amber-200"}>Solicitar avaliação</button>}
         {instagramUrl && <a href={instagramUrl} target="_blank" rel="noreferrer" className={BUTTON + " border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-200"}><ExternalLink className="h-3.5 w-3.5"/>Instagram</a>}
       </div>
-      {isExternal && <p className="rounded-lg border border-slate-600/30 bg-[#202635] px-3 py-2 text-[11px] text-slate-300">Pedido importado: alterações de status e pagamento devem ser feitas no InstaDelivery até existir integração de escrita autorizada.</p>}
     </div>}
   </article>;
 }
