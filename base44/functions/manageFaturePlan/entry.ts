@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {competence,billingQuote,rowsOf,activeTenant,agentMonth,confirmedAgent} from "./faturePlanPolicy.mjs";
 const json=(body,status=200)=>Response.json(body,{status,headers:{"cache-control":"no-store"}});
@@ -42,10 +43,8 @@ export default async function(req:Request):Promise<Response>{
   if(!/^[a-zA-Z0-9_-]{2,120}$/.test(org)||!["access","statement","request_agent","confirm_agent","revoke_agent"].includes(action))return fail("Empresa ou ação inválida.");
   const svc=b44.asServiceRole.entities;
   const admin=user.role==="admin";
-  if(!admin){
-   const members=rowsOf(await svc.TenantMembership.filter({organization_id:org,user_email:String(user.email||"").trim().toLowerCase(),access_role:"owner",active:true},{limit:2}));
-   if(members.length!==1)return fail("Acesso exclusivo do responsável da empresa.",403);
-  }
+  if(!await tenantOwnerAuthorized(b44,user,org))return fail("Acesso exclusivo do responsável da empresa.",403);
+  if(!admin&&["confirm_agent","revoke_agent"].includes(action))return fail("Somente a administração da plataforma pode confirmar ou revogar.",403);
   await activeTenant(svc,org);
   const month=competence();
   let record=await agentMonth(svc,org,month);

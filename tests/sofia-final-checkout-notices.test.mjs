@@ -148,10 +148,13 @@ test("historico de vendas inclui apenas pedidos comprovados e ignora cancelados"
  assert.equal(productSalesCount(products[3],popularity),0);
 });
 test("notificacao respeita permissao da empresa e transicao",async()=>{
- const svc={asServiceRole:{entities:{TenantMembership:{filter:async(q)=>{
-  assert.equal(q.organization_id,"tenant-a");
-  return {items:[{active:true,access_role:"staff",can_operate_kitchen:true,can_cancel_orders:false}]};
- }}}}};
+ const svc={asServiceRole:{entities:{
+  TenantMembership:{filter:async(q)=>{
+   assert.equal(q.user_email,"team@example.com");
+   return {items:[{organization_id:"tenant-a",user_email:"team@example.com",active:true,access_role:"staff",can_operate_kitchen:true,can_cancel_orders:false}]};
+  }},
+  Tenant:{filter:async(q)=>{assert.equal(q.organization_id,"tenant-a");return {items:[{organization_id:"tenant-a",active:true}]};}}
+ }}};
  const user={role:"user",email:"team@example.com"};
  assert.equal(await canNotifyOrderStatus(svc,user,"tenant-a","preparing"),true);
  assert.equal(await canNotifyOrderStatus(svc,user,"tenant-a","cancelled"),false);

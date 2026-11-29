@@ -19,13 +19,15 @@ export const rowsOf=value=>{
  return rows;
 };
 export async function activeTenant(svc,org){
- const rows=rowsOf(await svc.Tenant.filter({organization_id:org,active:true},{limit:2}));
- if(rows.length!==1||rows[0].organization_id!==org)throw Error("INACTIVE_OR_AMBIGUOUS_TENANT");
+ const result=await svc.Tenant.filter({organization_id:org,active:true},{limit:2});
+ const rows=rowsOf(result);
+ if(result?.has_more===true||rows.length!==1||rows[0].organization_id!==org||rows[0].active!==true)throw Error("INACTIVE_OR_AMBIGUOUS_TENANT");
  return rows[0];
 }
 export async function agentMonth(svc,org,month=competence()){
- const rows=rowsOf(await svc.FatureAgentMonth.filter({organization_id:org,competence:month},{limit:2}));
- if(rows.length>1||rows.some(row=>row.organization_id!==org||row.competence!==month))throw Error("AMBIGUOUS_AGENT_MONTH");
+ const result=await svc.FatureAgentMonth.filter({organization_id:org,competence:month},{limit:2});
+ const rows=rowsOf(result);
+ if(result?.has_more===true||rows.length>1||rows.some(row=>row.organization_id!==org||row.competence!==month))throw Error("AMBIGUOUS_AGENT_MONTH");
  return rows[0]||null;
 }
 export function confirmedAgent(row,month=competence()){
