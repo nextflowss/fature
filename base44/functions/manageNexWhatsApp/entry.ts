@@ -1,3 +1,4 @@
+import {agentAllowed} from "./faturePlanPolicy.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {ownerAuthorized,items} from "./tenantAuth.mjs";
 import {callbackFor,legacyCallbackFor,webhookConfiguration,matchedWebhook,verifiedWebhook,checkoutReady} from "./webhookModel.mjs";
@@ -20,11 +21,13 @@ export default async function(req:Request):Promise<Response>{
   try{b=JSON.parse(raw);}catch{return fail("Dados inválidos.",400,"INVALID_JSON");}
   const org=clean(b.organization_id,120);
   const op=clean(b.operation,32);
-  if(!org||!["status","diagnose","provision","connect","refresh","disconnect","webhook_state","webhook_errors","enable_test","enable_live","enable_typing","enable_debounce_test","disable_debounce","disable_auto"].includes(op))
+  if(!org||!["status","diagnose","provision","connect","refresh","disconnect","webhook_state","webhook_errors","enable_test","enable_live","enable_typing","enable_debounce_test","disable_debounce","disable_auto","set_status_notifications"].includes(op))
     return fail("Empresa ou ação inválida.",400,"INVALID_OPERATION");
   if(!(await ownerAuthorized(b44,user,org)))
     return fail("Somente o proprietário desta empresa pode conectar e desconectar o WhatsApp.",403,"FORBIDDEN");
   const svc=b44.asServiceRole.entities;
+  if(["webhook_state","webhook_errors","enable_test","enable_live","enable_typing","enable_debounce_test","disable_debounce"].includes(op)&&!await agentAllowed(svc,org))
+    return fail("O agente de vendas precisa estar contratado para esta competência.",403,"AGENT_PLAN_REQUIRED");
   const env=(key:string)=>Deno.env.get(key)||"";
   const cfg=serverConfig(env);
   const now=new Date().toISOString();
@@ -33,6 +36,7 @@ export default async function(req:Request):Promise<Response>{
   let conn=records[0]||null;
   const state=()=>({ok:true,provider:"uazapi",serverConfigured:cfg.serverConfigured,
     provisioningConfigured:cfg.provisioningConfigured,connection:publicConnection(conn),
+    statusNotificationsEnabled:conn?.status_notifications_enabled===true,
     agentRepliesEnabled:conn?.automation_mode==="live",webhookMode:conn?.automation_mode||"off",debounceEnabled:conn?.debounce_enabled!==false,
     webhookConfigured:Boolean(conn?.webhook_id),testPhoneLast4:clean(conn?.test_phone||"",20).slice(-4),
     testReplySentAt:clean(conn?.test_reply_sent_at,50),testOrderCompletedAt:clean(conn?.test_order_completed_at,50),lastInboundAt:clean(conn?.last_inbound_at,50),
@@ -90,6 +94,14 @@ export default async function(req:Request):Promise<Response>{
       }
     }
     return Response.json({...state(),statusVerified:!conn});
+  }
+  if(op==="set_status_notifications"){
+    if(typeof b.enabled!=="boolean"||!conn||(b.enabled&&conn.status!=="connected"))return fail("Conecte o número e informe a opção de avisos.",400,"NOTICE_CONFIG_INVALID");
+    const patch={status_notifications_enabled:b.enabled};
+    const changed=await svc.NexWhatsAppConnection.updateMany({id:conn.id,organization_id:org,active:true,updated_date:conn.updated_date},{$set:patch});
+    if(changed.updated!==1)return fail("A conexão mudou. Atualize a página.",409,"VERSION_CONFLICT");
+    conn={...conn,...patch};
+    return Response.json(state());
   }
   if(op==="disable_auto"){
     if(conn){

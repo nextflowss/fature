@@ -1,3 +1,4 @@
+import {agentAllowed,noticeEnabled} from "./faturePlanPolicy.mjs";
 // Authenticated preview + verified UAZAPI inbound receiver.
 // NO untrusted request may select a tenant and invoke service-role operations.
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
@@ -121,6 +122,7 @@ async function persistSession(svc,org,channel,contact,previous,result,requestId,
  return created.id;
 }
 async function runTurn(svc,b44,org,contact,channel,requestId,message,customerLabel,mode,phone){
+ if(!await agentAllowed(svc,org))throw Error("AGENT_PLAN_REQUIRED");
  const conversation=await unique(svc.NexCommerceSession,{organization_id:org,channel,contact_key:contact,status:"open"});
  if(requestId&&conversation?.last_incoming_id===requestId)return {duplicate:true,reply:conversation.last_reply||"",sessionId:conversation.id,sent:conversation.last_sent_incoming_id===requestId};
  const ctx=await loadContext(svc,org,phone);
@@ -283,6 +285,7 @@ async function handlePreview(req,body,b44){
  if(!user||!org)return error("LOGIN_REQUIRED",401);
  if(!(await ownerAuthorized(b44,user,org)))return error("FORBIDDEN",403);
  const svc=b44.asServiceRole.entities;
+ if(!await agentAllowed(svc,org))return error("AGENT_PLAN_REQUIRED",403);
  if(body.action==="agent_status"){
   const key=Deno.env.get("NEXTDELIVERY_OPENAI_API_KEY")||"";
   const model=configuredModel(Deno.env.get("NEXTDELIVERY_OPENAI_MODEL"));
@@ -344,6 +347,7 @@ async function handleWebhook(req,envelope,b44){
  if(!equal(String(envelope?.token||""),instanceToken)||(envelope?.instanceName&&!equal(String(envelope.instanceName),String(conn.instance_name||""))))
   return error("UNAUTHORIZED",401);
  if(!["test","live"].includes(conn.automation_mode))return ok({ignored:true,reason:"AUTOMATION_PAUSED"});
+ if(!await agentAllowed(svc,org))return ok({ignored:true,reason:"AGENT_PLAN_REQUIRED"});
  if(envelope.EventType==="presence"){
   const event=envelope.event||{};
   const contact=cleaned(event.chatid||event.Chat,170);
@@ -434,6 +438,7 @@ async function processWhatsAppInbox(svc,b44,org,contact,conn,cfg,source){
    );
   },
   deliver:async(answer,lastId)=>{
+   if(!await agentAllowed(svc,org))throw Error("AGENT_PLAN_REQUIRED");
    if(!answer?.reply||!answer?.sessionId)throw Error("INBOX_REPLY_MISSING");
    const token=await decryptToken(conn,cfg.encryptionKey);
    await providerJson(fetch,cfg.baseUrl,"/send/text",{
@@ -474,6 +479,7 @@ async function handleInboxDrain(body,b44){
   return ok({skipped:true,reason:"STALE_EVENT"});
  }
  const org=source.organization_id,contact=source.contact_key;
+ if(!await agentAllowed(svc,org))return ok({skipped:true,reason:"AGENT_PLAN_REQUIRED"});
  const conn=await unique(svc.NexWhatsAppConnection,{organization_id:org,active:true});
  if(!conn||conn.status!=="connected"||!["test","live"].includes(conn.automation_mode)){
   return ok({skipped:true,reason:"AUTOMATION_PAUSED"});
@@ -493,7 +499,7 @@ async function handleOrderStatusNotification(body,b44){
  const id=cleaned(body.order_id,120);
  const expected=cleaned(body.expected_status,45);
  if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!id||
-  !["preparing","ready","out_for_delivery","completed","cancelled"].includes(expected))
+  !["preparing","ready","out_for_delivery","cancelled"].includes(expected))
   return error("INVALID_STATUS_EVENT");
  const user=await b44.auth.me().catch(()=>null);
  if(!await canNotifyOrderStatus(b44,user,org,expected))return error("FORBIDDEN",403);
@@ -506,12 +512,10 @@ async function handleOrderStatusNotification(body,b44){
   unique(svc.NexWhatsAppConnection,{organization_id:org,active:true}),
   unique(svc.StoreProfile,{organization_id:org})
  ]);
- if(!store||!conn||conn.status!=="connected"||!["live","test"].includes(conn.automation_mode))
+ if(!store||!noticeEnabled(conn,expected))
   return ok({skipped:true,reason:"AUTOMATION_OFF"});
  const phone=canonicalBrazilianPhone(order.customer_phone);
  if(!phone)return ok({skipped:true,reason:"PHONE_INVALID"});
- if(conn.automation_mode==="test"&&!matchesTestPhone(phone,conn.test_phone))
-  return ok({skipped:true,reason:"OUTSIDE_TEST_PHONE"});
  const cfg=serverConfig(k=>Deno.env.get(k)||"");
  if(!cfg.serverConfigured||!cfg.encryptionKey||cfg.encryptionKey.length<32)
   return error("STATUS_NOTIFICATION_UNAVAILABLE",503);
@@ -553,6 +557,7 @@ async function handleFollowUp(body,b44){
  const expected=cleaned(body.last_incoming_id,200);
  if(!/^[A-Za-z0-9_-]{2,120}$/.test(org)||!sessionId||!expected)return error("INVALID_FOLLOWUP",400);
  const svc=b44.asServiceRole.entities;
+ if(!await agentAllowed(svc,org))return ok({skipped:true,reason:"AGENT_PLAN_REQUIRED"});
  const session=await svc.NexCommerceSession.get(sessionId).catch(()=>null);
  if(!session||session.organization_id!==org)return error("NOT_FOUND",404);
  const [conn,profile,store]=await Promise.all([
@@ -591,6 +596,7 @@ async function handleFollowUp(body,b44){
  if(!secondLookup.verified)return ok({skipped:true,reason:secondLookup.reason});
  if(customerOrdersSince(secondLookup.orders,phone,followupAnchor).length)
   return ok({skipped:true,reason:"ORDER_ALREADY_PLACED"});
+ if(!await agentAllowed(svc,org))return ok({skipped:true,reason:"AGENT_PLAN_REQUIRED"});
  const text=politeFollowUp({store,session});
  try{
   const token=await decryptToken(conn,cfg.encryptionKey);

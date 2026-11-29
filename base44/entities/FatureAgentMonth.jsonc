@@ -1,0 +1,69 @@
+{
+  "name": "FatureAgentMonth",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string"
+    },
+    "competence": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "requested",
+        "paid",
+        "revoked"
+      ],
+      "default": "requested"
+    },
+    "amount_cents": {
+      "type": "integer"
+    },
+    "eligible_base_fee_cents": {
+      "type": "integer"
+    },
+    "payment_reference": {
+      "type": "string"
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "confirmed_by": {
+      "type": "string"
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "organization_id",
+    "competence",
+    "state",
+    "amount_cents"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
