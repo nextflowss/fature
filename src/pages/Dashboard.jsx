@@ -12,15 +12,26 @@ import LoadingState from "@/components/delivery/performance/LoadingState";
 import AppLoadBoundary from "@/components/delivery/performance/AppLoadBoundary";
 import QuickNavSearch from "@/components/delivery/QuickNavSearch";
 import SettingsErrorBoundary from "@/components/delivery/store/SettingsErrorBoundary";
-const FinancePanel = lazy(() => import("@/components/delivery/FinancePanel"));
-const OrdersWorkspace = lazy(() => import("@/components/delivery/OrdersWorkspace"));
-const PosPanel = lazy(() => import("@/components/delivery/PosPanel"));
-const PosReportPanel = lazy(() => import("@/components/delivery/PosReportPanel"));
-const ProductsPanel = lazy(() => import("@/components/delivery/ProductsPanel"));
-const StorePanel = lazy(() => import("@/components/delivery/StorePanel"));
-const NexPanel = lazy(() => import("@/components/delivery/nex/NexPanel"));
-const ServiceRequestsPanel = lazy(() => import("@/components/delivery/store/ServiceRequestsPanel"));
-const sectionModules={finance:()=>import("@/components/delivery/FinancePanel"),orders:()=>import("@/components/delivery/OrdersWorkspace"),pos:()=>import("@/components/delivery/PosPanel"),pos_report:()=>import("@/components/delivery/PosReportPanel"),products:()=>import("@/components/delivery/ProductsPanel"),stock:()=>import("@/components/delivery/ProductsPanel"),store:()=>import("@/components/delivery/StorePanel"),nex:()=>import("@/components/delivery/nex/NexPanel"),appointments:()=>import("@/components/delivery/store/ServiceRequestsPanel")};
+const loadProductsPanel = () => import("@/components/delivery/ProductsPanel");
+const sectionModules = Object.freeze({
+  finance:()=>import("@/components/delivery/FinancePanel"),
+  orders:()=>import("@/components/delivery/OrdersWorkspace"),
+  pos:()=>import("@/components/delivery/PosPanel"),
+  pos_report:()=>import("@/components/delivery/PosReportPanel"),
+  products:loadProductsPanel,
+  stock:loadProductsPanel,
+  store:()=>import("@/components/delivery/StorePanel"),
+  nex:()=>import("@/components/delivery/nex/NexPanel"),
+  appointments:()=>import("@/components/delivery/store/ServiceRequestsPanel"),
+});
+const FinancePanel = lazy(sectionModules.finance);
+const OrdersWorkspace = lazy(sectionModules.orders);
+const PosPanel = lazy(sectionModules.pos);
+const PosReportPanel = lazy(sectionModules.pos_report);
+const ProductsPanel = lazy(sectionModules.products);
+const StorePanel = lazy(sectionModules.store);
+const NexPanel = lazy(sectionModules.nex);
+const ServiceRequestsPanel = lazy(sectionModules.appointments);
 const EMPTY_DATA=Object.freeze({receipts:[],payables:[]});
 const money = new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"});
 const dateKeyFormatter = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Fortaleza",year:"numeric",month:"2-digit",day:"2-digit"});

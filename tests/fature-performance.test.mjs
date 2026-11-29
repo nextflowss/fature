@@ -107,7 +107,7 @@ test("shared profile cache is tenant-scoped, with a single fresh query for repea
 test("wiring preserves authoritative finance fetch and fallback polling; no finance data on hover",()=>{
  const read=path=>fs.readFileSync(path,"utf8");
  const dash=read("src/pages/Dashboard.jsx");
- assert.match(dash,/const FinancePanel = lazy\(/);
+ assert.match(dash,/const FinancePanel = lazy\(sectionModules\.finance\)/);
  assert.match(dash,/finance:\(\)=>import\("@\/components\/delivery\/FinancePanel"\)/);
  assert.match(dash,/refetchOnMount:"always"/);
  assert.doesNotMatch(dash,/prefetchSectionData/);

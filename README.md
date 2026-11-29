@@ -56,6 +56,18 @@ base44 dashboard open
 
 This repo syncs to Base44 through git, so publish from the dashboard rather than `base44 deploy` — a CLI deploy ships your local tree directly, bypassing the sync, and the deployed state silently diverges from the repo.
 
+## Shared rules and compatibility copies
+
+The repository keeps independent Base44 function directories and schema aliases intact. Identical files are registered in `scripts/shared-contracts.json`, with one canonical source per group. Edit the canonical source, inspect the diff, synchronize the registered copies, and run the regressions before committing. The quality gate checks both declared copies and new identical source-file groups.
+
+```bash
+node scripts/shared-contracts.mjs --check
+node scripts/shared-contracts.mjs --write
+node --test tests/*.test.mjs
+```
+
+`--check` is read-only and the default. `--write` updates only existing registered copies, never creates or deletes files and never changes the source. Review the resulting diff; it is not a deploy command. The Linux CI is authoritative for case-sensitive schema aliases. The two different catalog rule contracts (checkout and agent) are deliberately separate until their behavior is proven equivalent. No dependency or environment variable is required.
+
 ## Docs & Support
 
 GitHub integration: [https://docs.base44.com/developers/app-code/local-development/github](https://docs.base44.com/developers/app-code/local-development/github)
