@@ -98,3 +98,14 @@ test("credentials, billing rights and private agent state remain admin-only at e
  for(const field of ["organization_id","store_id"])
   assert.deepEqual(user.properties[field].rls.update,{user_condition:{role:"admin"}});
 });
+
+
+// Fature Lote 01: direct operational writes must match AGENTS.md.
+for (const name of ["Payable", "OperationGoal"]) {
+ test("L01: "+name+" direct writes are admin-only and reads remain tenant-scoped",()=>{
+  const schema=JSON.parse(fs.readFileSync("base44/entities/"+name+".jsonc","utf8"));
+  for(const operation of ["create","update","delete"])
+   assert.deepEqual(schema.rls[operation],{user_condition:{role:"admin"}},name+":"+operation);
+  assert.deepEqual(schema.rls.read,{$or:[{"data.organization_id":"{{user.data.organization_id}}"},{user_condition:{role:"admin"}}]});
+ });
+}
