@@ -90,8 +90,7 @@ test("the shared customizer enforces step by step completion for POS and online"
 test("store owner updates branding through a restricted backend, never direct service role in browser",()=>{
   const src=fs.readFileSync("base44/functions/manageStoreBranding/entry.ts","utf8");
   const ui=fs.readFileSync("src/components/delivery/store/StorefrontDesignPanel.jsx","utf8");
-  assert.match(src,/TenantMembership\.filter/);
-  assert.match(src,/access_role:"owner",active:true/);
+  assert.match(src,/if\(!await tenantOwnerAuthorized\(client,user,organization\)\)return fail/);
   assert.match(src,/organization_id:organization,updated_date:expected/);
   assert.match(src,/Object\.keys\(design\)\.some\(key=>!allowed\.has\(key\)\)/);
   assert.match(ui,/manageStoreBranding/);

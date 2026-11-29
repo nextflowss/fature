@@ -76,7 +76,7 @@ test("role checks are enforced by the server before POS, kitchen, cancellation a
 test("general flags validate boolean values and owner membership with optimistic concurrency",()=>{
   const fn=read("base44/functions/manageGeneralSettings/entry.ts");
   assert.match(fn,/typeof flags\[key\]!=="boolean"/);
-  assert.match(fn,/access_role:"owner",active:true/);
+  assert.match(fn,/if\(!await tenantOwnerAuthorized\(b44,user,org\)\)return fail/);
   assert.match(fn,/updated_date:expected/);
   assert.match(fn,/updateMany/);
   const ui=read("src/components/delivery/store/GeneralSettingsFlagsPanel.jsx");
@@ -121,7 +121,7 @@ test("paused last region cannot silently re-enable delivery from default rate",(
 });
 test("delivery zone manager never deletes historical references, checks owner and record versions",()=>{
   const fn=read("base44/functions/manageDeliveryZones/entry.ts");
-  assert.match(fn,/access_role:"owner",active:true/);
+  assert.match(fn,/if\(!await tenantOwnerAuthorized\(base44,user,org\)\)return fail/);
   assert.match(fn,/organization_id:org,updated_date:existing\.updated_date/);
   assert.match(fn,/active:action==="toggle"/);
   assert.doesNotMatch(fn,/\.delete\(/);

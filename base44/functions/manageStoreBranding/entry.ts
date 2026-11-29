@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 
 const colorKeys=[
@@ -34,14 +35,7 @@ export default async function(req:Request):Promise<Response>{
     const expected=String(body.expected_updated_date||"").trim();
     if(!organization||organization.length>120||!expected||expected.length>120)return fail("Loja ou revisão não informada.");
     // Only an application administrator or the owner of THIS organization can update storefront design.
-    if(user.role!=="admin"){
-      const email=String(user.email||"").trim().toLowerCase();
-      if(!email)return fail("Usuário sem e-mail.",403);
-      const result=await client.asServiceRole.entities.TenantMembership.filter(
-        {organization_id:organization,user_email:email,access_role:"owner",active:true},{limit:2}
-      );
-      if(rows(result).length<1)return fail("Apenas o responsável pela empresa pode personalizar a loja.",403);
-    }
+    if(!await tenantOwnerAuthorized(client,user,organization))return fail("Apenas o responsável pela empresa pode personalizar a loja.",403);
     const profiles=rows(await client.asServiceRole.entities.StoreProfile.filter({organization_id:organization},{limit:2}));
     if(profiles.length!==1)return fail("Perfil de loja não encontrado para esta empresa.",404);
     const profile=profiles[0];

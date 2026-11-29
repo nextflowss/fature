@@ -106,9 +106,7 @@ test("public endpoints find both short public slug and old store slug",()=>{
 });
 test("online closure checks verified tenant owner membership",()=>{
   const fn=fs.readFileSync("base44/functions/manageStoreAvailability/entry.ts","utf8");
-  assert.match(fn,/TenantMembership\.filter\(/);
-  assert.match(fn,/access_role:"owner",active:true/);
-  assert.match(fn,/organization_id:org,user_email:email/);
+  assert.match(fn,/if\(!await tenantOwnerAuthorized\(base44,user,org\)\)return fail/);
   assert.match(fn,/updated_date:expected/);
 });
 test("table orders are reachable from PDV without duplicate sale",()=>{

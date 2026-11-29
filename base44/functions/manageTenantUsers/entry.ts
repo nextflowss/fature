@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {STAFF_ROLES,PERMISSION_KEYS,normalizeStaffPermissions} from "./teamPermissions.mjs";
 
@@ -27,10 +28,7 @@ export default async function(req:Request):Promise<Response>{
     const action=String(b.action||""),org=safe(b.organization_id),actor=mail(user.email);
     if(!org||!["list","invite","update","resend"].includes(action))return fail("Operação inválida.");
     const entity=base44.asServiceRole.entities.TenantMembership;
-    if(user.role!=="admin"){
-      const owner=rows(await entity.filter({organization_id:org,user_email:actor,access_role:"owner",active:true},{limit:2}));
-      if(owner.length!==1)return fail("Apenas o proprietário desta empresa pode gerenciar a equipe.",403);
-    }
+    if(!await tenantOwnerAuthorized(base44,user,org))return fail("Apenas o proprietário desta empresa pode gerenciar a equipe.",403);
     if(action==="list"){
       const team=rows(await entity.filter({organization_id:org},{limit:300}))
         .filter(m=>["owner","staff"].includes(m.access_role))
