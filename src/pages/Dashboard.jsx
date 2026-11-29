@@ -26,7 +26,8 @@ const EMPTY_DATA=Object.freeze({receipts:[],payables:[]});
 const money = new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"});
 const dateKeyFormatter = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Fortaleza",year:"numeric",month:"2-digit",day:"2-digit"});
 const dayKey = value => {if(!value)return "";if(typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value))return value;try{return dateKeyFormatter.format(new Date(value));}catch{return "";}};
-const safeDate = value => new Date(value).toLocaleString("pt-BR",{timeZone:"America/Fortaleza"});
+const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Fortaleza",dateStyle:"short",timeStyle:"short"});
+const safeDate = value => dateTimeFormatter.format(new Date(value));
 const productPeriodOptions = [
   { value: "today", label: "Hoje" },
   { value: "yesterday", label: "Ontem" },

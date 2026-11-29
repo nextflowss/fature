@@ -14,7 +14,7 @@ const ctx={
  profile:{display_name:"So",tone:"natural",short_replies:true}
 };
 
-test("formas observadas nos pedidos do InstaDelivery aparecem separadas, sem incluir cartão genérico",()=>{
+test("formas de pagamento habilitadas na loja aparecem separadas, sem incluir cartão genérico",()=>{
  assert.deepEqual(paymentOptions(ctx.store),methods);
  assert.deepEqual(paymentOptions({payment_methods:["Cartão"]}),["Cartão"]);
  assert.deepEqual(paymentOptions({payment_methods:[]}),[]);
