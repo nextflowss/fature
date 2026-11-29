@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LayoutDashboard, ShoppingBag, Monitor, Package, WalletCards, Receipt, PlugZap, Bot, Store, CalendarDays, Database, ChevronRight, LogOut, Menu, X, RefreshCw, Instagram, MessageCircle, CircleDollarSign } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, Monitor, Package, WalletCards, Receipt, Boxes, Bot, Store, CalendarDays, Database, ChevronRight, LogOut, Menu, X, RefreshCw, Instagram, MessageCircle, CircleDollarSign } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
 import { useAuth } from "@/lib/AuthContext";
@@ -19,9 +19,8 @@ const PosReportPanel = lazy(() => import("@/components/delivery/PosReportPanel")
 const ProductsPanel = lazy(() => import("@/components/delivery/ProductsPanel"));
 const StorePanel = lazy(() => import("@/components/delivery/StorePanel"));
 const NexPanel = lazy(() => import("@/components/delivery/nex/NexPanel"));
-const IntegrationsWorkspace = lazy(() => import("@/components/delivery/IntegrationsWorkspace"));
 const ServiceRequestsPanel = lazy(() => import("@/components/delivery/store/ServiceRequestsPanel"));
-const sectionModules={orders:()=>import("@/components/delivery/OrdersWorkspace"),pos:()=>import("@/components/delivery/PosPanel"),pos_report:()=>import("@/components/delivery/PosReportPanel"),products:()=>import("@/components/delivery/ProductsPanel"),store:()=>import("@/components/delivery/StorePanel"),nex:()=>import("@/components/delivery/nex/NexPanel"),integration:()=>import("@/components/delivery/IntegrationsWorkspace"),appointments:()=>import("@/components/delivery/store/ServiceRequestsPanel")};
+const sectionModules={orders:()=>import("@/components/delivery/OrdersWorkspace"),pos:()=>import("@/components/delivery/PosPanel"),pos_report:()=>import("@/components/delivery/PosReportPanel"),products:()=>import("@/components/delivery/ProductsPanel"),store:()=>import("@/components/delivery/StorePanel"),nex:()=>import("@/components/delivery/nex/NexPanel"),appointments:()=>import("@/components/delivery/store/ServiceRequestsPanel")};
 const EMPTY_DATA=Object.freeze({receipts:[],payables:[]});
 const money = new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"});
 const dateKeyFormatter = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Fortaleza",year:"numeric",month:"2-digit",day:"2-digit"});
@@ -71,11 +70,11 @@ const formatInputDate = (value) => {
 const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
-  { id: "pos", label: "PDV e Mesas", icon: Monitor },
-  { id: "products", label: "Cardápio", icon: Package },
+  { id: "pos", label: "PDV", icon: Monitor },
+  { id: "products", label: "Catálogo", icon: Package },
+  { id: "stock", label: "Estoque", icon: Boxes },
   { id: "finance", label: "Financeiro", icon: WalletCards },
-  { id: "pos_report", label: "Relatório PDV", icon: Receipt },
-  { id: "integration", label: "Integrações", icon: PlugZap },
+  { id: "pos_report", label: "Relatórios", icon: Receipt },
   { id: "nex", label: "Nex IA", icon: Bot },
   { id: "store", label: "Configurações", icon: Store },
 ];
@@ -188,20 +187,27 @@ export default function Dashboard(){
     if(!selectedOrganization||storeProfileQuery.isLoading||storeProfileQuery.isError)return;
     if(!storeProfileQuery.data&&section!=="store")setSection("store");
   },[selectedOrganization,storeProfileQuery.isLoading,storeProfileQuery.isError,storeProfileQuery.data,section]);
+  const planAccess=useQuery({
+    queryKey:["fature-plan-access",selectedOrganization,currentUser?.email],enabled:Boolean(selectedOrganization&&currentUser?.email),
+    queryFn:async()=>{
+      const res=await base44.functions.invoke("manageFaturePlan",{action:"access",organization_id:selectedOrganization});
+      if(res.data?.ok!==true)throw Error("Acesso ao plano não confirmado.");
+      return res.data;
+    },staleTime:15000,refetchInterval:30000,refetchOnWindowFocus:true,retry:false,
+  });
+  const agentActive=planAccess.isSuccess&&!planAccess.isError&&planAccess.data?.agent_active===true;
   const navItems=useMemo(()=>{
+    const allowed=nav.filter(item=>item.id!=="nex"||agentActive);
     if(vertical==="services"){
       return [
-       {id:"overview",label:"Dashboard",icon:LayoutDashboard},
+       {id:"overview",label:"Visão geral",icon:LayoutDashboard},
        {id:"appointments",label:"Agendamentos",icon:CalendarDays},
-       {id:"products",label:"Serviços",icon:Package},
-       ...nav.filter(x=>["finance","integration","nex","store"].includes(x.id)),
+       {id:"products",label:"Catálogo",icon:Package},
+       ...allowed.filter(x=>["finance","nex","store"].includes(x.id)),
       ];
     }
-    if(vertical==="retail")return nav.map(x=>({
-      ...x,label:x.id==="products"?"Catálogo":x.id==="pos"?"PDV":x.label
-    }));
-    return nav;
-  },[vertical]);
+    return allowed;
+  },[vertical,agentActive]);
 
   useEffect(()=>{if(!navItems.some(item=>item.id===section))setSection("overview");},[navItems,section]);
   const dataKey=sectionDataKey(selectedOrganization,section);
@@ -394,7 +400,7 @@ export default function Dashboard(){
     return <section className="space-y-4"><div><h2 className="text-2xl font-bold text-white">Visão geral</h2><p className="mt-1 text-sm text-slate-400">Recebimentos confirmados da sua operação.</p></div>{periodControls}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><MetricCard icon={CircleDollarSign} label="Total recebido" value={money.format(summary.total)} color="green"/><MetricCard icon={ShoppingBag} label="Vendas pagas" value={summary.count}/><MetricCard icon={WalletCards} label="Ticket médio recebido" value={money.format(summary.average)} color="violet"/><MetricCard icon={Monitor} label="Recebido no PDV" value={money.format(pos.total)}/></div>
       <section className="rounded-2xl border border-white/10 bg-white/[0.025] p-4"><h3 className="font-semibold text-white">Recebimentos por origem</h3><div className="mt-3 divide-y divide-white/10">{[{label:"Pedidos próprios",value:own},{label:"PDV e mesas",value:pos}].map(row=><div key={row.label} className="flex items-center justify-between gap-3 py-3 text-sm"><div>{row.label}<p className="text-xs text-slate-500">{row.value.count} venda(s) paga(s)</p></div><strong>{money.format(row.value.total)}</strong></div>)}</div><p className="text-xs text-slate-500">Comandas abertas e pedidos não pagos não entram nos recebimentos.</p></section>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{navItems.filter(item=>["orders","pos","products","finance"].includes(item.id)).map(item=><button key={item.id} onClick={()=>navigateFromMenu(item.id)} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#151922] p-4 text-sm font-semibold"><item.icon className="h-5 w-5 text-cyan-300"/>{item.label}<ChevronRight className="h-4 w-4"/></button>)}</div>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{navItems.filter(item=>["orders","pos","products","stock","finance"].includes(item.id)).map(item=><button key={item.id} onClick={()=>navigateFromMenu(item.id)} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#151922] p-4 text-sm font-semibold"><item.icon className="h-5 w-5 text-cyan-300"/>{item.label}<ChevronRight className="h-4 w-4"/></button>)}</div>
     </section>;
   };
   const sections = {
@@ -403,11 +409,11 @@ export default function Dashboard(){
     pos: () => <PosPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser}/>,
     pos_report: () => <PosReportPanel key={selectedOrganization} selectedOrganization={selectedOrganization}/>,
     finance: () => <FinancePanel key={selectedOrganization} {...{periodControls,periodReceipts,summary,paidPayableRows,pendingPayableRows,paidPayableTotal,pendingPayableTotal,payablesOpen,setPayablesOpen,payableFormOpen,setPayableFormOpen,payableForm,setPayableForm,savePayable,payableRows,formatInputDate,startPayableEdit,payableUpdatingIds,togglePayablePaid,MetricCard,Empty,money,safeDate}} onReceipt={setSelectedReceipt}/>,
-    products: () => <ProductsPanel key={selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser}/>,
+    products: () => <ProductsPanel key={"catalog:"+selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} onOpenStock={()=>navigateFromMenu("stock")}/>,
+    stock: () => <ProductsPanel key={"stock:"+selectedOrganization} selectedOrganization={selectedOrganization} currentUser={currentUser} workspace="stock"/>,
     appointments: () => <ServiceRequestsPanel organizationId={selectedOrganization} currentUser={currentUser} key={selectedOrganization}/>,
-    store: () => <SettingsErrorBoundary key={selectedOrganization}><StorePanel selectedOrganization={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
-    nex: () => <SettingsErrorBoundary key={"nex:"+selectedOrganization}><NexPanel organizationId={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
-    integration: () => <SettingsErrorBoundary key={"integrations:"+selectedOrganization}><IntegrationsWorkspace organizationId={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary>,
+    store: () => <SettingsErrorBoundary key={selectedOrganization}><StorePanel selectedOrganization={selectedOrganization} currentUser={currentUser} agentActive={agentActive}/></SettingsErrorBoundary>,
+    nex: () => agentActive ? <SettingsErrorBoundary key={"nex:"+selectedOrganization}><NexPanel organizationId={selectedOrganization} currentUser={currentUser}/></SettingsErrorBoundary> : null,
   };
   const warmOnNavigationIntent=id=>{
     window.clearTimeout(navWarmTimer.current);

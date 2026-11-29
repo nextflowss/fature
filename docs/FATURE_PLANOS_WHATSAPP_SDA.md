@@ -1,0 +1,11 @@
+# Faturê — planos por faturamento e WhatsApp
+## Contrato
+Moeda BRL em centavos. Competência civil America/Fortaleza. Recebimentos pagos de NativeOrder e PosSale, data paid_at, sem vendas canceladas ou abertas. Faixa grátis até 200.000 centavos inclusive; 69,90 de 200.001 até 499.999; 129,90 a partir de 500.000. Sem teto. Recebimentos nativos e POS somados uma vez por registro, independentemente de pagamento dividido. Mensalidade base é estimativa da competência corrente.
+## Adicional
+R$ 189,90 por competência. Apenas proprietário pode solicitar em faixa paga; administrador da plataforma valida pagamento externo real e registra referência. RLS admin no registro mensal; estado solicitado não libera; confirmação/revogação via CAS. Duplicidades bloqueiam acesso; competência vencida não autoriza. A revogação bloqueia uso, não executa estorno. Não há integração de cobrança, Pix/checkout, fechamento persistido de mensalidade base ou débito automático neste lote. Não confundir solicitação com pagamento.
+## Avisos grátis
+Conexão e opt-in de avisos independentes do agente, em todos os planos. Avisos nativos de aceite/preparo, pronto/retirada, saiu para entrega e cancelamento, após transição persistida e claim antirrepetição. Não envia conclusão, recepção inicial, marketing, follow-up ou respostas de IA no modo gratuito. A automação por lote do PDV ainda não possui notificação unificada ao cliente; não enviar mensagens presumidas. Agente pago pode conversar, mas seu direito é validado no backend inclusive no webhook, fila, envio, preview, follow-up e gestão.
+## Menu
+Pedidos, PDV, Catálogo, Estoque, Financeiro, Relatórios, Nex IA (apenas direito confirmado e autorização), Configurações. Integrações e Plano e mensalidade dentro de Configurações. OpenAI apenas com agente ativo.
+## Ambiente e gate
+Novo schema FatureAgentMonth e campo status_notifications_enabled em NexWhatsAppConnection. Nenhuma variável de ambiente nova. Aplicar schemas e funções apenas após CI e homologação; conferir dados fictícios, virada de competência, tentativas não autorizadas, conexão/avisos e chamadas antigas. Não houve publicação, cobranças ou envios reais. CI anterior do PR #41 falhou; corrigir antes do merge. Reversão por revert da branch, preservando registros administrativos.
