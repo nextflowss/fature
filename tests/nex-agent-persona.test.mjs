@@ -131,6 +131,10 @@ test("WhatsApp tem estado consultado na UAZAPI sem envio automático de mensagen
 test("novo módulo usa elemento React no Dashboard, nunca invocação de componente com hooks como função",()=>{
  const dash=read("src/pages/Dashboard.jsx");
  assert.match(dash,/\{ id: "nex", label: "Nex IA"/);
- assert.match(dash,/nex: \(\) => <SettingsErrorBoundary/);
+ // O agente só pode montar o componente depois da confirmação do plano.
+ assert.match(dash,/const agentActive=planAccess\.isSuccess&&!planAccess\.isError&&planAccess\.data\?\.agent_active===true/);
+ assert.match(dash,/nav\.filter\(item=>item\.id!=="nex"\|\|agentActive\)/);
+ assert.match(dash,/nex: \(\) => agentActive \? <SettingsErrorBoundary[^\n]*<NexPanel[^\n]*<\/SettingsErrorBoundary> : null/);
+ assert.doesNotMatch(dash,/\bNexPanel\s*\(/);
  assert.match(dash,/<NexPanel organizationId=\{selectedOrganization\}/);
 });
