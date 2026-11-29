@@ -3,7 +3,7 @@
 const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
 export async function canNotifyOrderStatus(b44,user,organizationId,status){
  const org=String(organizationId||"");
- if(!org||!user||!["preparing","ready","out_for_delivery","completed","cancelled"].includes(status))return false;
+ if(!org||!user||!["preparing","ready","out_for_delivery","cancelled"].includes(status))return false;
  if(user.role==="admin")return true;
  const email=String(user.email||"").trim().toLowerCase();
  if(!email)return false;

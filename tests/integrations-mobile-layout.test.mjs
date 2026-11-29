@@ -38,12 +38,16 @@ test("O painel WhatsApp é por empresa e exige permissão antes de montar",()=>{
   assert.match(backend,/NexWhatsAppConnection\.filter\(\{organization_id:org,active:true\}/);
 });
 
-test("Dashboard monta a nova aba como componente com ErrorBoundary, evitando hooks condicionais",()=>{
-  const dashboard=read("src/pages/Dashboard.jsx");
-  assert.match(dashboard,/const IntegrationsWorkspace = lazy\(\(\) => import\("@\/components\/delivery\/IntegrationsWorkspace"\)\)/);
-  assert.match(dashboard,/integration: \(\) => <SettingsErrorBoundary/);
-  assert.match(dashboard,/<IntegrationsWorkspace organizationId=\{selectedOrganization\}/);
-  assert.doesNotMatch(dashboard,/integration:\s*renderIntegration[,}]/);
+test("Integrações e OpenAI ficam dentro de Configurações, com acesso condicionado",()=>{
+ const dashboard=read("src/pages/Dashboard.jsx");
+ const store=read("src/components/delivery/StorePanel.jsx");
+ const source=read("src/components/delivery/IntegrationsWorkspace.jsx");
+ assert.match(dashboard,/store: \(\) => <SettingsErrorBoundary/);
+ assert.doesNotMatch(dashboard,/\{ id: "integration"/);
+ assert.match(store,/\["integrations","Integrações"\]/);
+ assert.match(store,/activeTab==="integrations"/);
+ assert.match(store,/<IntegrationsWorkspace key=\{selectedOrganization\}/);
+ assert.match(source,/agentActive&&<button[^\n]*id="integration-tab-openai"/);
 });
 
 test("Sistema de design mobile-first usa abas de scroll interno sem rolagem da página",()=>{
@@ -115,7 +119,7 @@ test("Rotas e funções financeiras não foram alteradas pela mudança de layout
   assert.match(app,/<Route path="\/:slug\/mesa"/);
   assert.match(app,/<Route path="\/:slug"/);
   const dashboard=read("src/pages/Dashboard.jsx");
-  for(const p of ["orders:","pos:","finance:","products:","pos_report:"]){
+  for(const p of ["orders:","pos:","finance:","products:","stock:","pos_report:"]){
     assert.ok(dashboard.includes(p),"Missing existing section "+p);
   }
 });

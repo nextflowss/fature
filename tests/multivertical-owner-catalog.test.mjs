@@ -51,9 +51,10 @@ test("menu principal adapta rótulos e não apresenta PDV para serviços",()=>{
  const dash=read("src/pages/Dashboard.jsx");
  assert.match(dash,/vertical==="services"/);
  assert.match(dash,/\{id:"appointments",label:"Agendamentos"/);
- assert.match(dash,/\{id:"products",label:"Serviços"/);
- assert.match(dash,/vertical==="retail"/);
- assert.match(dash,/label:x\.id==="products"\?"Catálogo":x\.id==="pos"\?"PDV"/);
+ assert.match(dash,/\{id:"products",label:"Catálogo"/);
+ assert.match(dash,/\{ id: "products", label: "Catálogo"/);
+ assert.match(dash,/\{ id: "pos", label: "PDV"/);
+ assert.match(dash,/\{ id: "stock", label: "Estoque"/);
  assert.match(dash,/sections = \{/);
  assert.match(dash,/appointments: \(\) => <ServiceRequestsPanel/);
  assert.match(dash,/navItems\.map/);

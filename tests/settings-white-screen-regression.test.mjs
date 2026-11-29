@@ -9,7 +9,7 @@ test("Configurações é componente React estável e não uma função com hooks
   const settings=read("src/components/delivery/StorePanel.jsx");
   assert.match(dashboard,/const StorePanel = lazy\(\(\) => import\("@\/components\/delivery\/StorePanel"\)\)/);
   assert.match(dashboard,/<Suspense fallback=\{<Loading \/>\}>/);
-  assert.match(settings,/export default function StorePanel\(\{ selectedOrganization, currentUser \}\)/);
+  assert.match(settings,/export default function StorePanel\(\{ selectedOrganization, currentUser, agentActive=false \}\)/);
   assert.doesNotMatch(settings,/export function createStorePanel/);
   assert.doesNotMatch(dashboard,/createStorePanel/);
   assert.doesNotMatch(dashboard,/store:\s*StorePanel\s*[,}]/);

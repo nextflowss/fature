@@ -379,6 +379,7 @@ async function handleWebhook(req,envelope,b44){
    {message:message.text,maxRetries:1}
   );
   if(reply.duplicate&&reply.sent)return ok({duplicate:true,alreadyDelivered:true});
+  if(!await agentAllowed(svc,org))return ok({ignored:true,reason:"AGENT_PLAN_REQUIRED"});
   try{
    await providerJson(fetch,cfg.baseUrl,"/send/text",{
     method:"POST",token:instanceToken,

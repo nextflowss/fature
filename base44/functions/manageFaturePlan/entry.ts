@@ -77,7 +77,10 @@ export default async function(req:Request):Promise<Response>{
   // Re-read: duplicated concurrent requests fail closed, never grant twice.
   record=await agentMonth(svc,org,month);
   const active=confirmedAgent(record,month);
-  const finalQuote=billingQuote(sales,active);
-  return json({ok:true,competence:month,...finalQuote,agent_active:active,agent_state:record?.state||"none",agent_paid_cents:active?18990:0,can_confirm:admin,base_payment_automated:false,estimate:true});
+  const paidAddon=Boolean(record&&["paid","revoked"].includes(record.state)&&record.amount_cents===18990&&record.payment_reference&&record.confirmed_at);
+  const finalQuote=billingQuote(sales,false);
+  // Revoking access does not erase an amount already received, nor imply a refund.
+  const agentFee=paidAddon?18990:0;
+  return json({ok:true,competence:month,...finalQuote,agent_fee_cents:agentFee,total_cents:finalQuote.base_fee_cents+agentFee,agent_active:active,agent_state:record?.state||"none",agent_paid_cents:agentFee,can_confirm:admin,base_payment_automated:false,estimate:true});
  }catch{return fail("Não foi possível confirmar a competência. Nenhuma cobrança ou ativação foi presumida.",503);}
 }
