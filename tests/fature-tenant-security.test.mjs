@@ -86,3 +86,15 @@ test("isolated Base44 bundles use identical authorization contract",()=>{
   assert.equal(fs.readFileSync("base44/functions/"+dir+"/tenantAccess.mjs","utf8"),canonical,dir);
  assert.equal(fs.readFileSync("src/components/delivery/users/tenantAccess.mjs","utf8"),canonical);
 });
+
+
+test("credentials, billing rights and private agent state remain admin-only at entity level",()=>{
+ for(const name of ["IntegrationCredential","NexWhatsAppConnection","FatureAgentMonth","NexCommerceSession","NexWhatsAppInbox","NexWhatsAppTypingState","NexCommerceLearning","NexProfile"]){
+  const schema=JSON.parse(fs.readFileSync("base44/entities/"+name+".jsonc","utf8"));
+  for(const operation of ["create","read","update","delete"])
+   assert.deepEqual(schema.rls[operation],{user_condition:{role:"admin"}},name+":"+operation);
+ }
+ const user=JSON.parse(fs.readFileSync("base44/entities/User.jsonc","utf8"));
+ for(const field of ["organization_id","store_id"])
+  assert.deepEqual(user.properties[field].rls.update,{user_condition:{role:"admin"}});
+});

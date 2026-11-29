@@ -11,7 +11,8 @@ export default async function(req: Request): Promise<Response> {
     const base44 = createClientFromRequest(req);
     const raw=await req.text();
     if(!raw||raw.length>2000)return Response.json({error:"Solicitação inválida."},{status:400});
-    const body=JSON.parse(raw);
+    let body;
+    try{body=JSON.parse(raw);}catch{return Response.json({error:"Solicitação inválida."},{status:400});}
     if(!body||typeof body!=="object"||Array.isArray(body))return Response.json({error:"Solicitação inválida."},{status:400});
     const slug = String(body.slug || "").trim().toLowerCase();
 

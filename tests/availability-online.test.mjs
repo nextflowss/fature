@@ -87,7 +87,7 @@ test("both public endpoints enforce server-side availability",()=>{
 });
 test("merchant closure backend checks role and compare-and-set",()=>{
   const src=fs.readFileSync("base44/functions/manageStoreAvailability/entry.ts","utf8");
-  assert.match(src,/user.role!=="admin"/);
+  assert.match(src,/if\(!await tenantOwnerAuthorized\(base44,user,org\)\)return fail/);
   assert.match(src,/updated_date:expected/);
   assert.match(src,/cancel_schedule/);
 });
