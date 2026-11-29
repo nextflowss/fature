@@ -37,3 +37,53 @@ test("native loader preserves expenses, refuses incomplete reads and skips expen
  await assert.rejects(loadNativeData({...entities,PosSale:{filter:async()=>{throw Error("offline");}}},"A",true),/offline/);
  await assert.rejects(loadNativeData({...entities,Payable:entity("payable",[{...payable,paid_at:null}])},"A",true),/data/);
 });
+
+
+test("larger finance pages preserve complete totals with fewer requests",async t=>{
+ const rows=Array.from({length:2001},(_,i)=>({...paid,id:"p"+i,total:10}));
+ const calls=[];
+ const entity={filter:async(q,sort,limit,skip,fields)=>{
+   assert.equal(q.organization_id,"A");calls.push({limit,skip,fields});
+   const page=rows.slice(skip,skip+limit);
+   return fields?page.map(row=>Object.fromEntries(fields.filter(key=>Object.hasOwn(row,key)).map(key=>[key,row[key]]))):page;
+ }};
+ const old=await readOwnRows(entity,"A",{payment_status:"paid"});
+ const before=calls.length;calls.length=0;
+ const result=await loadNativeData({NativeOrder:entity,PosSale:{filter:async()=>[]}},"A",false);
+ assert.equal(before,11);assert.equal(calls.length,5);
+ assert.equal(summarizeReceipts(result.receipts).total,20010);
+ assert.equal(summarizeReceipts(buildNativeReceipts(old,[],"A")).total,20010);
+ assert.ok(calls.every(c=>!c.fields.includes("items")&&!c.fields.includes("customer_name")&&c.fields.includes("paid_at")));
+ t.diagnostic("2001 paid rows: 11 -> 5 requests, same total; projected overview data");
+});
+
+test("overview field projection preserves split payment totals and finance keeps details",async()=>{
+ const sale={...paid,id:"pos1",sale_type:"table",table_status:"closed",total:50,payment_parts:[{method:"PIX",amount:20},{method:"Dinheiro",amount:30}],items:[{name:"Fictício",quantity:1}],customer_name:"Cliente teste"};
+ const entity=data=>({filter:async(q,sort,limit,skip,fields)=>fields?data.map(row=>Object.fromEntries(fields.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]))):data});
+ const entities={NativeOrder:entity([]),PosSale:entity([sale]),Payable:entity([])};
+ const overview=await loadNativeData(entities,"A");
+ const finance=await loadNativeData(entities,"A",true);
+ assert.deepEqual(summarizeReceipts(overview.receipts),summarizeReceipts(finance.receipts));
+ assert.deepEqual(overview.receipts.map(r=>r.cents),[2000,3000]);
+ assert.deepEqual(overview.receipts[0].order.items,[]);
+ assert.equal(finance.receipts[0].order.items.length,1);
+ assert.equal(finance.receipts[0].order.customer,"Cliente teste");
+});
+
+test("report pagination covers more than the former 1000-row limit and fails closed",async()=>{
+ const rows=Array.from({length:1251},(_,i)=>({...paid,id:"p"+i}));
+ const pages=[];
+ const result=await readOwnRows({filter:async(q,s,l,skip)=>{assert.equal(q.status,"completed");pages.push(skip);return rows.slice(skip,skip+l);}},"A",{status:"completed"},{pageSize:500});
+ assert.equal(result.length,1251);assert.deepEqual(pages,[0,500,1000]);
+ await assert.rejects(readOwnRows({filter:async(q,s,l,skip)=>{if(skip)throw Error("offline");return rows.slice(0,500);}},"A",{status:"completed"},{pageSize:500}),/offline/);
+ await assert.rejects(readOwnRows({filter:async()=>rows},"A",{},{pageSize:500}),/inválida/);
+ await assert.rejects(readOwnRows({filter:async()=>({items:[],has_more:true})},"A",{},{pageSize:500}),/incompleta/);
+});
+
+test("explicit final page and scope are honored without a redundant request",async()=>{
+ let calls=0;
+ const rows=Array.from({length:500},(_,i)=>({...paid,id:"p"+i}));
+ const result=await readOwnRows({filter:async()=>{calls++;return {items:rows,has_more:false};}},"A",{},{pageSize:500});
+ assert.equal(result.length,500);assert.equal(calls,1);
+ await assert.rejects(readOwnRows({filter:async()=>[{...paid,organization_id:"B"}]},"A",{},{pageSize:500}),/inconsistente/);
+});

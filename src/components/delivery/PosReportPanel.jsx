@@ -1,4 +1,5 @@
 import { createRefreshBatch } from "@/components/delivery/performance/refreshBatch.mjs";
+import { readOwnRows, moneyCents } from "./finance/nativeFinanceModel.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -47,15 +48,17 @@ export default function PosReportPanel({ selectedOrganization }) {
   }, [period]);
 
   const salesQuery = useQuery({
-    // Range is filtered locally; changing 7d/30d must not download the same
-    // 1000 invoices again every time a filter is touched.
+    // Read the complete bounded history once, and apply periods locally.
+    // A failed page must never be presented as an empty or complete report.
     queryKey: ["pos-sales-report", selectedOrganization],
     enabled: Boolean(selectedOrganization),
     queryFn: async () => {
-      const query = { organization_id: selectedOrganization, status: "completed" };
-      const opts = { sort: "-created_date", limit: 1000 };
-      const res = await base44.entities.PosSale.filter(query, opts);
-      return res.items || res;
+      const rows=await readOwnRows(base44.entities.PosSale,selectedOrganization,{status:"completed"},{pageSize:500});
+      for(const row of rows){
+        if(row.status!=="completed")throw Error("Venda fora do escopo do relatório.");
+        moneyCents(row.total);
+      }
+      return rows;
     },
     staleTime: 30000,
   });
@@ -71,13 +74,13 @@ export default function PosReportPanel({ selectedOrganization }) {
   }, [selectedOrganization, client]);
 
   const filteredSales = useMemo(() => {
-    if (!salesQuery.data) return [];
+    if (salesQuery.isError || !salesQuery.data) return [];
     if (!range) return salesQuery.data;
     return salesQuery.data.filter((s) => {
       const k = dayKey(s.closed_at || s.opened_at || s.created_date);
       return k >= range.start && k <= range.end;
     });
-  }, [salesQuery.data, range]);
+  }, [salesQuery.data, salesQuery.isError, range]);
 
   const summary = useMemo(() => {
     const revenue = filteredSales.reduce((s, r) => s + Number(r.total || 0), 0);
@@ -133,7 +136,7 @@ export default function PosReportPanel({ selectedOrganization }) {
   const chartHeight = Math.max(200, Math.min(400, chartData.length * 32));
 
   const exportPDF = async () => {
-    if (exportingPDF) return;
+    if (exportingPDF || salesQuery.isError || !filteredSales.length) return;
     setExportingPDF(true);
     try {
     // PDF generation is a heavy dependency: load only after the user requests export.
@@ -149,7 +152,7 @@ export default function PosReportPanel({ selectedOrganization }) {
     doc.setTextColor(103, 232, 249);
     doc.setFontSize(16);
     doc.setFont("helvetica", "bold");
-    doc.text("Next Delivery - Relatório de Vendas PDV", margin, 12);
+    doc.text("Faturê - Relatório de Vendas PDV", margin, 12);
     doc.setTextColor(180, 180, 180);
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
@@ -265,6 +268,12 @@ export default function PosReportPanel({ selectedOrganization }) {
 
       {salesQuery.isLoading ? (
         <div className="flex min-h-[300px] items-center justify-center"><Clock className="h-7 w-7 animate-spin text-cyan-300" /></div>
+      ) : salesQuery.isError ? (
+        <div role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-5 text-sm text-amber-200">
+          <p className="font-semibold">Não foi possível confirmar o histórico de vendas.</p>
+          <p className="mt-1 text-xs">Nenhum total parcial ou PDF será exibido. Confira a conexão e tente novamente.</p>
+          <button type="button" onClick={()=>salesQuery.refetch()} disabled={salesQuery.isFetching} className="mt-3 rounded-lg border border-amber-400/30 px-3 py-2 font-semibold disabled:opacity-50">Tentar novamente</button>
+        </div>
       ) : filteredSales.length === 0 ? (
         <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
           <Receipt className="mb-3 h-8 w-8 text-slate-600" />
@@ -345,7 +354,7 @@ export default function PosReportPanel({ selectedOrganization }) {
           <section className="rounded-2xl border border-white/8 bg-white/[0.035] p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-white">Vendas recentes</h3>
-              <span className="text-xs text-slate-500">{sortedSales.length} venda(s)</span>
+              <span className="text-xs text-slate-500">{Math.min(50,sortedSales.length)} de {sortedSales.length} venda(s) · PDF completo</span>
             </div>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">

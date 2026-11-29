@@ -3,18 +3,22 @@ export function moneyCents(value){if(value==null||value===""||typeof value==="bo
 
 export function paymentCode(value){return ({dinheiro:"01",pix:"17","cartão de crédito":"03","cartão de débito":"04","cartão":"card_unspecified"})[String(value||"").trim().toLocaleLowerCase("pt-BR")]||"unknown";}
 
-export async function readOwnRows(entity,organizationId,filters={}){
+export async function readOwnRows(entity,organizationId,filters={},options={}){
   if(!organizationId)throw Error("Empresa não informada.");
-  const pageSize=200,maxRows=20000,seen=new Set(),rows=[];
+  const {pageSize=200,fields}=options;
+  if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>1000)throw Error("Tamanho de página inválido.");
+  const maxRows=20000,seen=new Set(),rows=[];
   for(let skip=0;skip<maxRows;){
-    const result=await entity.filter({...filters,organization_id:organizationId},"-created_date",pageSize,skip);
+    const query={...filters,organization_id:organizationId};
+    const limit=Math.min(pageSize,maxRows-skip);
+    const result=fields?await entity.filter(query,"-created_date",limit,skip,fields):await entity.filter(query,"-created_date",limit,skip);
     const batch=Array.isArray(result)?result:result?.items;
-    if(!Array.isArray(batch))throw Error("Resposta financeira inválida.");
+    if(!Array.isArray(batch)||batch.length>limit)throw Error("Resposta financeira inválida.");
     for(const row of batch){
       if(!row?.id||row.organization_id!==organizationId||seen.has(String(row.id)))throw Error("Consulta financeira inconsistente; atualize os dados.");
       seen.add(String(row.id));rows.push(row);
     }
-    if(batch.length<pageSize&&!result?.has_more)return rows;
+    if(result?.has_more===false||batch.length<limit&&!result?.has_more)return rows;
     if(!batch.length)throw Error("Paginação incompleta.");
     skip+=batch.length;
   }
@@ -46,8 +50,19 @@ export function buildNativeReceipts(nativeOrders,posSales,organizationId){
 
 export function summarizeReceipts(receipts){const ids=new Set(receipts.map(r=>r.order.id));const total=receipts.reduce((sum,r)=>sum+r.cents,0)/100;return {total,count:ids.size,average:ids.size?total/ids.size:0};}
 
+// The overview only displays receipt totals, not customer or line-item details.
+// Keep all fields required to validate payment state, total and split payments.
+const OVERVIEW_RECEIPT_FIELDS=["id","organization_id","payment_status","status","paid_at","total","payment_method","delivery_fee","fulfillment_type"];
+const OVERVIEW_POS_FIELDS=[...OVERVIEW_RECEIPT_FIELDS,"sale_type","table_status","payment_parts"];
+const FINANCE_PAGE_SIZE=500;
 export async function loadNativeData(entities,org,includePayables=false){
-  const [native,pos,payables]=await Promise.all([readOwnRows(entities.NativeOrder,org,{payment_status:"paid"}),readOwnRows(entities.PosSale,org,{payment_status:"paid"}),includePayables?readOwnRows(entities.Payable,org):Promise.resolve([])]);
+  const nativeOptions={pageSize:FINANCE_PAGE_SIZE,...(!includePayables?{fields:OVERVIEW_RECEIPT_FIELDS}:{})};
+  const posOptions={pageSize:FINANCE_PAGE_SIZE,...(!includePayables?{fields:OVERVIEW_POS_FIELDS}:{})};
+  const [native,pos,payables]=await Promise.all([
+    readOwnRows(entities.NativeOrder,org,{payment_status:"paid"},nativeOptions),
+    readOwnRows(entities.PosSale,org,{payment_status:"paid"},posOptions),
+    includePayables?readOwnRows(entities.Payable,org,{}, {pageSize:FINANCE_PAGE_SIZE}):Promise.resolve([]),
+  ]);
   for(const row of payables){if(row.status==="cancelled")continue;moneyCents(row.amount);if(row.status==="paid"&&(!row.paid_at||!Number.isFinite(Date.parse(row.paid_at))))throw Error("Despesa paga sem data de pagamento confirmada.");}
   return {receipts:buildNativeReceipts(native,pos,org),payables};
 }
