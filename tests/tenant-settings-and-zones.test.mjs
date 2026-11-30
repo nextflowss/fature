@@ -58,7 +58,9 @@ test("invitations never give a staff member global admin or allow staff editing 
   const fn=read("base44/functions/manageTenantUsers/entry.ts");
   assert.match(fn,/inviteUser\(email,"user"\)/);
   assert.match(fn,/member\.access_role!=="staff"/);
-  assert.match(fn,/other\.some\(m=>m\.organization_id!==org\)/);
+  assert.match(fn,/readTenantBinding\(base44\.asServiceRole\.entities,email\)/);
+  assert.match(fn,/binding\.membership\.organization_id!==org/);
+  assert.match(fn,/readTenantBinding\(base44\.asServiceRole\.entities,member\.user_email\)/);
   assert.match(fn,/updated_date:expected/);
   assert.doesNotMatch(fn,/inviteUser\(email,"admin"\)/);
 });

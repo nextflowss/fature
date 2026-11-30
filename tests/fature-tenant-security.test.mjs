@@ -9,7 +9,7 @@ const user={role:"user",email:"owner@example.test"};
 const member={organization_id:"shop-A",user_email:user.email,active:true,access_role:"owner"};
 const tenant={organization_id:"shop-A",active:true,store_id:0};
 const svc=(members=[member],tenants=[tenant])=>({
- TenantMembership:{filter:async query=>{assert.equal(query.user_email,user.email);assert.equal(query.active,true);return {items:members};}},
+ TenantMembership:{filter:async query=>{assert.deepEqual(query,{user_email:user.email});return {items:members};}},
  Tenant:{filter:async query=>{assert.equal(query.organization_id,"shop-A");assert.equal(query.active,true);return {items:tenants};}}
 });
 const client=entities=>({asServiceRole:{entities}});
