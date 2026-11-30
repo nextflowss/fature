@@ -30,8 +30,20 @@ export async function agentMonth(svc,org,month=competence()){
  if(result?.has_more===true||rows.length>1||rows.some(row=>row.organization_id!==org||row.competence!==month))throw Error("AMBIGUOUS_AGENT_MONTH");
  return rows[0]||null;
 }
+export function validPaymentReference(value){
+ return typeof value==="string"&&value.trim().length>=4&&value.trim().length<=120;
+}
+export function validConfirmedAt(value){
+ const day=typeof value==="string"&&/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i.exec(value)?.[1];
+ if(!day||!Number.isFinite(Date.parse(value)))return false;
+ const midnight=new Date(day+"T00:00:00Z");
+ return Number.isFinite(midnight.getTime())&&midnight.toISOString().slice(0,10)===day;
+}
+export function validAgentReceipt(row){
+ return Boolean(row&&row.amount_cents===18990&&validPaymentReference(row.payment_reference)&&validConfirmedAt(row.confirmed_at));
+}
 export function confirmedAgent(row,month=competence()){
- return Boolean(row&&row.competence===month&&row.state==="paid"&&row.amount_cents===18990&&[6990,12990].includes(row.eligible_base_fee_cents)&&row.payment_reference&&row.confirmed_at);
+ return Boolean(row&&row.competence===month&&row.state==="paid"&&[6990,12990].includes(row.eligible_base_fee_cents)&&validAgentReceipt(row));
 }
 export async function agentAllowed(svc,org){
  try{

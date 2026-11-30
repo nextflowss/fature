@@ -1,8 +1,9 @@
 import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
-import {competence,billingQuote,rowsOf,activeTenant,agentMonth,confirmedAgent} from "./faturePlanPolicy.mjs";
+import {competence,billingQuote,rowsOf,activeTenant,agentMonth,confirmedAgent,validPaymentReference,validAgentReceipt} from "./faturePlanPolicy.mjs";
 const json=(body,status=200)=>Response.json(body,{status,headers:{"cache-control":"no-store"}});
 const fail=(error,status=400)=>json({ok:false,error},status);
+const receiptInconsistent=record=>Boolean(record&&["paid","revoked"].includes(record.state)&&!validAgentReceipt(record));
 function monthRange(month){
  const [year,m]=month.split("-").map(Number);
  return {start:new Date(month+"-01T00:00:00-03:00").toISOString(),end:new Date(Date.UTC(year,m,1,3)).toISOString()};
@@ -49,6 +50,8 @@ export default async function(req:Request):Promise<Response>{
   const month=competence();
   let record=await agentMonth(svc,org,month);
   if(action==="access")return json({ok:true,competence:month,agent_active:confirmedAgent(record,month)});
+  // Do not infer a receipt or overwrite a malformed historical confirmation.
+  if(action!=="revoke_agent"&&receiptInconsistent(record))return fail("Confirmação de pagamento inconsistente. Solicite reconciliação.",409);
   const sales=await revenue(svc,org,month);
   const quote=billingQuote(sales,confirmedAgent(record,month));
   // A request never authorizes the agent and never charges the merchant.
@@ -62,9 +65,9 @@ export default async function(req:Request):Promise<Response>{
    if(!record)return fail("Nenhuma solicitação nesta competência.",404);
    if(action==="confirm_agent"){
     if(!quote.eligible)return fail("Faixa gratuita não elegível.",409);
-    if(record.state==="paid")return json({ok:true,already_confirmed:true});
-    const reference=String(b.payment_reference||"").trim();
-    if(record.state!=="requested"||reference.length<4||reference.length>120||b.payment_confirmed!==true)return fail("Confirme o recebimento real de R$ 189,90 e informe uma referência.");
+    if(record.state==="paid")return confirmedAgent(record,month)?json({ok:true,already_confirmed:true}):fail("Confirmação de pagamento inconsistente. Solicite reconciliação.",409);
+    const reference=typeof b.payment_reference==="string"?b.payment_reference.trim():"";
+    if(record.state!=="requested"||!validPaymentReference(reference)||b.payment_confirmed!==true)return fail("Confirme o recebimento real de R$ 189,90 e informe uma referência.");
     const patch={state:"paid",amount_cents:18990,eligible_base_fee_cents:quote.base_fee_cents,payment_reference:reference,confirmed_at:new Date().toISOString(),confirmed_by:String(user.email||"")};
     const changed=await svc.FatureAgentMonth.updateMany({id:record.id,organization_id:org,competence:month,state:"requested",updated_date:record.updated_date},{$set:patch});
     if(changed.updated!==1)return fail("Solicitação alterada. Atualize.",409);
@@ -76,7 +79,12 @@ export default async function(req:Request):Promise<Response>{
   // Re-read: duplicated concurrent requests fail closed, never grant twice.
   record=await agentMonth(svc,org,month);
   const active=confirmedAgent(record,month);
-  const paidAddon=Boolean(record&&["paid","revoked"].includes(record.state)&&record.amount_cents===18990&&record.payment_reference&&record.confirmed_at);
+  if(receiptInconsistent(record)){
+   // Revocation remains available; never invent a confirmed amount in its response.
+   if(action==="revoke_agent"&&record.state==="revoked")return json({ok:true,agent_active:false,agent_state:"revoked",reconciliation_required:true});
+   return fail("Confirmação de pagamento inconsistente. Solicite reconciliação.",409);
+  }
+  const paidAddon=Boolean(record&&["paid","revoked"].includes(record.state)&&validAgentReceipt(record));
   const finalQuote=billingQuote(sales,false);
   // Revoking access does not erase an amount already received, nor imply a refund.
   const agentFee=paidAddon?18990:0;
