@@ -7,7 +7,7 @@ import ProductCustomizer from "@/components/delivery/ProductCustomizer";
 import StorefrontProductCard from "@/components/delivery/store/StorefrontProductCard";
 import ServiceRequestDialog from "@/components/delivery/store/ServiceRequestDialog";
 import {businessVertical,catalogLabels} from "@/components/delivery/store/businessModel.mjs";
-import {contrastText,effectiveStorefrontDesign} from "@/components/delivery/store/storefrontDesignModel.mjs";
+import {contrastText,effectiveStorefrontDesign,readableBrandText} from "@/components/delivery/store/storefrontDesignModel.mjs";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -141,7 +141,7 @@ export default function StoreMenu({mode="online"}) {
       <div className="relative mx-auto max-w-5xl px-4 py-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">{isTable?<><UtensilsCrossed className="h-3.5 w-3.5"/>Cardápio da mesa</>:<><ShoppingBag className="h-3.5 w-3.5"/>{isService?"Catálogo de serviços":vertical==="retail"?"Catálogo de produtos":"Delivery e retirada"}</>}</span>
-          {isTable?<Link to={"/"+store?.slug} className="text-xs font-bold" style={{color:design.accent_color}}>Ir para entrega/retirada</Link>:store?.accept_dine_in&&<Link to={"/"+store?.slug+"/mesa"} className="text-xs font-bold" style={{color:design.accent_color}}>Pedir na mesa</Link>}
+          {isTable?<Link to={"/"+store?.slug} className="rounded-full bg-white px-3 py-1.5 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{color:readableBrandText(design.accent_color,"#ffffff")}}>Ir para entrega/retirada</Link>:store?.accept_dine_in&&<Link to={"/"+store?.slug+"/mesa"} className="rounded-full bg-white px-3 py-1.5 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{color:readableBrandText(design.accent_color,"#ffffff")}}>Pedir na mesa</Link>}
         </div>
         {isTable&&<div className="mb-4 rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-xs leading-5 text-slate-700">
           <strong className="block text-slate-900">Faça seu pedido sem chamar o garçom.</strong>

@@ -117,7 +117,8 @@ export function parseOptionSelection(text,group){
  const options=activeOptions(group);
  const min=Number(group.min_select??0);
  const max=Number(group.max_select??1);
- if(min===0&&(isNo(value)||value==="0"))return {ids:[]};
+ // A displayed numeric choice takes priority over the legacy "2 = no".
+ if(min===0&&((isNo(value)&&!(value==="2"&&options[1]))||value==="0"||value==="sem extras"))return {ids:[]};
  const exact=options.find(o=>normalizeText(o.name)===value);
  if(exact)return {ids:[String(exact.id)]};
  const parts=value.split(/,|\s+e\s+/).map(x=>x.trim()).filter(Boolean);
@@ -633,6 +634,9 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   if(!available.length)return commit("As formas de pagamento precisam ser cadastradas pelo responsável da loja antes da finalização.","payment");
   const method=pickPayment(msg,available);
   if(!method)return commit("Esta forma de pagamento não consta nas configurações da loja. Opções: "+available.join(", ")+".","payment");
+  if(method!=="Dinheiro"||d.payment!==method){
+   d.change_for=0;d.cash_change_answered=false;
+  }
   d.payment=method;
   if(method==="Dinheiro")return commit("Vai precisar de troco? 💵 Se sim, para qual valor? Pode responder *50 reais* ou *sem troco*.","change");
   return commit(presentReview(d,ctx),"review");
@@ -658,12 +662,13 @@ export function nextCommerceTurn(previous={},incoming="",rawContext={},mode="tes
   if(priced.total===null&&mode==="live")return commit("A taxa de entrega ainda está sem configuração. Preciso que a loja confirme antes de registrar um pedido.","review");
   const available=paymentMethods(ctx.store);
   if(mode==="live"&&!available.includes(d.payment))return commit("A forma de pagamento foi alterada; escolha outra antes de prosseguir.","payment");
+  if(d.payment!=="Dinheiro"){d.change_for=0;d.cash_change_answered=false;}
   if(d.payment==="Dinheiro"&&d.change_for>0&&d.change_for<priced.total)return commit("O valor para troco não cobre o total atualizado.","change");
   if(mode!=="live")return {stage:"done",draft:freshDraft(),shouldCreate:false,reply:"✅ *Comanda simulada!*\n"+cartText(d,ctx)+"\nEntrega: "+(priced.fee===null?"a confirmar":money(priced.fee))+"\n*Total: "+(priced.total===null?"a confirmar":money(priced.total))+"*\n"+(d.channel==="delivery"?"Destino: "+d.street+", "+d.number+" — "+d.district:"Retirada no balcão")+"\nPagamento: "+d.payment+"\n*Teste simulado concluído, sem venda ou cobrança real.*"};
   if(!d.request_id)d.request_id=crypto.randomUUID();
   return {stage:"submitting",draft:d,shouldCreate:true,reply:"Registrando seu pedido... Confirmação pendente.",request:{
    slug:ctx.store.public_slug||ctx.store.slug,customer_name:d.name,customer_phone:clean(rawContext.phone,15),
-   fulfillment_type:d.channel,items:d.cart,payment_method:d.payment,cash_change_for:d.change_for||undefined,
+   fulfillment_type:d.channel,items:d.cart,payment_method:d.payment,cash_change_for:d.payment==="Dinheiro"?(d.change_for||undefined):undefined,
    expected_total:priced.total,
    delivery_zone_id:d.zone_id,address_district:d.district,address_street:d.street,address_number:d.number,
    address_reference:d.reference,address_city:ctx.store.address_city||"",client_request_id:d.request_id

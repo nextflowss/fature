@@ -50,7 +50,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
   const submit=async()=>{
     if(submitLock.current||submitting)return;
     if(!onlineAvailable||!chosenAvailable){setError("Atendimento encerrado para este canal. Volte ao cardápio e atualize.");return;}
-    if(!canProceedStep1||!canProceedStep2||!cashValid||!hasPayment||grandTotal===null){setError("Confirme os dados, o pagamento aceito e a taxa de entrega antes de concluir.");return;}
+    if(!canProceedStep1||!canProceedStep2||!cashValid||!hasPayment||grandTotal===null||!Number.isFinite(grandTotal)){setError("Confirme os dados, o pagamento aceito e a taxa de entrega antes de concluir.");return;}
     submitLock.current=true;setSubmitting(true);setError("");
     try{
       const payload={
@@ -68,6 +68,7 @@ export function CheckoutFlow({store,cart,cartTotal,primaryColor,onBack,onSuccess
         address_reference:isTable?"":form.address_reference,
         items:cart.map(item=>({product_id:item.product_id||item.id,quantity:item.quantity,selections:item.selections||[],notes:item.notes||""})),
         client_request_id:requestIdRef.current,
+        expected_total:grandTotal,
         payment_method:isTable?"Pagar na mesa / no caixa":form.payment_method,
         cash_change_for:!isTable&&form.payment_method==="Dinheiro"&&form.cash_change_for?cash:undefined,
         notes:store?.show_order_notes===false?"":form.notes,
