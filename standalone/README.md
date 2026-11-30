@@ -18,7 +18,7 @@ Apenas se for necessário executar no PC; não exige credenciais do Base44.
 
 ```powershell
 node standalone/scripts/init-lab.mjs
-docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml up --build -d --wait db api
+docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml up --build -d --wait db api proxy
 docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml --profile test run --rm --no-deps test
 Invoke-RestMethod http://127.0.0.1:17844/health
 ```
@@ -45,3 +45,5 @@ Aceite desta rodada: CI Docker real, isolamento, sessão revogada, reativação 
 ## Atualização 0.2
 
 A fatia comercial migra quatro handlers, o cardápio e checkout original. O serviço migrate aplica a migration 002 aditiva ao volume existente. A interface pública está em http://127.0.0.1:17844/<slug fictício>; as lojas fictícias são geradas pela suíte de integração. Consulte [MIGRATION-STATUS.md](MIGRATION-STATUS.md). As descrições anteriores da etapa 0.1 são históricas. Nenhuma configuração de produção nem variável nova. Nenhum SDK Base44 utilizado pelo runtime da loja migrada.
+
+O proxy nginx é a única porta publicada (127.0.0.1:17844). A API e o banco ficam exclusivamente na rede interna lab; o proxy tem destino fixo api:8080, sem encaminhamento arbitrário.
