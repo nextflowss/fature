@@ -55,3 +55,7 @@ A migration 003 amplia os registros isolados para PDV, cupons e clientes. Os han
 ## Atualização 0.4
 
 A rota local /operacao reaproveita as telas originais de pedidos, PDV e relatórios PDV. Autenticação própria com token em memória e polling de sessão, sem fallback Base44. Testes geram contas fictícias em arquivo temporário privado no runner. Migration 004 amplia apenas as políticas de escrita de cupom. Nenhuma variável nova. Não usar credenciais de clientes.
+
+## Atualização 0.5
+
+Migration 005 amplia o conjunto de contratos de gestão e serviços. Os mesmos comandos Compose aplicam a migration aditiva. Slugs globais são reservados em transação sem acesso à configuração de outra empresa. Nenhuma variável nova. A UI administrativa completa e armazenamento de mídia seguem pendentes.

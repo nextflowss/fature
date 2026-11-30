@@ -6,8 +6,18 @@ import manageBoardOrder from "../ported/manageBoardOrder/entry.mjs";
 import managePosSale from "../ported/managePosSale/entry.mjs";
 import getMyDeliveryPermissions from "../ported/getMyDeliveryPermissions/entry.mjs";
 import {buildNativeReceipts,summarizeReceipts} from "../ported/nativeFinanceModel.mjs";
-const publicHandlers={getPublicMenu,createNativeOrder};
-const protectedHandlers={manageKitchen,manageBoardOrder,managePosSale,getMyDeliveryPermissions};
+import manageMerchantCatalog from "../ported/manageMerchantCatalog/entry.mjs";
+import manageCatalogPause from "../ported/manageCatalogPause/entry.mjs";
+import manageStoreAvailability from "../ported/manageStoreAvailability/entry.mjs";
+import manageStoreSchedule from "../ported/manageStoreSchedule/entry.mjs";
+import manageDeliveryZones from "../ported/manageDeliveryZones/entry.mjs";
+import manageStoreBranding from "../ported/manageStoreBranding/entry.mjs";
+import manageStoreDetails from "../ported/manageStoreDetails/entry.mjs";
+import manageGeneralSettings from "../ported/manageGeneralSettings/entry.mjs";
+import createServiceRequest from "../ported/createServiceRequest/entry.mjs";
+import manageServiceRequests from "../ported/manageServiceRequests/entry.mjs";
+const publicHandlers={getPublicMenu,createNativeOrder,createServiceRequest};
+const protectedHandlers={manageKitchen,manageBoardOrder,managePosSale,getMyDeliveryPermissions,manageMerchantCatalog,manageCatalogPause,manageStoreAvailability,manageStoreSchedule,manageDeliveryZones,manageStoreBranding,manageStoreDetails,manageGeneralSettings,manageServiceRequests};
 export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFound}){
  const bad=message=>new Denied(400,message);
  const asRequest=(name,body)=>new Request("http://fature.invalid/"+name,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
@@ -18,7 +28,7 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
   return data;
  }
  for(const [name,handler] of Object.entries(publicHandlers)){
-  app.post("/api/public/"+name,{bodyLimit:name==="createNativeOrder"?100000:2000},async req=>{
+  app.post("/api/public/"+name,{bodyLimit:name==="createNativeOrder"?100000:name==="createServiceRequest"?6000:2000},async req=>{
    const body=req.body;validateBody(body);
    const slug=typeof body.slug==="string"?body.slug.trim().toLowerCase():"";
    if(!/^[a-z0-9][a-z0-9-]{2,59}$/.test(slug))throw bad("Identificador da loja inválido.");
@@ -28,7 +38,7 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     if(!found)throw notFound();
     const org=found.organization_id;
     await c.query("SELECT set_config('fature.organization_id',$1,true)",[org]);
-    if(name==="createNativeOrder")await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",[org]);
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",[org]);
     return run(c,org,null,name,handler,{...body,slug});
    });
   });
@@ -44,6 +54,15 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     // completed request instead of creating a second table or leaking a uniqueness error.
     const previous=(await c.query("SELECT payload FROM lab_records WHERE organization_id=$1 AND kind='PosSale' AND payload->>'client_request_id'=$2",[a.organization_id,body.client_request_id])).rows[0];
     if(previous&&previous.payload.table_status!=="open")throw new Denied(409,"Tentativa já concluída. Atualize a tela.");
+   }
+   if(name==="manageStoreDetails"){
+    if(a.access_role!=="owner")throw forbidden();
+    const slug=typeof body.data?.public_slug==="string"?body.data.public_slug.trim().toLowerCase():"";
+    if(!/^[a-z0-9][a-z0-9-]{2,59}$/.test(slug)||["operacao","api","health","assets"].includes(slug))throw bad("Link curto inválido ou reservado.");
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,1))",[slug]);
+    const existing=(await c.query("SELECT organization_id FROM lab_store_directory WHERE slug=$1",[slug])).rows[0];
+    if(existing&&existing.organization_id!==a.organization_id)throw new Denied(409,"Este link já pertence a outra empresa.");
+    await c.query("INSERT INTO lab_store_directory(slug,organization_id) VALUES($1,$2) ON CONFLICT (slug) DO NOTHING",[slug,a.organization_id]);
    }
    return run(c,a.organization_id,a,name,handler,body);
   }));

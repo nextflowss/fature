@@ -19,6 +19,16 @@ COPY base44/functions/manageKitchen ./ported/manageKitchen
 COPY base44/functions/manageBoardOrder ./ported/manageBoardOrder
 COPY base44/functions/managePosSale ./ported/managePosSale
 COPY base44/functions/getMyDeliveryPermissions ./ported/getMyDeliveryPermissions
+COPY base44/functions/manageMerchantCatalog ./ported/manageMerchantCatalog
+COPY base44/functions/manageCatalogPause ./ported/manageCatalogPause
+COPY base44/functions/manageStoreAvailability ./ported/manageStoreAvailability
+COPY base44/functions/manageStoreSchedule ./ported/manageStoreSchedule
+COPY base44/functions/manageDeliveryZones ./ported/manageDeliveryZones
+COPY base44/functions/manageStoreBranding ./ported/manageStoreBranding
+COPY base44/functions/manageStoreDetails ./ported/manageStoreDetails
+COPY base44/functions/manageGeneralSettings ./ported/manageGeneralSettings
+COPY base44/functions/createServiceRequest ./ported/createServiceRequest
+COPY base44/functions/manageServiceRequests ./ported/manageServiceRequests
 COPY src/components/delivery/finance/nativeFinanceModel.mjs ./ported/nativeFinanceModel.mjs
 RUN node src/prepare-ports.mjs
 COPY --from=web /source/standalone/web-dist ./web-dist
