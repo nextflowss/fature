@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {stripTypeScriptTypes} from "node:module";
-for(const name of ["getPublicMenu","createNativeOrder","manageKitchen","manageBoardOrder"]){
+for(const name of ["getPublicMenu","createNativeOrder","manageKitchen","manageBoardOrder","managePosSale","getMyDeliveryPermissions"]){
  const source=readFileSync(new URL("../ported/"+name+"/entry.ts",import.meta.url),"utf8");
  const re=/import\s*\{\s*createClientFromRequest\s*\}\s*from\s*['"]npm:@base44\/sdk@[0-9.]+['"];?/g;
  if([...source.matchAll(re)].length!==1)throw Error("Unreviewed SDK import: "+name);

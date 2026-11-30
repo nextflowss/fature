@@ -23,6 +23,10 @@
 !base44/functions/manageKitchen/**
 !base44/functions/manageBoardOrder/
 !base44/functions/manageBoardOrder/**
+!base44/functions/managePosSale/
+!base44/functions/managePosSale/**
+!base44/functions/getMyDeliveryPermissions/
+!base44/functions/getMyDeliveryPermissions/**
 **/.env
 **/.env.*
 **/node_modules

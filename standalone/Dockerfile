@@ -17,6 +17,8 @@ COPY base44/functions/getPublicMenu ./ported/getPublicMenu
 COPY base44/functions/createNativeOrder ./ported/createNativeOrder
 COPY base44/functions/manageKitchen ./ported/manageKitchen
 COPY base44/functions/manageBoardOrder ./ported/manageBoardOrder
+COPY base44/functions/managePosSale ./ported/managePosSale
+COPY base44/functions/getMyDeliveryPermissions ./ported/getMyDeliveryPermissions
 COPY src/components/delivery/finance/nativeFinanceModel.mjs ./ported/nativeFinanceModel.mjs
 RUN node src/prepare-ports.mjs
 COPY --from=web /source/standalone/web-dist ./web-dist

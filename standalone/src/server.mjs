@@ -15,7 +15,7 @@ const dummy=await hashPassword(newToken());
 const publicAccount=a=>({id:a.id,organization_id:a.organization_id,access_role:a.access_role,can_read_orders:a.access_role==="owner"||a.can_read_orders===true});
 async function tx(fn){
  const c=await pool.connect();
- try{await c.query("BEGIN");const value=await fn(c);await c.query("COMMIT");return value;}
+ try{await c.query("BEGIN");const value=await fn(c);const committed=await c.query("COMMIT");if(committed.command!=="COMMIT")throw Error("Transaction did not commit");return value;}
  catch(e){try{await c.query("ROLLBACK");}catch{}throw e;}
  finally{c.release();}
 }

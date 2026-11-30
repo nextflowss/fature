@@ -77,7 +77,7 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    const request={id:order,organization_id:orgA,action:"mark_paid",expected_status:"completed"};
    const results=await Promise.all([board(request),board(request)]);
    assert.ok(results.every(r=>r.status===200));assert.equal(results.filter(r=>r.body.already_applied).length,1);
-   assert.deepEqual((await call("/api/commerce/finance",undefined,a)).body,{scope:"native_only",total:23,count:1,average:23});
+   assert.deepEqual((await call("/api/commerce/finance",undefined,a)).body,{scope:"native_and_pos",total:23,count:1,average:23});
    const row=(await db.query("SELECT payload FROM lab_records WHERE id=$1",[order])).rows[0].payload;
    assert.equal(row.payment_status,"paid");assert.ok(Number.isFinite(Date.parse(row.paid_at)));
   });

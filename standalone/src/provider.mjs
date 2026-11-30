@@ -1,10 +1,12 @@
 import {AsyncLocalStorage} from "node:async_hooks";
 import {randomUUID} from "node:crypto";
 const scope=new AsyncLocalStorage();
-const kinds=new Set(["StoreProfile","Product","ProductCategory","ComplementGroup","DeliveryZone","NativeOrder"]);
+const kinds=new Set(["StoreProfile","Product","ProductCategory","ComplementGroup","DeliveryZone","NativeOrder","PosSale","PosCoupon","Customer"]);
 const permitted={
  StoreProfile:new Set(["ticket_day","ticket_last_number","ticket_started_at"]),
- NativeOrder:new Set(["status","prep_started_at","ready_at","dispatched_at","completed_at","payment_status","paid_at","cancellation_reason","cancelled_at"])
+ NativeOrder:new Set(["status","prep_started_at","ready_at","dispatched_at","completed_at","payment_status","paid_at","cancellation_reason","cancelled_at"]),
+ PosSale:new Set(["status","payment_status","payment_method","payment_parts","cash_received","paid_at","closed_at","table_status","items","subtotal","discount","delivery_fee","extra_fee","total","coupon_code","coupon_discount","customer_name","customer_phone","customer_email","customer_cpf","customer_birthday","notes","kitchen_dispatch_pending","cancellation_reason","cancelled_at","kitchen_batches","kitchen_revision"]),
+ Customer:new Set(["district","street","number","reference","city","postal_code"])
 };
 const own=(o,k)=>Object.hasOwn(o,k);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -45,7 +47,7 @@ export function createClientFromRequest(req){
 export async function invokePort({c,org,account,req,name,handler}){
  const isPublic=["getPublicMenu","createNativeOrder"].includes(name);
  if(!isPublic&&!account)throw Error("Protected provider requires authenticated account");
- const allowedKinds=isPublic?new Set(["StoreProfile","Product","ProductCategory","ComplementGroup","DeliveryZone",...(name==="createNativeOrder"?["NativeOrder"]:[])]):new Set(["NativeOrder"]);
+ const allowedKinds=isPublic?new Set(["StoreProfile","Product","ProductCategory","ComplementGroup","DeliveryZone",...(name==="createNativeOrder"?["NativeOrder"]:[])]):new Set(name==="managePosSale"?["StoreProfile","Product","ProductCategory","ComplementGroup","PosSale","PosCoupon","Customer"]:name==="manageKitchen"?["NativeOrder","PosSale"]:name==="getMyDeliveryPermissions"?[]:["NativeOrder"]);
  const active=(await c.query("SELECT active FROM organizations WHERE id=$1",[org])).rows[0]?.active===true;
  const user=account?{id:account.id,email:account.email,role:"user"}:null;
  const membership=account?{id:account.id,organization_id:org,user_email:account.email,access_role:account.access_role,active:account.active,
@@ -58,19 +60,31 @@ export async function invokePort({c,org,account,req,name,handler}){
   entities[kind]={
    filter:async(q,o)=>listResult(await readRecords(c,org,kind),q,o),
    updateMany:async(q,patch)=>{
-    if((name==="createNativeOrder"&&kind!=="StoreProfile")||(!["manageKitchen","manageBoardOrder","createNativeOrder"].includes(name))||(name!=="createNativeOrder"&&kind!=="NativeOrder")||
+    const canUpdate=(name==="createNativeOrder"&&kind==="StoreProfile")||(name==="manageBoardOrder"&&kind==="NativeOrder")||(name==="manageKitchen"&&["NativeOrder","PosSale"].includes(kind))||(name==="managePosSale"&&["PosSale","Customer"].includes(kind));
+    if(!canUpdate||
        !q?.id||typeof q.id!=="string"||q.organization_id!==org||!patch?.$set||Object.keys(patch).length!==1||
        Object.keys(patch.$set).some(k=>!permitted[kind]?.has(k)))throw Error("Provider update denied");
     const r=await c.query("SELECT id,organization_id,payload,created_at,updated_at FROM lab_records WHERE id=$1 AND organization_id=$2 AND kind=$3 FOR UPDATE",[q.id,org,kind]);
     if(r.rowCount!==1||!match(record(r.rows[0]),q))return {updated:0};
-    const u=await c.query("UPDATE lab_records SET payload=payload||$1::jsonb,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 millisecond') WHERE id=$2 AND organization_id=$3 AND kind=$4",[JSON.stringify(patch.$set),q.id,org,kind]);
-    return {updated:u.rowCount};
+    // The original handler treats updating the saved customer address as optional.
+    // A rejected optional SQL write must not leave the enclosing sale transaction aborted.
+    const optional=name==="managePosSale"&&kind==="Customer";
+    if(optional)await c.query("SAVEPOINT pos_customer_address");
+    try{
+     const u=await c.query("UPDATE lab_records SET payload=payload||$1::jsonb,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 millisecond') WHERE id=$2 AND organization_id=$3 AND kind=$4",[JSON.stringify(patch.$set),q.id,org,kind]);
+     if(optional)await c.query("RELEASE SAVEPOINT pos_customer_address");
+     return {updated:u.rowCount};
+    }catch(e){
+     if(optional){await c.query("ROLLBACK TO SAVEPOINT pos_customer_address");await c.query("RELEASE SAVEPOINT pos_customer_address");}
+     throw e;
+    }
    },
    create:async(fields)=>{
-    if(name!=="createNativeOrder"||kind!=="NativeOrder"||fields.organization_id!==org||!fields.client_request_id||!fields.request_fingerprint)throw Error("Provider create denied");
+    const native=name==="createNativeOrder"&&kind==="NativeOrder",pos=name==="managePosSale"&&kind==="PosSale";
+    if((!native&&!pos)||fields.organization_id!==org||!fields.client_request_id||(native&&!fields.request_fingerprint)||(pos&&fields.sale_type!=="table"&&!fields.request_fingerprint))throw Error("Provider create denied");
     const {organization_id,...payload}=fields;
     if(["id","created_date","updated_date"].some(k=>own(payload,k)))throw Error("Invalid provider create metadata");
-    const r=await c.query("INSERT INTO lab_records(id,organization_id,kind,payload) VALUES($1,$2,'NativeOrder',$3::jsonb) RETURNING id,organization_id,payload,created_at,updated_at",[randomUUID(),org,JSON.stringify(payload)]);
+    const r=await c.query("INSERT INTO lab_records(id,organization_id,kind,payload) VALUES($1,$2,$3,$4::jsonb) RETURNING id,organization_id,payload,created_at,updated_at",[randomUUID(),org,kind,JSON.stringify(payload)]);
     return record(r.rows[0]);
    }
   };

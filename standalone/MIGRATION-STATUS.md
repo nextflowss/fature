@@ -1,4 +1,4 @@
-# EVIDA-7 / SDA — migração comercial 0.2
+# EVIDA-7 / SDA — migração comercial 0.3
 
 Baseline c09f7ee36604cb669903db406a8d5c07b839ca73, PR #43. Nenhuma mudança na main, PR #41, Base44, dados reais ou VPS. Objetivo integral: paridade funcional sem Deno e sem serviços Base44 no runtime independente.
 
@@ -25,3 +25,7 @@ A migration 002 é aditiva e mantém volume 0.1, contas e sessões. O modelo lab
 CI executa duas suítes PostgreSQL/HTTP, checkout original em Chromium 390/1440 sem rede externa, persistência e regressão original (507 testes, typecheck/lint/build). Só considerar aprovado após conclusão observada. Provas e prints em fature-independent-evidence. Não substitui QA independente ou paridade integral. Inventário dinâmico e autorização de cada função ainda necessitam revisão.
 
 Sem novas variáveis; senhas de lab existentes em standalone/.env.lab geradas por init-lab.mjs. Mesmo comando Compose do README. Rollback código em worktree no baseline; não destruir volume. Migração aditiva mantém tabelas adicionais sem uso pelo 0.1. Gate NO-GO até paridade, segurança, backup/restauração, homologação local e autorização final.
+
+## Incremento 0.3 — PDV e comandas
+
+Baseline 3791bda (CI 46476729123: 17 testes PostgreSQL/HTTP, checkout real Chromium desktop/mobile, restart, regressões 507). Reutiliza managePosSale, getMyDeliveryPermissions e todas as transições de manageKitchen para POS. Migration 003 aditiva: índices de unicidade por tentativa, mesa aberta e cupom; RLS por organização preservada, escrita limitada a contratos portados; sem DELETE. A API de recebimentos passa a somar nativo + PDV. Casos de teste independentes de concorrência, pagamento dividido, permissão, endereço e revogação. Até CI verde, 0.3 é candidato. A interface do operador e administração de cupons/clientes, estoque, catálogo, integrações e migração de dados continuam pendentes; não é paridade integral. Sem novas variáveis, sem dados reais. Rollback de código em worktree; preservar volume.
