@@ -1,4 +1,4 @@
-# EVIDA-7 / SDA — migração comercial 0.4
+# EVIDA-7 / SDA — migração comercial 0.5
 
 Baseline c09f7ee36604cb669903db406a8d5c07b839ca73, PR #43. Nenhuma mudança na main, PR #41, Base44, dados reais ou VPS. Objetivo integral: paridade funcional sem Deno e sem serviços Base44 no runtime independente.
 
@@ -37,3 +37,7 @@ Reaproveita OrdersBoard, PosPanel, PosReportPanel e o controle de permissões do
 ## Incremento 0.5 — gestão e agendamentos
 
 Porta dez handlers canônicos: catálogo, pausas, disponibilidade, horários, zonas, identidade visual, dados da loja, regras gerais, solicitação pública e gestão de serviços. Allowlist de leitura/escrita específica por handler, perfil/empresa proprietário, diretório de slugs único e reserva transacional, idempotência de agendamento. A CI valida os fluxos críticos; horário e branding exigem testes adicionais específicos. Mídia externa bloqueada pelo CSP do laboratório; upload/storage não migrado. A UI pública usa o handler de agendamento; telas administrativas completas ainda não conectadas. Sem novas variáveis, dados reais, custos ou deploy.
+
+## Persistência das migrations (correção 0.5)
+
+CI 46478673925: 31/31 SQL/HTTP, checkout real desktop/mobile e operador original aprovados; reinicialização falhou ao reaplicar migration antiga sobre novos tipos de registros. Correção: ledger transacional `lab_schema_migrations`, lock exclusivo, validação final de constraints, adoção segura dos volumes anteriores sem ledger. CI passa a recriar os containers sem apagar o volume e verificar o ledger e solicitações de serviço. Horários e aparência ganham testes explícitos. Estoque administrativo, telas administrativas completas, integrações externas e migração de dados seguem pendentes. Não houve execução no Windows, produção ou agentes independentes. Sem novas variáveis. Aceite final depende da CI.

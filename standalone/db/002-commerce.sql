@@ -1,4 +1,3 @@
-BEGIN;
 ALTER TABLE organizations ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS permissions jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE TABLE IF NOT EXISTS lab_store_directory (
@@ -31,4 +30,3 @@ CREATE POLICY lab_records_update ON lab_records FOR UPDATE TO fature_lab_app
 GRANT SELECT ON lab_store_directory,lab_records TO fature_lab_app;
 GRANT INSERT(id,organization_id,kind,payload) ON lab_records TO fature_lab_app;
 GRANT UPDATE(payload,updated_at) ON lab_records TO fature_lab_app;
-COMMIT;

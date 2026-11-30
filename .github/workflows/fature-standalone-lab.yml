@@ -49,7 +49,7 @@ jobs:
       - name: Verify persistent volume after container restart
         run: |
           set -o pipefail
-          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml restart db api proxy
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml down --remove-orphans
           docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml up -d --wait db api proxy
           docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 2 THEN 'PERSISTENCE_OK' ELSE 'PERSISTENCE_FAILED' END FROM lab_orders" | tee lab-evidence/persistence.txt
           grep -qx PERSISTENCE_OK lab-evidence/persistence.txt
@@ -57,6 +57,8 @@ jobs:
           grep -qx COMMERCE_PERSISTENCE_OK lab-evidence/commerce-persistence.txt
           docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 2 THEN 'POS_PERSISTENCE_OK' ELSE 'POS_PERSISTENCE_FAILED' END FROM lab_records WHERE kind='PosSale' AND payload->>'payment_status'='paid'" | tee lab-evidence/pos-persistence.txt
           grep -qx POS_PERSISTENCE_OK lab-evidence/pos-persistence.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN (SELECT count(*) FROM lab_schema_migrations)=4 AND (SELECT count(*) FROM lab_records WHERE kind='ServiceRequest')>=1 THEN 'MIGRATION_REPLAY_OK' ELSE 'MIGRATION_REPLAY_FAILED' END" | tee lab-evidence/migration-replay.txt
+          grep -qx MIGRATION_REPLAY_OK lab-evidence/migration-replay.txt
       - name: Preserve original application regression
         run: |
           npm ci --no-audit --no-fund
@@ -69,6 +71,8 @@ jobs:
         run: |
           docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml logs --no-color api 2>/dev/null | grep -E 'FATURE_PORT_DIAGNOSTIC|createNativeOrder_failed|fature_lab_request_failed' > lab-evidence/port-diagnostics.txt || true
           cat lab-evidence/port-diagnostics.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml logs --no-color migrate 2>/dev/null | grep -E "ERROR:|FATAL:|psql:.*error" | sed -E "s/(DETAIL:|CONTEXT:).*$//" > lab-evidence/migration-diagnostics.txt || true
+          cat lab-evidence/migration-diagnostics.txt
       - name: Save lab evidence
         if: always()
         uses: actions/upload-artifact@v4

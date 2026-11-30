@@ -62,6 +62,24 @@ test("store management, catalog and service booking use original handlers with P
    assert.equal((await fn("manageGeneralSettings",{flags,expected_updated_date:profile.updated_date})).status,409);
    assert.equal((await record(org,"StoreProfile")).show_whatsapp_button,false);
   });
+  await t.test("opening hours and storefront branding are scoped and revision checked",async()=>{
+   let profile=await record(org,"StoreProfile");
+   const opening_hours=Array.from({length:7},(_,weekday)=>({weekday,enabled:weekday===1,periods:weekday===1?[{start:"08:00",end:"18:00"}]:[]}));
+   const schedule={expected_updated_date:profile.updated_date,business_timezone:"America/Fortaleza",enforce_opening_hours:false,opening_hours};
+   assert.equal((await fn("manageStoreSchedule",schedule,k)).status,403);
+   assert.equal((await fn("manageStoreSchedule",{...schedule,business_timezone:"Invalid/Zone"})).status,400);
+   assert.equal((await fn("manageStoreSchedule",schedule)).status,200);
+   assert.equal((await fn("manageStoreSchedule",schedule)).status,409);
+   profile=await record(org,"StoreProfile");assert.deepEqual(profile.opening_hours,opening_hours);
+   const colors=["primary_color","accent_color","header_background_color","header_text_color","logo_background_color","category_background_color","category_text_color","welcome_background_color","welcome_text_color","page_background_color"];
+   const design={...Object.fromEntries(colors.map(key=>[key,"#166534"])),logo_background_mode:"transparent",menu_layout:"grid",welcome_message:"Loja fictícia",logo_url:"",banner_url:"",page_background_url:""};
+   const branding={expected_updated_date:profile.updated_date,design};
+   assert.equal((await fn("manageStoreBranding",branding,k)).status,403);
+   assert.equal((await fn("manageStoreBranding",{...branding,design:{...design,primary_color:"invalid"}})).status,400);
+   assert.equal((await fn("manageStoreBranding",branding)).status,200);
+   assert.equal((await fn("manageStoreBranding",branding)).status,409);
+   const fresh=await record(org,"StoreProfile");assert.equal(fresh.welcome_message,"Loja fictícia");assert.equal(fresh.menu_layout,"grid");
+  });
   await t.test("public slug reservation is global without exposing another tenant",async()=>{
    const details=s=>({display_name:"Gestão Lab",phone:"",whatsapp_number:"",document:"",address_street:"",address_number:"",address_district:"",address_city:"",address_postal_code:"",estimated_delivery_time:"30",public_slug:s,min_order_value:0,delivery_fee_default:5,primary_color:"#166534",is_open:true,accept_delivery:true,accept_pickup:true,accept_dine_in:true,business_vertical:"food",service_booking_enabled:false,payment_methods:["PIX"]});
    const profile=await record(org,"StoreProfile"),next=slug+"-novo";
