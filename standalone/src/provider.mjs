@@ -60,7 +60,7 @@ export async function invokePort({c,org,account,req,name,handler}){
    updateMany:async(q,patch)=>{
     if((name==="createNativeOrder"&&kind!=="StoreProfile")||(!["manageKitchen","manageBoardOrder","createNativeOrder"].includes(name))||(name!=="createNativeOrder"&&kind!=="NativeOrder")||
        !q?.id||typeof q.id!=="string"||q.organization_id!==org||!patch?.$set||Object.keys(patch).length!==1||
-       Object.keys(patch.$set).some(k=>!permitted[k]?.has(k)))throw Error("Provider update denied");
+       Object.keys(patch.$set).some(k=>!permitted[kind]?.has(k)))throw Error("Provider update denied");
     const r=await c.query("SELECT id,organization_id,payload,created_at,updated_at FROM lab_records WHERE id=$1 AND organization_id=$2 AND kind=$3 FOR UPDATE",[q.id,org,kind]);
     if(r.rowCount!==1||!match(record(r.rows[0]),q))return {updated:0};
     const u=await c.query("UPDATE lab_records SET payload=payload||$1::jsonb,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 millisecond') WHERE id=$2 AND organization_id=$3 AND kind=$4",[JSON.stringify(patch.$set),q.id,org,kind]);
