@@ -1,5 +1,7 @@
 import Fastify from "fastify";
 import pg from "pg";
+import {registerCommerce} from "./commerce.mjs";
+import {registerWeb} from "./web.mjs";
 import {assertLab,hashPassword,newToken,normalizedEmail,tokenHash,validPassword,verifyPassword} from "./security.mjs";
 assertLab(process.env,"fature_lab_app");
 const pool=new pg.Pool({max:8,connectionTimeoutMillis:4000,options:"-c statement_timeout=8000 -c lock_timeout=6000"});
@@ -29,7 +31,7 @@ async function authorized(req,fn){
  return tx(async c=>{
   const lookup=await c.query("SELECT account_id FROM sessions WHERE token_hash=$1",[hash]);
   if(lookup.rowCount!==1)throw unauthorized();
-  const account=(await c.query("SELECT id,organization_id,access_role,active,can_read_orders FROM accounts WHERE id=$1 FOR UPDATE",[lookup.rows[0].account_id])).rows[0];
+  const account=(await c.query("SELECT id,organization_id,email,access_role,active,can_read_orders,permissions FROM accounts WHERE id=$1 FOR UPDATE",[lookup.rows[0].account_id])).rows[0];
   if(!account?.active)throw unauthorized();
   const valid=await c.query("SELECT 1 FROM sessions WHERE token_hash=$1 AND account_id=$2 AND revoked_at IS NULL AND expires_at>clock_timestamp()",[hash,account.id]);
   if(valid.rowCount!==1)throw unauthorized();
@@ -81,6 +83,8 @@ app.post("/api/team/:id/active",req=>authorized(req,async(c,a)=>{
  if(!req.body.active)await c.query("UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=$1 AND revoked_at IS NULL",[target.id]);
  return {ok:true,id:target.id,active:req.body.active};
 }));
+await registerCommerce(app,{tx,authorized,Denied,forbidden,notFound});
+await registerWeb(app);
 app.addHook("onClose",async()=>pool.end());
 await app.listen({host:"0.0.0.0",port:8080});
 for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>app.close().catch(()=>{process.exitCode=1;}));
