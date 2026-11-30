@@ -54,6 +54,11 @@ jobs:
           npm run typecheck -- --noEmit
           npm run lint
           npm run build
+      - name: Collect sanitized port diagnostics
+        if: failure()
+        run: |
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml logs --no-color api 2>/dev/null | grep -E 'FATURE_PORT_DIAGNOSTIC|createNativeOrder_failed|fature_lab_request_failed' > lab-evidence/port-diagnostics.txt || true
+          cat lab-evidence/port-diagnostics.txt
       - name: Save lab evidence
         if: always()
         uses: actions/upload-artifact@v4

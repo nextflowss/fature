@@ -75,6 +75,19 @@ export async function invokePort({c,org,account,req,name,handler}){
    }
   };
  }
+ // Lab-only diagnostic codes: never print payloads, credentials or SQL detail.
+ for(const [kind,entity] of Object.entries(entities)){
+  for(const method of ["filter","updateMany","create"]){
+   if(typeof entity[method]!=="function")continue;
+   const fn=entity[method];
+   entity[method]=async(...args)=>{try{return await fn(...args);}catch(e){
+    const code=typeof e?.code==="string"&&/^[A-Z0-9_]{1,30}$/.test(e.code)?e.code:"LOCAL_CONTRACT";
+    const constraint=typeof e?.constraint==="string"&&/^[a-z0-9_]{1,80}$/.test(e.constraint)?e.constraint:"none";
+    console.error("FATURE_PORT_DIAGNOSTIC",name,kind,method,code,constraint);
+    throw e;
+   }};
+  }
+ }
  const client={asServiceRole:{entities},auth:{me:async()=>user},functions:{invoke:async(n,body)=>{
   if(n!=="nexWhatsAppCommerce"||body?.action!=="order_status_notification"||body.organization_id!==org)throw Error("Integration not enabled in lab");
   return {data:{skipped:true,reason:"isolated_lab_no_external_messages"}};
