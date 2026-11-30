@@ -80,7 +80,7 @@ export default async function(req: Request): Promise<Response> {
     // still verifies tenant, status and atomically claims the send once.
     // A WhatsApp failure must never roll back or repeat the kitchen transition.
     let notification_status;
-    if (source === 'native' && patch?.status && record.status !== patch.status) {
+    if (source === 'native' && ['preparing','ready','out_for_delivery'].includes(patch?.status) && record.status !== patch.status) {
       try {
         const notice = await base44.functions.invoke('nexWhatsAppCommerce', {
           action:'order_status_notification',organization_id:org,order_id:id,expected_status:patch.status

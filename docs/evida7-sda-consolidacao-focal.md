@@ -1,0 +1,9 @@
+# EVIDA-7 / SDA — Consolidação focal de correções conhecidas
+
+Baseline 394982645e51bdca98006d9ef5e067ea5f186c82 (PR #41, CI 46438446409). Implementação isolada, sem merge ou deploy. Os relatórios do Mission Control 0.8.1 indicaram os defeitos de checkout, complementos/troco e contraste; os arquivos exatos do laboratório Windows não estavam acessíveis pelo conector de leitura. Este diff reproduz independentemente as correções focalizadas no checkout GitHub; NÃO afirma transferir ou integrar byte a byte as entregas locais.
+
+Aceite: cotação exibida enviada ao servidor; autoridade de preço permanece no servidor; seleção numérica válida antes da recusa legada; recusa explícita de extras opcionais; nenhum troco residual em pagamento não dinheiro; contraste mínimo 4,5:1 em cores opacas nos textos de preço e navegação especificados; regressão da janela fixa e separação de chaves por empresa/período. Manter permissões, regras comerciais, preço e integrações. Sem novas dependências, variáveis de ambiente ou schema.
+
+Verificação: seis testes focais em tests/evida7-consolidation-regression.test.mjs, mais regressão, typecheck, lint e build da CI existente. As chamadas do modelo de comércio usam dados sintéticos e não executam envio externo ou gravação. A prova de desempenho usa relógio simulado, não é medição de latência do aplicativo. Revisão visual real deste commit, persistência, concorrência e integração real ainda pendentes. O modelo de autoridade de acesso do laboratório NÃO foi integrado: a capacidade real de CAS, RLS, sessões antigas, realtime e persistência ainda não foi comprovada.
+
+Rollback: reverter somente este commit em branch isolada. Não remover controles de segurança ou alterar dados reais para liberar o gate. GO para CI/revisão do candidato, NO-GO para publicação até os critérios restantes.

@@ -1,3 +1,4 @@
+import {agentAllowed} from "./faturePlanPolicy.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {items,ownerAuthorized} from "./tenantAuth.mjs";
 import {nexGreeting,nexSafePreview} from "./nexModel.mjs";
@@ -26,6 +27,7 @@ export default async function(req:Request):Promise<Response>{
   if(!org||!["history","message","reset","provider_status","provider_test"].includes(action))return fail("Ação inválida.");
   if(!(await ownerAuthorized(base44,user,org)))return fail("Somente o responsável da empresa pode usar o ambiente de teste.",403);
   const svc=base44.asServiceRole.entities;
+  if(!await agentAllowed(svc,org))return fail("Agente de vendas não contratado para esta competência.",403);
   if(action==="provider_status")return Response.json({ok:true,provider:"openai",configured:hasApiKey(key()),model:model()});
   if(action==="provider_test"){
     try{

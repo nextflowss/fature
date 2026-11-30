@@ -1,3 +1,4 @@
+import {hasActivePublicTenant} from "./publicTenantGuard.mjs";
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { priceCart, OrderValidationError, toCents } from './pricing.mjs';
 import { checkCategories, isComplementAvailable } from './catalogRules.mjs';
@@ -5,6 +6,7 @@ import { effectiveChannels, validPublicSlug } from './availabilityRules.mjs';
 import { reserveDailyTicket } from './dailyTicket.mjs';
 
 export default async function(req: Request): Promise<Response> {
+  if(req.method!=="POST")return Response.json({error:"Método não permitido."},{status:405,headers:{Allow:"POST"}});
   try {
     const base44 = createClientFromRequest(req);
     const raw = await req.text();
@@ -53,6 +55,7 @@ export default async function(req: Request): Promise<Response> {
       store=aliases.items?.[0];
     }
     if (!store) return Response.json({ error: "Loja não encontrada." }, { status: 404 });
+    if(!await hasActivePublicTenant(base44.asServiceRole.entities,store.organization_id))return Response.json({error:"Loja indisponível."},{status:404});
     if(store.business_vertical==="services")return Response.json({error:"Serviços devem ser solicitados pela agenda da empresa.",status:"service_only"},{status:409});
     if(store.business_vertical==="retail"&&fulfillmentType==="table")return Response.json({error:"Pedido por mesa não está habilitado para este tipo de negócio."},{status:409});
     if(fulfillmentType!=="table"&&(!paymentMethod||!Array.isArray(store.payment_methods)||!store.payment_methods.includes(paymentMethod)))
@@ -188,7 +191,7 @@ export default async function(req: Request): Promise<Response> {
     });
   } catch (error) {
     if (error instanceof OrderValidationError) return Response.json({ error: error.message }, { status: error.status });
-    console.error("createNativeOrder_failed", error);
+    console.error("createNativeOrder_failed");
     return Response.json({ error: "Não foi possível registrar o pedido. Tente novamente." }, { status: 500 });
   }
 }

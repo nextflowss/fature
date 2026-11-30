@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { Store, Save, Globe, Clock, Truck, MapPin } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +14,9 @@ import {BUSINESS_LABELS,recommendedChannels,businessVertical} from "./store/busi
 import {useTenantPermissions} from "./users/useTenantPermissions.js";
 import { validPublicSlug } from "./store/availabilityModel.mjs";
 
-export default function StorePanel({ selectedOrganization, currentUser }) {
+const IntegrationsWorkspace=lazy(()=>import("./IntegrationsWorkspace"));
+const BillingPanel=lazy(()=>import("./billing/BillingPanel"));
+export default function StorePanel({ selectedOrganization, currentUser, agentActive=false }) {
     const queryClient = useQueryClient();
     const {permissions}=useTenantPermissions(selectedOrganization,currentUser);
     const canEdit=permissions.can_edit_store===true;
@@ -82,7 +84,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
         if(response.data?.ok!==true)throw new Error(response.data?.error||"A loja não confirmou a alteração.");
         return response.data;
       },
-      onSuccess: () => { toast.success("Configurações salvas"); queryClient.invalidateQueries({ queryKey: ["store-profile"] }); },
+      onSuccess: () => { toast.success("Configurações salvas"); queryClient.invalidateQueries({ queryKey: ["store-profile",selectedOrganization] }); },
       onError: (e) => toast.error("Erro ao salvar: " + e.message),
     });
 
@@ -93,7 +95,7 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
     return (
       <div className="nd-page space-y-3 sm:space-y-5">
         <nav aria-label="Seções das configurações" className="nd-tabs">
-          {[["general","Gerais"],["users","Usuários"],["fees","Taxas de entrega"],["design","Design do cardápio"],["availability","Funcionamento"],...(businessVertical(profile?.business_vertical)==="services"?[["appointments","Agendamentos"]]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={activeTab===key} onClick={()=>setActiveTab(key)} className={"nd-tab "+(activeTab===key?"nd-tab--active":"")}>{label}</button>)}
+          {[["general","Gerais"],["users","Usuários"],["fees","Taxas de entrega"],["design","Design do cardápio"],["availability","Funcionamento"],["integrations","Integrações"],["billing","Plano e mensalidade"],...(businessVertical(profile?.business_vertical)==="services"?[["appointments","Agendamentos"]]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={activeTab===key} onClick={()=>setActiveTab(key)} className={"nd-tab "+(activeTab===key?"nd-tab--active":"")}>{label}</button>)}
         </nav>
         {activeTab==="general"&&<>
         <div id="dados-loja" className="min-w-0 rounded-xl border border-white/8 bg-white/[0.035] p-3 sm:rounded-2xl sm:p-5">
@@ -220,6 +222,8 @@ export default function StorePanel({ selectedOrganization, currentUser }) {
         <GeneralSettingsFlagsPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>
         </>}
         {activeTab==="appointments"&&<ServiceRequestsPanel organizationId={selectedOrganization} currentUser={currentUser}/>}
+        {activeTab==="integrations"&&<Suspense fallback={<p className="p-4 text-sm">Carregando integrações...</p>}><IntegrationsWorkspace key={selectedOrganization} organizationId={selectedOrganization} currentUser={currentUser} agentActive={agentActive}/></Suspense>}
+        {activeTab==="billing"&&<Suspense fallback={<p className="p-4 text-sm">Carregando plano...</p>}><BillingPanel key={selectedOrganization} organizationId={selectedOrganization} currentUser={currentUser}/></Suspense>}
         {activeTab==="users"&&<TenantUsersPanel organizationId={selectedOrganization} currentUser={currentUser}/>}
         {activeTab==="fees"&&<DeliveryZonesPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>}
         {activeTab==="design"&&<StorefrontDesignPanel organizationId={selectedOrganization} currentUser={currentUser} profile={profile}/>}

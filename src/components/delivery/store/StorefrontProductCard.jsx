@@ -1,5 +1,5 @@
 import {ShoppingBag} from "lucide-react";
-import {contrastText} from "@/components/delivery/store/storefrontDesignModel.mjs";
+import {contrastText,readableBrandText} from "@/components/delivery/store/storefrontDesignModel.mjs";
 import {startingPrice} from "@/components/delivery/catalog/catalogDisplayPrice.mjs";
 const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 
@@ -20,7 +20,7 @@ export default function StorefrontProductCard({product,groups=[],primaryColor,on
       <h3 className="line-clamp-2 text-sm font-bold leading-5 text-slate-900">{product.name}</h3>
       {product.description&&<p className="line-clamp-2 text-xs leading-4 text-slate-500">{product.description}</p>}
       <div className={"flex flex-wrap items-center justify-between gap-2 "+(grid?"mt-auto pt-2":"mt-1")}>
-        <strong className="text-sm font-extrabold" style={{color:primaryColor}}>{startingPrice(product,groups)===null?"Indisponível":(Number(product.price)===0?"A partir de ":"")+money.format(startingPrice(product,groups))}</strong>
+        <strong className="text-sm font-extrabold" style={{color:readableBrandText(primaryColor,"#ffffff")}}>{startingPrice(product,groups)===null?"Indisponível":(Number(product.price)===0?"A partir de ":"")+money.format(startingPrice(product,groups))}</strong>
         <span className="inline-flex min-h-8 items-center justify-center rounded-lg px-3 py-1 text-[11px] font-bold" style={enabled?{backgroundColor:primaryColor,color:btnColor}:{backgroundColor:"#e2e8f0",color:"#475569"}}>
           {enabled?buttonLabel:"Indisponível"}
         </span>

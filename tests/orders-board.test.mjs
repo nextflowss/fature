@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeNative, normalizePos, normalizeInsta, localDay, filterBoardOrders, deriveOrderAverages, statusForColumn } from "../src/components/delivery/orders/orderBoardModel.mjs";
+import { normalizeNative, normalizePos, localDay, filterBoardOrders, deriveOrderAverages, statusForColumn } from "../src/components/delivery/orders/orderBoardModel.mjs";
 
 const now = new Date("2026-11-12T09:00:00-03:00");
 const yesterday = "2026-11-11T23:30:00-03:00";
@@ -18,19 +18,13 @@ test("normalizes native order and does not infer a paid state from PIX",()=>{
   assert.equal(row.total,15);
   assert.equal(row.items[0].name,"Sanduíche");
 });
-test("legacy external 3 is PRONTO not delivered",()=>{
-  const row=normalizeInsta({id:"i1",order_id:"123",status:3,sale_value:25,sold_at:nowString,origin:1});
-  assert.equal(row.status,"ready");
-  assert.equal(row.paymentState,"unknown");
-  assert.equal(row.source,"insta");
+test("unknown native status is never silently completed",()=>{
+ assert.equal(normalizeNative({...native,status:"future_status"}).status,"unknown");
 });
-test("unknown external status is never silently completed",()=>{
-  assert.equal(normalizeInsta({id:"i2",order_id:"124",status:99,sale_value:25}).status,"unknown");
+test("native orders preserve their explicit delivery, pickup and table modes",()=>{
+ for(const type of ["delivery","pickup","table"])assert.equal(normalizeNative({...native,fulfillment_type:type}).type,type);
 });
-test("external delivery is inferred only from explicit address or fee",()=>{
-  const row=normalizeInsta({id:"i3",order_id:"125",status:1,origin:2,raw_last_payload:{bairro_destinatario:"Centro"}});
-  assert.equal(row.type,"delivery");
-});
+
 test("pos pending dispatch is received and remains unique",()=>{
   const row=normalizePos({id:"p1",sale_type:"table",table_label:"Mesa 03",status:"open",kitchen_dispatch_pending:true,items:[{name:"Pudim",quantity:2,unit_price:10}],total:20});
   assert.equal(row.status,"received");
@@ -56,11 +50,14 @@ test("filters today versus yesterday across midnight",()=>{
   assert.deepEqual(filterBoardOrders([a,b],{period:"yesterday",view:"all",day:now}).map(x=>x.id),["n2"]);
 });
 test("filters by client/name and source without cross-source merges",()=>{
-  const a=normalizeNative(native);
-  const b=normalizeInsta({id:"i1",order_id:"123",status:1,sold_at:nowString,origin:1,customer_name:"Outro"});
-  assert.equal(filterBoardOrders([a,b],{source:"native",view:"all",search:"Cliente",period:"all"}).length,1);
-  assert.equal(filterBoardOrders([a,b],{source:"insta",view:"all",search:"Cliente",period:"all"}).length,0);
+ const a=normalizeNative(native);
+ const b=normalizePos({id:"n1",status:"completed",sale_type:"counter",opened_at:nowString,customer_name:"Outro",items:[{name:"Doce",quantity:1}]});
+ assert.notEqual(a.key,b.key);
+ assert.equal(filterBoardOrders([a,b],{source:"native",view:"all",search:"Cliente",period:"all"}).length,1);
+ assert.equal(filterBoardOrders([a,b],{source:"pos",view:"all",search:"Cliente",period:"all"}).length,0);
+ assert.equal(filterBoardOrders([a,b],{source:"pos",view:"all",search:"Outro",period:"all"}).length,1);
 });
+
 test("historical averages only use timestamps actually recorded",()=>{
   const sample=normalizeNative({...native,status:"completed",prep_started_at:"2026-11-12T08:00:00-03:00",ready_at:"2026-11-12T08:17:00-03:00",dispatched_at:"2026-11-12T08:20:00-03:00",completed_at:"2026-11-12T08:36:00-03:00"});
   assert.deepEqual(deriveOrderAverages([sample]),{prep:17,delivery:16});

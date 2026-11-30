@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "schema-customer",
+      "kind": "schema-alias",
+      "source": "base44/entities/Customer.jsonc",
+      "copies": [
+        "base44/entities/customer.jsonc"
+      ]
+    },
+    {
+      "id": "schema-insta-order",
+      "kind": "schema-alias",
+      "source": "base44/entities/InstaOrder.jsonc",
+      "copies": [
+        "base44/entities/insta-order.jsonc"
+      ]
+    },
+    {
+      "id": "schema-order-item",
+      "kind": "schema-alias",
+      "source": "base44/entities/OrderItem.jsonc",
+      "copies": [
+        "base44/entities/order-item.jsonc"
+      ]
+    },
+    {
+      "id": "schema-order-payment",
+      "kind": "schema-alias",
+      "source": "base44/entities/OrderPayment.jsonc",
+      "copies": [
+        "base44/entities/order-payment.jsonc"
+      ]
+    },
+    {
+      "id": "schema-order-status-history",
+      "kind": "schema-alias",
+      "source": "base44/entities/OrderStatusHistory.jsonc",
+      "copies": [
+        "base44/entities/order-status-history.jsonc"
+      ]
+    },
+    {
+      "id": "schema-store",
+      "kind": "schema-alias",
+      "source": "base44/entities/Store.jsonc",
+      "copies": [
+        "base44/entities/store.jsonc"
+      ]
+    },
+    {
+      "id": "schema-webhook-event",
+      "kind": "schema-alias",
+      "source": "base44/entities/WebhookEvent.jsonc",
+      "copies": [
+        "base44/entities/webhook-event.jsonc"
+      ]
+    },
+    {
+      "id": "availability",
+      "kind": "shared-rule",
+      "source": "base44/functions/createNativeOrder/availabilityRules.mjs",
+      "copies": [
+        "base44/functions/getPublicMenu/availabilityRules.mjs",
+        "base44/functions/manageStoreDetails/availabilityRules.mjs",
+        "base44/functions/nexWhatsAppCommerce/availabilityRules.mjs",
+        "src/components/delivery/store/availabilityModel.mjs"
+      ]
+    },
+    {
+      "id": "catalog-checkout",
+      "kind": "shared-rule",
+      "source": "base44/functions/createNativeOrder/catalogRules.mjs",
+      "copies": [
+        "base44/functions/getPublicMenu/catalogRules.mjs",
+        "base44/functions/managePosSale/catalogRules.mjs"
+      ]
+    },
+    {
+      "id": "opening-hours",
+      "kind": "shared-rule",
+      "source": "src/components/delivery/store/openingHoursModel.mjs",
+      "copies": [
+        "base44/functions/createNativeOrder/openingHoursModel.mjs",
+        "base44/functions/getPublicMenu/openingHoursModel.mjs",
+        "base44/functions/manageStoreAvailability/openingHoursModel.mjs",
+        "base44/functions/manageStoreDetails/openingHoursModel.mjs",
+        "base44/functions/manageStoreSchedule/openingHoursModel.mjs",
+        "base44/functions/nexWhatsAppCommerce/openingHoursModel.mjs"
+      ]
+    },
+    {
+      "id": "pricing",
+      "kind": "shared-rule",
+      "source": "base44/functions/createNativeOrder/pricing.mjs",
+      "copies": [
+        "base44/functions/managePosSale/pricing.mjs",
+        "base44/functions/nexWhatsAppCommerce/pricing.mjs"
+      ]
+    },
+    {
+      "id": "public-tenant",
+      "kind": "shared-rule",
+      "source": "base44/functions/getPublicMenu/publicTenantGuard.mjs",
+      "copies": [
+        "base44/functions/createNativeOrder/publicTenantGuard.mjs",
+        "base44/functions/createServiceRequest/publicTenantGuard.mjs"
+      ]
+    },
+    {
+      "id": "tenant-access",
+      "kind": "shared-rule",
+      "source": "base44/functions/ensureDeliveryAccess/tenantAccess.mjs",
+      "copies": [
+        "base44/functions/getMyDeliveryPermissions/tenantAccess.mjs",
+        "base44/functions/manageBoardOrder/tenantAccess.mjs",
+        "base44/functions/manageCatalogPause/tenantAccess.mjs",
+        "base44/functions/manageDeliveryZones/tenantAccess.mjs",
+        "base44/functions/manageFaturePlan/tenantAccess.mjs",
+        "base44/functions/manageGeneralSettings/tenantAccess.mjs",
+        "base44/functions/manageKitchen/tenantAccess.mjs",
+        "base44/functions/manageMerchantCatalog/tenantAccess.mjs",
+        "base44/functions/manageNex/tenantAccess.mjs",
+        "base44/functions/manageNexWhatsApp/tenantAccess.mjs",
+        "base44/functions/managePosSale/tenantAccess.mjs",
+        "base44/functions/manageServiceRequests/tenantAccess.mjs",
+        "base44/functions/manageStoreAvailability/tenantAccess.mjs",
+        "base44/functions/manageStoreBranding/tenantAccess.mjs",
+        "base44/functions/manageStoreDetails/tenantAccess.mjs",
+        "base44/functions/manageStoreSchedule/tenantAccess.mjs",
+        "base44/functions/manageTenantUsers/tenantAccess.mjs",
+        "base44/functions/nexWhatsAppCommerce/tenantAccess.mjs",
+        "base44/functions/previewNex/tenantAccess.mjs",
+        "src/components/delivery/users/tenantAccess.mjs"
+      ]
+    },
+    {
+      "id": "retired-reports",
+      "kind": "retired-endpoint",
+      "source": "base44/functions/getDeliveryAnalytics/entry.ts",
+      "copies": [
+        "base44/functions/getDeliverySectionData/entry.ts"
+      ]
+    },
+    {
+      "id": "team-permissions",
+      "kind": "shared-rule",
+      "source": "src/components/delivery/users/teamPermissions.mjs",
+      "copies": [
+        "base44/functions/getMyDeliveryPermissions/teamPermissions.mjs",
+        "base44/functions/manageBoardOrder/teamPermissions.mjs",
+        "base44/functions/manageGeneralSettings/teamPermissions.mjs",
+        "base44/functions/manageKitchen/teamPermissions.mjs",
+        "base44/functions/managePosSale/teamPermissions.mjs",
+        "base44/functions/manageTenantUsers/teamPermissions.mjs"
+      ]
+    },
+    {
+      "id": "retired-integration",
+      "kind": "retired-endpoint",
+      "source": "base44/functions/instadeliveryMcp/entry.ts",
+      "copies": [
+        "base44/functions/instadeliveryWebhook/entry.ts",
+        "base44/functions/manageIntegrationCredential/entry.ts"
+      ]
+    },
+    {
+      "id": "operator-permissions",
+      "kind": "shared-rule",
+      "source": "base44/functions/managePosSale/requireTenantPermissions.mjs",
+      "copies": [
+        "base44/functions/manageBoardOrder/requireTenantPermissions.mjs",
+        "base44/functions/manageKitchen/requireTenantPermissions.mjs",
+        "src/components/delivery/users/requireTenantPermissions.mjs"
+      ]
+    },
+    {
+      "id": "plan-policy",
+      "kind": "shared-rule",
+      "source": "base44/functions/manageFaturePlan/faturePlanPolicy.mjs",
+      "copies": [
+        "base44/functions/manageNex/faturePlanPolicy.mjs",
+        "base44/functions/manageNexWhatsApp/faturePlanPolicy.mjs",
+        "base44/functions/nexWhatsAppCommerce/faturePlanPolicy.mjs",
+        "base44/functions/previewNex/faturePlanPolicy.mjs"
+      ]
+    },
+    {
+      "id": "nex-model",
+      "kind": "shared-rule",
+      "source": "base44/functions/manageNex/nexModel.mjs",
+      "copies": [
+        "base44/functions/previewNex/nexModel.mjs",
+        "src/components/delivery/nex/nexModel.mjs"
+      ]
+    },
+    {
+      "id": "nex-owner-access",
+      "kind": "shared-rule",
+      "source": "base44/functions/manageNex/tenantAuth.mjs",
+      "copies": [
+        "base44/functions/manageNexWhatsApp/tenantAuth.mjs",
+        "base44/functions/nexWhatsAppCommerce/tenantAuth.mjs",
+        "base44/functions/previewNex/tenantAuth.mjs"
+      ]
+    },
+    {
+      "id": "catalog-agent",
+      "kind": "shared-rule",
+      "source": "base44/functions/nexWhatsAppCommerce/catalogRules.mjs",
+      "copies": [
+        "base44/functions/previewNex/catalogRules.mjs"
+      ]
+    },
+    {
+      "id": "nex-openai-prompt",
+      "kind": "shared-rule",
+      "source": "base44/functions/nexWhatsAppCommerce/openaiPrompt.mjs",
+      "copies": [
+        "base44/functions/previewNex/openaiPrompt.mjs"
+      ]
+    },
+    {
+      "id": "nex-sales-skill",
+      "kind": "shared-rule",
+      "source": "base44/functions/nexWhatsAppCommerce/salesConversationSkill.mjs",
+      "copies": [
+        "base44/functions/previewNex/salesConversationSkill.mjs"
+      ]
+    }
+  ]
+}

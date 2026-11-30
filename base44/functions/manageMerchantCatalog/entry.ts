@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 const rows=v=>Array.isArray(v)?v:Array.isArray(v?.items)?v.items:[];
 const fail=(error,status=400)=>Response.json({ok:false,error},{status});
@@ -7,13 +8,7 @@ const flag=v=>v===true;
 const idle="1970-01-01T00:00:00.000Z";
 const validKinds=new Set(["category","product","complement"]);
 const validOperations=new Set(["save","toggle","archive"]);
-async function authorized(b44,user,org){
- if(user?.role==="admin")return true;
- const matches=rows(await b44.asServiceRole.entities.TenantMembership.filter({
-  organization_id:org,user_email:String(user?.email||"").trim().toLowerCase(),access_role:"owner",active:true
- },{limit:2}));
- return matches.length===1;
-}
+async function authorized(b44,user,org){return tenantOwnerAuthorized(b44,user,org);}
 export default async function(req:Request):Promise<Response>{
  if(req.method!=="POST")return fail("Método não permitido.",405);
  try{

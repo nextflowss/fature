@@ -6,26 +6,17 @@ import {activeSubscriptions,getClientNetworkHints,needsCoreData,sectionDataKey,s
 import {prefetchSectionData} from "../src/components/delivery/performance/prefetchSectionData.mjs";
 const read=p=>fs.readFileSync(p,"utf8");
 
-test("cada tela operacional independente deixa de depender de toda a base histórica",()=>{
- for(const page of ["pos","pos_report","store","products","nex","kitchen","analytics"])
+test("telas operacionais independentes não carregam a base gerencial",()=>{
+ for(const page of ["pos","pos_report","store","products","nex","kitchen","analytics","goals","integration","orders"])
    assert.equal(needsCoreData(page),false,page);
- assert.equal(needsCoreData("orders",false),false);
- assert.equal(needsCoreData("orders",true),true);
- for(const page of ["overview","finance","goals","integration"])
-   assert.equal(needsCoreData(page),true,page);
+ for(const page of ["overview","finance"])assert.equal(needsCoreData(page),true,page);
 });
 
-test("assinar somente entidades relevantes por seção evita 11 inscrições globais",()=>{
- for(const page of ["pos","store","products","nex","kitchen","pos_report"])
+test("somente entidades nativas relevantes recebem inscrições gerenciais",()=>{
+ for(const page of ["pos","store","products","nex","kitchen","pos_report","orders","integration","analytics","goals"])
    assert.deepEqual(activeSubscriptions(page),[]);
- assert.deepEqual(activeSubscriptions("orders",false),[],"o painel operacional tem seus próprios eventos");
- assert.ok(activeSubscriptions("orders",true).includes("OrderPayment"));
- assert.ok(activeSubscriptions("finance").includes("Payable"));
- assert.ok(activeSubscriptions("overview").includes("OrderStateSnapshot"));
- assert.deepEqual(activeSubscriptions("analytics"),["InstaOrder"]);
- assert.ok(activeSubscriptions("integration").includes("IntegrationCredential"));
- for(const page of ["overview","finance","goals","integration","analytics"])
-   assert.ok(activeSubscriptions(page).length<=8);
+ assert.deepEqual(activeSubscriptions("finance"),["NativeOrder","PosSale","Payable"]);
+ assert.deepEqual(activeSubscriptions("overview"),["NativeOrder","PosSale"]);
 });
 
 test("cache de empresas e períodos usa chaves diferentes (sem exibir dados de outro tenant)",()=>{
@@ -48,38 +39,36 @@ test("preload de baixa prioridade não inicia em tela escondida, offline nem mod
    assert.equal(shouldWarmSection({...regular,...variation}),false);
 });
 
-test("pré-carregamento atende somente seção autorizada e salva uma vez por empresa",async()=>{
+test("pré-carregamento salva uma consulta própria por empresa, sem compartilhar cache",async()=>{
  const queryClient=new QueryClient({defaultOptions:{queries:{retry:false}}});
  const calls=[];
- const invoke=async(name,payload)=>{calls.push({name,payload});return {data:{ok:true,organization_id:payload.organization_id,orders:[]}};};
- const common={queryClient,invoke,organizationId:"tenant-a",section:"finance",range:{start:"2026-11-01",end:"2026-11-12"}};
+ const load=org=>async()=>{calls.push(org);return {organization_id:org,receipts:[],payables:[]};};
+ const common={queryClient,load:load("tenant-a"),organizationId:"tenant-a",section:"finance",range:{start:"2026-11-01",end:"2026-11-12"}};
  assert.equal(await prefetchSectionData(common),true);
  assert.equal(await prefetchSectionData(common),true);
- assert.equal(calls.length,1,"não repete requisição já armazenada");
- assert.equal(calls[0].payload.organization_id,"tenant-a");
- assert.equal(await prefetchSectionData({...common,organizationId:"tenant-b"}),true);
- assert.equal(calls.length,2,"troca de empresa não reaproveita resposta de outro tenant");
+ assert.deepEqual(calls,["tenant-a"]);
+ assert.equal(await prefetchSectionData({...common,load:load("tenant-b"),organizationId:"tenant-b"}),true);
+ assert.deepEqual(calls,["tenant-a","tenant-b"]);
  assert.equal(queryClient.getQueryData(sectionDataKey("tenant-b","finance",common.range)).organization_id,"tenant-b");
  queryClient.clear();
 });
 
-test("preload não dispara busca para PDV ou Nex ou celular em modo economia",async()=>{
+test("preload não dispara busca para PDV, Nex, integração ou modo economia",async()=>{
  let requested=0;
  const queryClient=new QueryClient({defaultOptions:{queries:{retry:false}}});
- const invoke=async()=>{requested++;return {data:{ok:true}};};
- for(const section of ["pos","nex","integration","products","orders-board"]){
-   assert.equal(await prefetchSectionData({queryClient,invoke,organizationId:"tenant-a",section}),false);
- }
- assert.equal(await prefetchSectionData({queryClient,invoke,organizationId:"tenant-a",section:"finance",saveData:true}),false);
+ const load=async()=>{requested++;return {receipts:[],payables:[]};};
+ for(const section of ["pos","nex","integration","products","orders","goals","analytics"])
+   assert.equal(await prefetchSectionData({queryClient,load,organizationId:"tenant-a",section}),false);
+ assert.equal(await prefetchSectionData({queryClient,load,organizationId:"tenant-a",section:"finance",saveData:true}),false);
  assert.equal(requested,0);
  queryClient.clear();
 });
 
-test("pré-carregamento falho não bloqueia abertura da página nem mantém dados inválidos",async()=>{
+test("pré-carregamento falho não mantém dados inválidos",async()=>{
  const queryClient=new QueryClient({defaultOptions:{queries:{retry:false}}});
- const ok=await prefetchSectionData({queryClient,invoke:async()=>{throw new Error("temporário");},organizationId:"loja-a",section:"goals"});
+ const ok=await prefetchSectionData({queryClient,load:async()=>{throw new Error("temporário");},organizationId:"loja-a",section:"finance"});
  assert.equal(ok,false);
- assert.equal(queryClient.getQueryData(sectionDataKey("loja-a","goals")),undefined);
+ assert.equal(queryClient.getQueryData(sectionDataKey("loja-a","finance")),undefined);
  queryClient.clear();
 });
 
@@ -98,31 +87,35 @@ test("rotas, Nex, PDV e cardápio têm divisão de código e loading visível",(
  assert.match(dash,/<Suspense fallback=\{<Loading \/>\}>/);
 });
 
-test("consulta histórica de pedidos só começa quando aba InstaDelivery é aberta",()=>{
+test("painel de pedidos não consulta integração externa nem monta histórico legado",()=>{
  const dash=read("src/pages/Dashboard.jsx");
  const workspace=read("src/components/delivery/OrdersWorkspace.jsx");
- assert.match(dash,/needsCoreData\(section, ordersLegacyVisible\)/);
- assert.match(workspace,/onExternalVisibleChange\?\.\(id==="external"\)/);
- assert.match(workspace,/externalLoading\?/);
- assert.match(workspace,/Painel de pedidos/);
+ const board=read("src/components/delivery/orders/OrdersBoard.jsx");
+ assert.match(workspace,/<OrdersBoard/);
+ assert.doesNotMatch(workspace,/InstaDelivery|renderExternalOrders|onExternalVisibleChange/);
+ assert.doesNotMatch(board,/InstaOrder|normalizeInsta/);
+ assert.doesNotMatch(dash,/InstaOrder|getDeliverySectionData|getDeliveryAnalytics/);
 });
 
-test("consultas diretas de fallback continuam limitadas à empresa correta",()=>{
+test("consultas próprias continuam limitadas à empresa correta e cache independente",()=>{
  const dash=read("src/pages/Dashboard.jsx");
- for(const entity of ["InstaOrder","OrderPayment","OrderItem","Payable","WebhookEvent","IntegrationCredential"])
-   assert.match(dash,new RegExp("base44\\.entities\\."+entity+"\\.filter\\(\\{ organization_id: selectedOrganization \\}"));
- assert.doesNotMatch(dash,/base44\.entities\.InstaOrder\.list\(/);
- assert.match(dash,/placeholderData:.*previousQuery\?\.queryKey\?\.\[1\] === selectedOrganization/);
+ const model=read("src/components/delivery/finance/nativeFinanceModel.mjs");
+ assert.match(dash,/sectionDataKey\(selectedOrganization,section\)/);
+ assert.match(dash,/loadNativeData\(base44.entities,selectedOrganization,section==="finance"\)/);
+ assert.match(model,/organization_id:organizationId/);
+ assert.match(model,/row.organization_id!==organizationId/);
+ assert.doesNotMatch(dash,/placeholderData:/);
 });
 
-test("nenhum novo dado financeiro é inventado quando a consulta devolve vazio",()=>{
+test("falhas financeiras não são interpretadas como recebimento zero",()=>{
  const dash=read("src/pages/Dashboard.jsx");
- assert.match(dash,/const missingOrders = !Array\.isArray\(endpointData\.orders\);/);
- assert.match(dash,/const missingPayables = !Array\.isArray\(endpointData\.payables\);/);
- assert.match(dash,/const missingGoals = !Array\.isArray\(endpointData\.goals\);/);
- const fn=read("base44/functions/getDeliverySectionData/handler.ts");
- assert.match(fn,/const orders = await entities\.InstaOrder\.filter\(orderQuery, "-sold_at", 5000\);/);
- assert.doesNotMatch(fn,/InstaOrder\.filter\(orderQuery, "-sold_at", 5000\)\.catch\(\(\) => \[\]\)/);
+ const model=read("src/components/delivery/finance/nativeFinanceModel.mjs");
+ assert.match(dash,/dataQuery.isError/);
+ assert.match(dash,/Não foi possível confirmar os valores/);
+ assert.match(model,/Resposta financeira inválida/);
+ assert.match(model,/Paginação incompleta/);
+ assert.match(model,/Limite financeiro atingido/);
+ assert.doesNotMatch(model,/\.catch\(\(\)\s*=>\s*\[\]\)/);
 });
 
 test("relatório PDV só carrega biblioteca PDF ao exportar e não refaz download ao trocar período",()=>{
@@ -135,19 +128,23 @@ test("relatório PDV só carrega biblioteca PDF ao exportar e não refaz downloa
  assert.match(source,/setExportingPDF\(true\)/);
  assert.match(source,/disabled=\{filteredSales\.length === 0 \|\| exportingPDF\}/);
 });
-test("sistemas de data/hora usam formatadores globais sem milhares de instâncias Intl por lista",()=>{
+test("datas e horas reutilizam formatadores globais",()=>{
  const source=read("src/pages/Dashboard.jsx");
  assert.match(source,/const dateKeyFormatter = new Intl\.DateTimeFormat/);
- assert.match(source,/const hourKeyFormatter = new Intl\.DateTimeFormat/);
+ assert.match(source,/const dateTimeFormatter = new Intl\.DateTimeFormat/);
  assert.match(source,/dateKeyFormatter\.format\(new Date\(value\)\)/);
- assert.match(source,/hourKeyFormatter\.format\(new Date\(value\)\)/);
+ assert.match(source,/dateTimeFormatter\.format\(new Date\(value\)\)/);
 });
-test("consulta backend sobrepõe busca de loja com pedidos sem remover validação do tenant",()=>{
- const source=read("base44/functions/getDeliverySectionData/handler.ts");
- assert.ok(source.indexOf("const storesPromise =") < source.indexOf("const orders = await entities.InstaOrder.filter"));
- assert.ok(source.indexOf("result.stores = await storesPromise") > source.indexOf('if (section === "goals")'));
- assert.match(source,/resolveOrganization\(base44/);
+
+test("endpoints descontinuados não consultam nem modificam dados",()=>{
+ for(const name of ["instadeliveryWebhook","instadeliveryMcp","manageIntegrationCredential","getDeliverySectionData","getDeliveryAnalytics"]){
+   const source=read("base44/functions/"+name+"/entry.ts");
+   assert.match(source,/status:410/);
+   assert.doesNotMatch(source,/createClientFromRequest|\.entities\.|handleRequest|\.handler/);
+   assert.equal(fs.existsSync("base44/functions/"+name+"/handler.ts"),false);
+ }
 });
+
 test("carregamento demorado informa o usuário e oferece recuperação sem recarregar sozinho",()=>{
  const loading=read("src/components/delivery/performance/LoadingState.jsx");
  const boundary=read("src/components/delivery/performance/AppLoadBoundary.jsx");
@@ -164,7 +161,7 @@ test("carregamento demorado informa o usuário e oferece recuperação sem recar
  assert.match(app,/<AppLoadBoundary>/);
  assert.match(app,/<LoadingState label="Abrindo a página\.\.\." \/>/);
  assert.match(dash,/<AppLoadBoundary key=\{section\}>/);
- assert.match(dash,/<LoadingState label="Carregando dados do Next Delivery\.\.\." \/>/);
+ assert.match(dash,/<LoadingState label="Carregando dados do Faturê\.\.\." \/>/);
 });
 test("logout remove cache temporário de dados de clientes e empresa",()=>{
  const auth=read("src/lib/AuthContext.jsx");

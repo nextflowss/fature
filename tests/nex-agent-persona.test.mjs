@@ -59,10 +59,11 @@ test("mensagens de instrução muito extensas são rejeitadas",()=>{
  assert.throws(()=>nexParseInstruction("A".repeat(701)));
 });
 test("assistente não abre acesso para membro de outra empresa",async()=>{
- const client={asServiceRole:{entities:{TenantMembership:{filter:async q=>
-   q.organization_id==="loja-A"&&q.user_email==="dono@teste.com"?
-    [{organization_id:"loja-A",active:true,access_role:"owner"}]:[]
- }}}};
+ const client={asServiceRole:{entities:{
+  TenantMembership:{filter:async q=>q.user_email==="dono@teste.com"?
+    [{organization_id:"loja-A",user_email:"dono@teste.com",active:true,access_role:"owner"}]:[]},
+  Tenant:{filter:async q=>q.organization_id==="loja-A"?[{organization_id:"loja-A",active:true}]:[]}
+ }}};
  assert.equal(await ownerAuthorized(client,{role:"user",email:"dono@teste.com"},"loja-A"),true);
  assert.equal(await ownerAuthorized(client,{role:"user",email:"dono@teste.com"},"loja-B"),false);
  assert.equal(await ownerAuthorized(client,{role:"user",email:"outro@teste.com"},"loja-A"),false);
@@ -131,6 +132,10 @@ test("WhatsApp tem estado consultado na UAZAPI sem envio automático de mensagen
 test("novo módulo usa elemento React no Dashboard, nunca invocação de componente com hooks como função",()=>{
  const dash=read("src/pages/Dashboard.jsx");
  assert.match(dash,/\{ id: "nex", label: "Nex IA"/);
- assert.match(dash,/nex: \(\) => <SettingsErrorBoundary/);
+ // O agente só pode montar o componente depois da confirmação do plano.
+ assert.match(dash,/const agentActive=planAccess\.isSuccess&&!planAccess\.isError&&planAccess\.data\?\.agent_active===true/);
+ assert.match(dash,/nav\.filter\(item=>item\.id!=="nex"\|\|agentActive\)/);
+ assert.match(dash,/nex: \(\) => agentActive \? <SettingsErrorBoundary[^\n]*<NexPanel[^\n]*<\/SettingsErrorBoundary> : null/);
+ assert.doesNotMatch(dash,/\bNexPanel\s*\(/);
  assert.match(dash,/<NexPanel organizationId=\{selectedOrganization\}/);
 });

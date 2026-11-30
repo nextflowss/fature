@@ -195,8 +195,11 @@ test("resposta pública não vaza credenciais, só final do número",()=>{
  assert.equal(JSON.stringify(publicRow).includes("5598999999999"),false);
 });
 test("autorização do proprietário é por empresa, funcionários não controlam instância",async()=>{
- const fake={asServiceRole:{entities:{TenantMembership:{filter:async q=>q.organization_id==="empresa-A"&&q.user_email==="dono@teste.com"?
- [{access_role:"owner",active:true,organization_id:"empresa-A"}]:[]}}}};
+ const fake={asServiceRole:{entities:{
+ TenantMembership:{filter:async q=>q.user_email==="dono@teste.com"?
+ [{access_role:"owner",active:true,organization_id:"empresa-A",user_email:"dono@teste.com"}]:[]},
+ Tenant:{filter:async q=>q.organization_id==="empresa-A"?[{organization_id:"empresa-A",active:true}]:[]}
+ }}};
  assert.equal(await ownerAuthorized(fake,{role:"user",email:"dono@teste.com"},"empresa-A"),true);
  assert.equal(await ownerAuthorized(fake,{role:"user",email:"dono@teste.com"},"empresa-B"),false);
  assert.equal(await ownerAuthorized(fake,{role:"user",email:"func@teste.com"},"empresa-A"),false);

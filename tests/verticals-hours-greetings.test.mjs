@@ -114,7 +114,8 @@ test("solicitação pública de serviço precisa de produto correto e não gera 
  assert.match(src,/client_request_id:requestId/);
  assert.match(src,/status:"pending"/);
  assert.doesNotMatch(src,/payment_status:"paid"|NativeOrder\.create/);
- assert.match(admin,/TenantMembership\.filter/);
+ assert.match(admin,/if\(!await tenantOwnerAuthorized\(b44,user,org\)\)return fail/);
+ assert.match(src,/if\(!await hasActivePublicTenant\(svc,org\)\)/);
  assert.match(admin,/organization_id:org,updated_date:expected/);
  assert.match(dialog,/ainda não está confirmado/);
  assert.match(dialog,/Nenhum pagamento foi efetuado/);

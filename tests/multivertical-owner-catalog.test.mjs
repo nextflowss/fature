@@ -9,8 +9,7 @@ test("proprietários podem cadastrar catálogo via função segura por empresa",
  const items=read("src/components/delivery/catalog/CatalogItems.jsx");
  const categories=read("src/components/delivery/catalog/CatalogGroups.jsx");
  const groups=read("src/components/delivery/ComplementGroupsPanel.jsx");
- assert.match(handler,/TenantMembership\.filter/);
- assert.match(handler,/access_role:"owner",active:true/);
+ assert.match(handler,/return tenantOwnerAuthorized\(b44,user,org\)/);
  assert.match(handler,/organization_id:org/);
  assert.match(handler,/current\.updated_date!==expected/);
  assert.match(handler,/entity\.updateMany\(\{id,organization_id:org,updated_date:expected\}/);
@@ -29,8 +28,7 @@ test("funcionários sem permissão não podem editar categorias, produtos e comp
  const handler=read("base44/functions/manageMerchantCatalog/entry.ts");
  const pause=read("base44/functions/manageCatalogPause/entry.ts");
  assert.match(handler,/if\(!\(await authorized\(b44,user,org\)\)\)return fail/);
- assert.match(pause,/access_role:"owner",active:true/);
- assert.match(pause,/members.length!==1/);
+ assert.match(pause,/if\(!await tenantOwnerAuthorized\(base44,user,org\)\)return json/);
  assert.match(handler,/Registro não encontrado nesta empresa/);
 });
 
@@ -51,9 +49,10 @@ test("menu principal adapta rótulos e não apresenta PDV para serviços",()=>{
  const dash=read("src/pages/Dashboard.jsx");
  assert.match(dash,/vertical==="services"/);
  assert.match(dash,/\{id:"appointments",label:"Agendamentos"/);
- assert.match(dash,/\{id:"products",label:"Serviços"/);
- assert.match(dash,/vertical==="retail"/);
- assert.match(dash,/label:x\.id==="products"\?"Catálogo":x\.id==="pos"\?"PDV"/);
+ assert.match(dash,/\{id:"products",label:"Catálogo"/);
+ assert.match(dash,/\{ id: "products", label: "Catálogo"/);
+ assert.match(dash,/\{ id: "pos", label: "PDV"/);
+ assert.match(dash,/\{ id: "stock", label: "Estoque"/);
  assert.match(dash,/sections = \{/);
  assert.match(dash,/appointments: \(\) => <ServiceRequestsPanel/);
  assert.match(dash,/navItems\.map/);

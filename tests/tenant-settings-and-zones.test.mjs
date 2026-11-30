@@ -39,8 +39,11 @@ test("disabling POS automatically disables sensitive dependent permissions",()=>
   assert.equal(p.can_adjust_items,false);
 });
 test("backend denies a worker from different organization even if membership exists elsewhere",async()=>{
-  const fake={asServiceRole:{entities:{TenantMembership:{filter:async query=>
-    query.organization_id==="org-A"?[{organization_id:"org-A",active:true,access_role:"staff",can_operate_pos:true}]:[]}}}};
+  const fake={asServiceRole:{entities:{
+    TenantMembership:{filter:async query=>query.user_email==="cashier@test.com"?
+      [{organization_id:"org-A",user_email:"cashier@test.com",active:true,access_role:"staff",can_operate_pos:true}]:[]},
+    Tenant:{filter:async query=>query.organization_id==="org-A"?[{organization_id:"org-A",active:true}]:[]}
+  }}};
   const user={role:"user",email:"cashier@test.com"};
   assert.equal(await requireTenantPermissions(fake,user,"org-A",["can_operate_pos"]),true);
   assert.equal(await requireTenantPermissions(fake,user,"org-B",["can_operate_pos"]),false);
@@ -55,7 +58,9 @@ test("invitations never give a staff member global admin or allow staff editing 
   const fn=read("base44/functions/manageTenantUsers/entry.ts");
   assert.match(fn,/inviteUser\(email,"user"\)/);
   assert.match(fn,/member\.access_role!=="staff"/);
-  assert.match(fn,/other\.some\(m=>m\.organization_id!==org\)/);
+  assert.match(fn,/readTenantBinding\(base44\.asServiceRole\.entities,email\)/);
+  assert.match(fn,/binding\.membership\.organization_id!==org/);
+  assert.match(fn,/readTenantBinding\(base44\.asServiceRole\.entities,member\.user_email\)/);
   assert.match(fn,/updated_date:expected/);
   assert.doesNotMatch(fn,/inviteUser\(email,"admin"\)/);
 });
@@ -73,7 +78,7 @@ test("role checks are enforced by the server before POS, kitchen, cancellation a
 test("general flags validate boolean values and owner membership with optimistic concurrency",()=>{
   const fn=read("base44/functions/manageGeneralSettings/entry.ts");
   assert.match(fn,/typeof flags\[key\]!=="boolean"/);
-  assert.match(fn,/access_role:"owner",active:true/);
+  assert.match(fn,/if\(!await tenantOwnerAuthorized\(b44,user,org\)\)return fail/);
   assert.match(fn,/updated_date:expected/);
   assert.match(fn,/updateMany/);
   const ui=read("src/components/delivery/store/GeneralSettingsFlagsPanel.jsx");
@@ -118,7 +123,7 @@ test("paused last region cannot silently re-enable delivery from default rate",(
 });
 test("delivery zone manager never deletes historical references, checks owner and record versions",()=>{
   const fn=read("base44/functions/manageDeliveryZones/entry.ts");
-  assert.match(fn,/access_role:"owner",active:true/);
+  assert.match(fn,/if\(!await tenantOwnerAuthorized\(base44,user,org\)\)return fail/);
   assert.match(fn,/organization_id:org,updated_date:existing\.updated_date/);
   assert.match(fn,/active:action==="toggle"/);
   assert.doesNotMatch(fn,/\.delete\(/);

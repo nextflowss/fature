@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized,readTenantBinding} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {STAFF_ROLES,PERMISSION_KEYS,normalizeStaffPermissions} from "./teamPermissions.mjs";
 
@@ -27,10 +28,7 @@ export default async function(req:Request):Promise<Response>{
     const action=String(b.action||""),org=safe(b.organization_id),actor=mail(user.email);
     if(!org||!["list","invite","update","resend"].includes(action))return fail("Operação inválida.");
     const entity=base44.asServiceRole.entities.TenantMembership;
-    if(user.role!=="admin"){
-      const owner=rows(await entity.filter({organization_id:org,user_email:actor,access_role:"owner",active:true},{limit:2}));
-      if(owner.length!==1)return fail("Apenas o proprietário desta empresa pode gerenciar a equipe.",403);
-    }
+    if(!await tenantOwnerAuthorized(base44,user,org))return fail("Apenas o proprietário desta empresa pode gerenciar a equipe.",403);
     if(action==="list"){
       const team=rows(await entity.filter({organization_id:org},{limit:300}))
         .filter(m=>["owner","staff"].includes(m.access_role))
@@ -42,11 +40,13 @@ export default async function(req:Request):Promise<Response>{
       const role=String(b.staff_role||"");
       if(!goodEmail(email)||!STAFF_ROLES.includes(role)||name.length>100)return fail("Informe e-mail, nome e função válidos.");
       if(email===actor)return fail("Use outra conta para cadastrar um colaborador.",409);
-      const other=rows(await entity.filter({user_email:email,active:true},{limit:50}));
-      if(other.some(m=>m.organization_id!==org))return fail("Este e-mail já está vinculado a outra empresa. Utilize uma conta diferente.",409);
-      const same=rows(await entity.filter({organization_id:org,user_email:email},{limit:3}));
-      if(same.some(m=>m.active===true))return fail("Colaborador já cadastrado. Edite as permissões.",409);
-      if(same.length>1)return fail("Cadastros duplicados deste e-mail. Solicite correção pelo suporte.",409);
+      const binding=await readTenantBinding(base44.asServiceRole.entities,email);
+      if(binding.state==="conflict")return fail("Cadastro inconsistente. Solicite revisão pelo suporte.",409);
+      if(binding.state==="bound"){
+        if(binding.membership.organization_id!==org)return fail("Esta conta já possui vínculo permanente. Utilize outra conta.",409);
+        if(binding.membership.access_role!=="staff")return fail("Este vínculo não pode ser alterado por convite.",403);
+        return fail(binding.membership.active?"Colaborador já cadastrado. Edite as permissões.":"Colaborador inativo. Exiba os inativos e reative o cadastro existente.",409);
+      }
       const perms=normalizeStaffPermissions(b.permissions||{},role);
       // Only app role "user" is eligible: never grant global "admin" from tenant management.
       try{await base44.users.inviteUser(email,"user");}
@@ -60,16 +60,13 @@ export default async function(req:Request):Promise<Response>{
         invited_by_email:actor,last_permission_change_at:new Date().toISOString(),
         ...perms,
       };
-      if(same.length===1){
-        if(same[0].access_role!=="staff")return fail("Este vínculo não pode ser alterado por convite.",403);
-        const updated=await entity.updateMany(
-          {id:same[0].id,organization_id:org,active:false,updated_date:same[0].updated_date},
-          {$set:fields}
-        );
-        if(updated.updated!==1)return fail("O cadastro mudou. Atualize os usuários e tente novamente.",409);
-        return reply({ok:true,updated:true,email});
-      }
+      // Check again after the invite. This is not a provider uniqueness guarantee.
+      const afterInvite=await readTenantBinding(base44.asServiceRole.entities,email);
+      if(afterInvite.state!=="unbound")return fail("Cadastro alterado durante o convite. Atualize a lista.",409);
       await entity.create(fields);
+      const createdBinding=await readTenantBinding(base44.asServiceRole.entities,email);
+      if(createdBinding.state!=="bound"||createdBinding.membership.organization_id!==org)
+        return fail("Cadastro inconsistente. Solicite revisão pelo suporte.",409);
       return reply({ok:true,created:true,email});
     }
     const memberId=safe(b.id);
@@ -80,6 +77,9 @@ export default async function(req:Request):Promise<Response>{
     if(member.access_role!=="staff")return fail("Proprietários e usuários do suporte não podem ser alterados nesta tela.",403);
     if(action==="resend"){
       if(!member.active)return fail("Ative este colaborador antes de reenviar convite.",409);
+      const binding=await readTenantBinding(base44.asServiceRole.entities,member.user_email);
+      if(binding.state!=="bound"||binding.membership.id!==member.id||binding.membership.organization_id!==org||binding.membership.active!==true)
+        return fail("Vínculo inconsistente. Solicite revisão pelo suporte.",409);
       try{await base44.users.inviteUser(mail(member.user_email),"user");}
       catch{return fail("Não foi possível reenviar o convite.",403);}
       await entity.updateMany({id:member.id,organization_id:org,updated_date:member.updated_date},{$set:{invitation_status:"sent"}});
@@ -91,6 +91,13 @@ export default async function(req:Request):Promise<Response>{
     if(name.length>100)return fail("Nome muito longo.");
     const role=String(b.staff_role||"");
     if(!STAFF_ROLES.includes(role)||typeof b.active!=="boolean")return fail("Função ou situação inválida.");
+    // Inactive history never releases the reservation. Deactivation remains
+    // available to contain inconsistent legacy records.
+    if(b.active){
+      const binding=await readTenantBinding(base44.asServiceRole.entities,member.user_email);
+      if(binding.state!=="bound"||binding.membership.id!==member.id||binding.membership.organization_id!==org)
+        return fail("Vínculo inconsistente. Solicite revisão pelo suporte.",409);
+    }
     // Role changes must not retain unexpected higher privileges from a prior role.
     const permissions=normalizeStaffPermissions(b.permissions||{},role);
     const result=await entity.updateMany(
