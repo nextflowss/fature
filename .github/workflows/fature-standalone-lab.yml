@@ -1,0 +1,61 @@
+name: Faturê - Laboratorio independente
+on:
+  push:
+    branches: [lab/fature-vps-independente]
+  pull_request:
+    branches: [feat/fature-operacao-independente]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Inventory platform dependencies
+        run: |
+          mkdir -p lab-evidence
+          node standalone/scripts/inventory.mjs > lab-evidence/inventory.json
+          node -e 'console.log(JSON.parse(require("fs").readFileSync("lab-evidence/inventory.json")).counts)'
+      - name: Docker compose validation and start
+        run: |
+          node standalone/scripts/init-lab.mjs
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml config --quiet
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml up --build -d --wait db api
+      - name: Real PostgreSQL and HTTP security tests
+        run: |
+          set -o pipefail
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml --profile test run --rm --no-deps test | tee lab-evidence/postgres-tests.txt
+      - name: Verify persistent volume after container restart
+        run: |
+          set -o pipefail
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml restart db api
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml up -d --wait db api
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 2 THEN 'PERSISTENCE_OK' ELSE 'PERSISTENCE_FAILED' END FROM lab_orders" | tee lab-evidence/persistence.txt
+          grep -qx PERSISTENCE_OK lab-evidence/persistence.txt
+      - name: Preserve original application regression
+        run: |
+          npm ci --no-audit --no-fund
+          node --test tests/*.test.mjs
+          npm run typecheck -- --noEmit
+          npm run lint
+          npm run build
+      - name: Save lab evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fature-independent-evidence
+          path: lab-evidence/
+          retention-days: 7
+      - name: Stop only the isolated CI lab
+        if: always()
+        run: |
+          if test -f standalone/.env.lab; then
+            docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml down --remove-orphans
+          fi

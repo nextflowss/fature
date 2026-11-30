@@ -1,0 +1,71 @@
+# Local synthetic data only; never use this configuration for production.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fature_lab
+      POSTGRES_USER: fature_lab_admin
+      POSTGRES_PASSWORD: ${FATURE_LAB_DB_PASSWORD:?run init-lab.mjs first}
+      FATURE_LAB_APP_PASSWORD: ${FATURE_LAB_APP_PASSWORD:?run init-lab.mjs first}
+    volumes:
+      - lab-db:/var/lib/postgresql/data
+      - ./db/init.sh:/docker-entrypoint-initdb.d/001-init.sh:ro
+      - ./db/schema.sql:/opt/fature/schema.sql:ro
+    networks: [lab]
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","fature_lab_admin","-d","fature_lab"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: "no"
+  api:
+    build: .
+    environment:
+      FATURE_RUNTIME: lab
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: fature_lab
+      PGUSER: fature_lab_app
+      PGPASSWORD: ${FATURE_LAB_APP_PASSWORD:?run init-lab.mjs first}
+    ports:
+      - "127.0.0.1:17844:8080"
+    networks: [lab]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+  test:
+    profiles: [test]
+    build: .
+    command: ["node","--test","tests/postgres.integration.test.mjs"]
+    environment:
+      FATURE_RUNTIME: lab
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: fature_lab
+      PGUSER: fature_lab_admin
+      PGPASSWORD: ${FATURE_LAB_DB_PASSWORD:?run init-lab.mjs first}
+      FATURE_LAB_APP_PASSWORD: ${FATURE_LAB_APP_PASSWORD:?run init-lab.mjs first}
+      FATURE_LAB_API: http://api:8080
+    networks: [lab]
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+networks:
+  lab:
+    internal: true
+volumes:
+  lab-db:
