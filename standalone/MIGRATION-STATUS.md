@@ -1,4 +1,4 @@
-# EVIDA-7 / SDA — migração comercial 0.3
+# EVIDA-7 / SDA — migração comercial 0.4
 
 Baseline c09f7ee36604cb669903db406a8d5c07b839ca73, PR #43. Nenhuma mudança na main, PR #41, Base44, dados reais ou VPS. Objetivo integral: paridade funcional sem Deno e sem serviços Base44 no runtime independente.
 
@@ -29,3 +29,7 @@ Sem novas variáveis; senhas de lab existentes em standalone/.env.lab geradas po
 ## Incremento 0.3 — PDV e comandas
 
 Baseline 3791bda (CI 46476729123: 17 testes PostgreSQL/HTTP, checkout real Chromium desktop/mobile, restart, regressões 507). Reutiliza managePosSale, getMyDeliveryPermissions e todas as transições de manageKitchen para POS. Migration 003 aditiva: índices de unicidade por tentativa, mesa aberta e cupom; RLS por organização preservada, escrita limitada a contratos portados; sem DELETE. A API de recebimentos passa a somar nativo + PDV. Casos de teste independentes de concorrência, pagamento dividido, permissão, endereço e revogação. Até CI verde, 0.3 é candidato. A interface do operador e administração de cupons/clientes, estoque, catálogo, integrações e migração de dados continuam pendentes; não é paridade integral. Sem novas variáveis, sem dados reais. Rollback de código em worktree; preservar volume.
+
+## Incremento 0.4 — interface operacional
+
+Reaproveita OrdersBoard, PosPanel, PosReportPanel e o controle de permissões do frontend original em /operacao. Login próprio, token apenas em memória, revogação consultada no servidor e tela limpa ao receber 401. Adapter explícito de consultas, sem acesso genérico a entidades administrativas. Atualização por polling de 8 segundos (não é WebSocket). Cupons: proprietário pode criar/ativar/inativar somente na própria empresa; decisão local explícita para substituir o antigo administrador da plataforma, sem acesso global. Clientes: busca somente por telefone completo. Teste real Chromium do PDV e da revogação da sessão; dados e credenciais gerados somente no lab. Não confundir shell operacional parcial com Dashboard integral. Estoque, catálogo administrativo, despesas, onboarding, integrações, mídia, relatórios restantes e dados reais ainda pendentes. Sem novas variáveis.

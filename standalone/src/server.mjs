@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import pg from "pg";
 import {registerCommerce} from "./commerce.mjs";
 import {registerWeb} from "./web.mjs";
+import {registerOperator} from "./operator.mjs";
 import {assertLab,hashPassword,newToken,normalizedEmail,tokenHash,validPassword,verifyPassword} from "./security.mjs";
 assertLab(process.env,"fature_lab_app");
 const pool=new pg.Pool({max:8,connectionTimeoutMillis:4000,options:"-c statement_timeout=8000 -c lock_timeout=6000"});
@@ -12,7 +13,7 @@ const forbidden=()=>new Denied(403,"Acesso não autorizado.");
 const notFound=()=>new Denied(404,"Registro não encontrado.");
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dummy=await hashPassword(newToken());
-const publicAccount=a=>({id:a.id,organization_id:a.organization_id,access_role:a.access_role,can_read_orders:a.access_role==="owner"||a.can_read_orders===true});
+const publicAccount=a=>({id:a.id,email:a.email,organization_id:a.organization_id,access_role:a.access_role,can_read_orders:a.access_role==="owner"||a.can_read_orders===true});
 async function tx(fn){
  const c=await pool.connect();
  try{await c.query("BEGIN");const value=await fn(c);const committed=await c.query("COMMIT");if(committed.command!=="COMMIT")throw Error("Transaction did not commit");return value;}
@@ -33,6 +34,7 @@ async function authorized(req,fn){
   if(lookup.rowCount!==1)throw unauthorized();
   const account=(await c.query("SELECT id,organization_id,email,access_role,active,can_read_orders,permissions FROM accounts WHERE id=$1 FOR UPDATE",[lookup.rows[0].account_id])).rows[0];
   if(!account?.active)throw unauthorized();
+  if(!(await c.query("SELECT 1 FROM organizations WHERE id=$1 AND active=true",[account.organization_id])).rowCount)throw unauthorized();
   const valid=await c.query("SELECT 1 FROM sessions WHERE token_hash=$1 AND account_id=$2 AND revoked_at IS NULL AND expires_at>clock_timestamp()",[hash,account.id]);
   if(valid.rowCount!==1)throw unauthorized();
   await c.query("SELECT set_config('fature.organization_id',$1,true)",[account.organization_id]);
@@ -57,6 +59,7 @@ app.post("/api/session/login",async req=>{
   const a=(await c.query("SELECT id,organization_id,password_hash,access_role,active,can_read_orders FROM accounts WHERE email=$1 FOR UPDATE",[email])).rows[0];
   const matches=await verifyPassword(password,a?.password_hash??dummy);
   if(!a?.active||!matches)throw unauthorized();
+  if(!(await c.query("SELECT 1 FROM organizations WHERE id=$1 AND active=true",[a.organization_id])).rowCount)throw unauthorized();
   const token=newToken();
   await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,clock_timestamp()+interval '1 hour')",[tokenHash(token),a.id]);
   return {token,account:publicAccount(a)};
@@ -84,6 +87,7 @@ app.post("/api/team/:id/active",req=>authorized(req,async(c,a)=>{
  return {ok:true,id:target.id,active:req.body.active};
 }));
 await registerCommerce(app,{tx,authorized,Denied,forbidden,notFound});
+await registerOperator(app,{authorized,Denied,forbidden,notFound});
 await registerWeb(app);
 app.addHook("onClose",async()=>pool.end());
 await app.listen({host:"0.0.0.0",port:8080});

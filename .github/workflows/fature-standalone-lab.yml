@@ -38,6 +38,14 @@ jobs:
           SLUG=$(grep -oE 'LAB_STOREFRONT=lab-[0-9a-f]{8}' lab-evidence/postgres-tests.txt | tail -1 | cut -d= -f2)
           test -n "$SLUG"
           node standalone/tests/browser-checkout.mjs "$RUNNER_TEMP/fature-browser" "$SLUG"
+      - name: Real original operator UI
+        run: |
+          set -eu
+          umask 077
+          FIXTURE="$RUNNER_TEMP/fature-operator-fixture.json"
+          trap 'rm -f "$FIXTURE"' EXIT
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml --profile test run --rm --no-deps test node tests/operator-fixture.mjs > "$FIXTURE"
+          node standalone/tests/browser-operator.mjs "$RUNNER_TEMP/fature-browser" "$FIXTURE"
       - name: Verify persistent volume after container restart
         run: |
           set -o pipefail

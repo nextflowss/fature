@@ -25,10 +25,11 @@ services:
       PGDATABASE: fature_lab
       PGUSER: fature_lab_admin
       PGPASSWORD: ${FATURE_LAB_DB_PASSWORD:?run init-lab.mjs first}
-    command: ["psql","-v","ON_ERROR_STOP=1","-f","/opt/fature/002-commerce.sql","-f","/opt/fature/003-pos.sql"]
+    command: ["psql","-v","ON_ERROR_STOP=1","-f","/opt/fature/002-commerce.sql","-f","/opt/fature/003-pos.sql","-f","/opt/fature/004-operator.sql"]
     volumes:
       - ./db/002-commerce.sql:/opt/fature/002-commerce.sql:ro
       - ./db/003-pos.sql:/opt/fature/003-pos.sql:ro
+      - ./db/004-operator.sql:/opt/fature/004-operator.sql:ro
     networks: [lab]
     depends_on:
       db:

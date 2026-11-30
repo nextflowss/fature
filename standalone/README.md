@@ -1,4 +1,4 @@
-# Faturê independente — laboratório 0.3
+# Faturê independente — laboratório 0.4
 
 EVIDA-7 / SDA. Branch lab/fature-vps-independente derivada do candidato 02a444614f7d479413626a691e1cdf232cdb2194 (PR #41, 507/507 testes históricos). Não alterar main, Base44, clientes, integrações ou dados reais. Esta etapa é uma prova vertical de infraestrutura e autoridade de acesso, **não** o aplicativo comercial migrado.
 
@@ -51,3 +51,7 @@ O proxy nginx é a única porta publicada (127.0.0.1:17844). A API e o banco fic
 ## Atualização 0.3
 
 A migration 003 amplia os registros isolados para PDV, cupons e clientes. Os handlers canônicos managePosSale e getMyDeliveryPermissions, mais cozinha POS, passam a executar no runtime independente. Cupons e clientes são preparados como fixtures; administração de cadastro ainda não migrada. Nenhuma variável nova. Consulte MIGRATION-STATUS.md para escopo e gates.
+
+## Atualização 0.4
+
+A rota local /operacao reaproveita as telas originais de pedidos, PDV e relatórios PDV. Autenticação própria com token em memória e polling de sessão, sem fallback Base44. Testes geram contas fictícias em arquivo temporário privado no runner. Migration 004 amplia apenas as políticas de escrita de cupom. Nenhuma variável nova. Não usar credenciais de clientes.
