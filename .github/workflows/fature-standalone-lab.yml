@@ -55,6 +55,8 @@ jobs:
           grep -qx PERSISTENCE_OK lab-evidence/persistence.txt
           docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 1 THEN 'COMMERCE_PERSISTENCE_OK' ELSE 'COMMERCE_PERSISTENCE_FAILED' END FROM lab_records WHERE kind='NativeOrder' AND payload->>'payment_status'='paid'" | tee lab-evidence/commerce-persistence.txt
           grep -qx COMMERCE_PERSISTENCE_OK lab-evidence/commerce-persistence.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 2 THEN 'POS_PERSISTENCE_OK' ELSE 'POS_PERSISTENCE_FAILED' END FROM lab_records WHERE kind='PosSale' AND payload->>'payment_status'='paid'" | tee lab-evidence/pos-persistence.txt
+          grep -qx POS_PERSISTENCE_OK lab-evidence/pos-persistence.txt
       - name: Preserve original application regression
         run: |
           npm ci --no-audit --no-fund

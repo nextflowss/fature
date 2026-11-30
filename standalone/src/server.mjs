@@ -56,7 +56,7 @@ app.post("/api/session/login",async req=>{
  const email=normalizedEmail(req.body?.email),password=req.body?.password;
  if(email.length>254||!email.includes("@")||!validPassword(password))throw unauthorized();
  return tx(async c=>{
-  const a=(await c.query("SELECT id,organization_id,password_hash,access_role,active,can_read_orders FROM accounts WHERE email=$1 FOR UPDATE",[email])).rows[0];
+  const a=(await c.query("SELECT id,organization_id,email,password_hash,access_role,active,can_read_orders FROM accounts WHERE email=$1 FOR UPDATE",[email])).rows[0];
   const matches=await verifyPassword(password,a?.password_hash??dummy);
   if(!a?.active||!matches)throw unauthorized();
   if(!(await c.query("SELECT 1 FROM organizations WHERE id=$1 AND active=true",[a.organization_id])).rowCount)throw unauthorized();

@@ -94,6 +94,25 @@ test("original POS/table/kitchen handlers with PostgreSQL and tenant authorizati
    const address=(await db.query("SELECT payload FROM lab_records WHERE id=$1",[customerId])).rows[0].payload;assert.equal(address.street,"Rua nova");
    assert.equal((await finance()).total,38);
   });
+  await t.test("operator query projection, coupon management and scope checks",async()=>{
+   const query=(kind,filter,options={},token=owner)=>call("/api/commerce/query/"+kind,{filter:{organization_id:org,...filter},options},token);
+   const products=await query("Product",{active:true},{sort:"sort_order",limit:1},attendant);
+   assert.equal(products.status,200);assert.equal(products.body.items[0].id,product);
+   assert.equal((await query("Product",{organization_id:otherOrg})).status,403);
+   assert.equal((await query("IntegrationCredential",{})).status,404);
+   assert.equal((await query("Product",{active:{$ne:false}})).status,400);
+   assert.equal((await query("Product",{},{fields:["password_hash"]})).status,400);
+   assert.equal((await query("Customer",{},{},attendant)).status,400);
+   assert.equal((await query("Customer",{phone:"98900000000"},{},attendant)).body.items[0].id,customerId);
+   const coupon={organization_id:org,code:"TEST15",discount_type:"percent",value:15,min_order:0,active:true};
+   assert.equal((await call("/api/commerce/coupons",coupon,attendant)).status,403);
+   const created=await call("/api/commerce/coupons",coupon,owner);assert.equal(created.status,200);
+   assert.equal((await call("/api/commerce/coupons",coupon,owner)).status,409);
+   const toggle=await fetch(base+"/api/commerce/coupons/"+created.body.id,{method:"PATCH",headers:{"content-type":"application/json",authorization:"Bearer "+owner},body:JSON.stringify({active:false})});
+   assert.equal(toggle.status,200);assert.equal((await query("PosCoupon",{code:"TEST15"})).body.items[0].active,false);
+   const cross=await fetch(base+"/api/commerce/coupons/"+created.body.id,{method:"PATCH",headers:{"content-type":"application/json",authorization:"Bearer "+foreign},body:JSON.stringify({active:true})});assert.equal(cross.status,404);
+   assert.equal((await query("PosCoupon",{code:"TEST15"})).body.items[0].active,false);
+  });
   await t.test("other company cannot read or mutate POS and revoked token is denied",async()=>{
    assert.equal((await call("/api/commerce/pos-sales?organization_id="+org,undefined,foreign)).status,403);
    assert.equal((await call("/api/commerce/pos-sales",undefined,foreign)).body.items.length,0);

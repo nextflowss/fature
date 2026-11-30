@@ -26,7 +26,7 @@ export async function signOut(){
 }
 export async function checkSession(){return call("/api/session/me",undefined,true,"GET");}
 export async function getFinance(){return call("/api/commerce/finance",undefined,true,"GET");}
-const interval=setInterval(()=>{if(session)for(const f of subscriptions)f({});},8000);
+setInterval(()=>{if(session)for(const f of subscriptions)f({});},8000);
 function entity(kind){
  return {
   filter:async(filter,options,limit,skip,fields)=>{
