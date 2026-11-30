@@ -1,4 +1,4 @@
-# Faturê independente — laboratório 0.1
+# Faturê independente — laboratório 0.2
 
 EVIDA-7 / SDA. Branch lab/fature-vps-independente derivada do candidato 02a444614f7d479413626a691e1cdf232cdb2194 (PR #41, 507/507 testes históricos). Não alterar main, Base44, clientes, integrações ou dados reais. Esta etapa é uma prova vertical de infraestrutura e autoridade de acesso, **não** o aplicativo comercial migrado.
 
@@ -41,3 +41,7 @@ Não usar down -v, prune, ou sobrescrever outros projetos. Para rollback de cód
 6. Operações: ensaio de migração com dados sintéticos, backup/restore, TLS, domínio, observabilidade, gestão de segredos, versões pinadas e rollback. VPS somente depois do aceite, em ação separada.
 
 Aceite desta rodada: CI Docker real, isolamento, sessão revogada, reativação segura, unicidade e persistência. Regra de release: NO-GO até migração completa, QA independente, homologação e autorização de servidor. Nenhuma promessa de agentes locais executando sem executor acessível.
+
+## Atualização 0.2
+
+A fatia comercial migra quatro handlers, o cardápio e checkout original. O serviço migrate aplica a migration 002 aditiva ao volume existente. A interface pública está em http://127.0.0.1:17844/<slug fictício>; as lojas fictícias são geradas pela suíte de integração. Consulte [MIGRATION-STATUS.md](MIGRATION-STATUS.md). As descrições anteriores da etapa 0.1 são históricas. Nenhuma configuração de produção nem variável nova. Nenhum SDK Base44 utilizado pelo runtime da loja migrada.

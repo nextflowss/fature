@@ -32,6 +32,12 @@ jobs:
         run: |
           set -o pipefail
           docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml --profile test run --rm --no-deps test | tee lab-evidence/postgres-tests.txt
+      - name: Real storefront browser checkout
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fature-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          SLUG=$(grep -oE 'LAB_STOREFRONT=lab-[0-9a-f]{8}' lab-evidence/postgres-tests.txt | tail -1 | cut -d= -f2)
+          test -n "$SLUG"
+          node standalone/tests/browser-checkout.mjs "$RUNNER_TEMP/fature-browser" "$SLUG"
       - name: Verify persistent volume after container restart
         run: |
           set -o pipefail
@@ -39,6 +45,8 @@ jobs:
           docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml up -d --wait db api
           docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 2 THEN 'PERSISTENCE_OK' ELSE 'PERSISTENCE_FAILED' END FROM lab_orders" | tee lab-evidence/persistence.txt
           grep -qx PERSISTENCE_OK lab-evidence/persistence.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 1 THEN 'COMMERCE_PERSISTENCE_OK' ELSE 'COMMERCE_PERSISTENCE_FAILED' END FROM lab_records WHERE kind='NativeOrder' AND payload->>'payment_status'='paid'" | tee lab-evidence/commerce-persistence.txt
+          grep -qx COMMERCE_PERSISTENCE_OK lab-evidence/commerce-persistence.txt
       - name: Preserve original application regression
         run: |
           npm ci --no-audit --no-fund

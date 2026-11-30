@@ -1,0 +1,27 @@
+# EVIDA-7 / SDA — migração comercial 0.2
+
+Baseline c09f7ee36604cb669903db406a8d5c07b839ca73, PR #43. Nenhuma mudança na main, PR #41, Base44, dados reais ou VPS. Objetivo integral: paridade funcional sem Deno e sem serviços Base44 no runtime independente.
+
+## Implementação
+Quatro handlers canônicos executados no Node 22 por transformação mínima do import de SDK: getPublicMenu, createNativeOrder, manageKitchen (native), manageBoardOrder. Módulos de preço, complementos, disponibilidade, tickets, permissões e transições copiados diretamente do repositório durante build. Adapter de serviço interno com allowlist, transação e escopo por slug ou sessão autenticada; nenhum CRUD genérico exposto. RLS, sem DELETE ou alteração de chaves, rollback de resposta de falha; reserva de ticket e criação na mesma transação. Índices únicos de tentativa/ticket por empresa. Checkout exige tentativa e total confirmado. Frontend StoreMenu, ProductCustomizer e CheckoutFlow original com Vite e adapter HTTP local sem SDK. CSP impede conexões externas. Consulta nativa protegida, resumo financeiro com modelo original; integração de notificação explicitamente skipped.
+
+A migration 002 é aditiva e mantém volume 0.1, contas e sessões. O modelo lab_records é limitado aos seis tipos revisados. Escopo de laboratório: catálogo administrado apenas por fixtures fictícias. Não extrapolar isolamento à aplicação integral.
+
+| Superfície | Estado 0.2 |
+|---|---|
+| Infra e sessões | Reexecutar prova 0.1 |
+| Cardápio público e checkout | Portados; SQL/HTTP e Chromium obrigatórios |
+| Delivery, retirada e QR mesa | Portados; dados sintéticos |
+| Cozinha nativa e quadro (API) | Portados; UI operacional pendente |
+| Recebimentos nativos | Modelo reutilizado; PDV/despesas pendentes |
+| Equipe | Inativação/reativação; convite, cadastro, recuperação e demais permissões pendentes |
+| Configurações da loja e catálogo | Leitura pública; administração/mídia/estoque pendentes |
+| PDV, comandas e caixa completo | Pendente; cozinha POS bloqueada |
+| Serviços/agendamento | Pendente, rota não liberada |
+| WhatsApp, OpenAI, assinatura, credenciais, webhooks | Pendentes; nenhum envio real |
+| Realtime, arquivo, auditoria, relatório, migração de dados | Pendentes |
+| Homologação Windows e VPS | Pendentes |
+
+CI executa duas suítes PostgreSQL/HTTP, checkout original em Chromium 390/1440 sem rede externa, persistência e regressão original (507 testes, typecheck/lint/build). Só considerar aprovado após conclusão observada. Provas e prints em fature-independent-evidence. Não substitui QA independente ou paridade integral. Inventário dinâmico e autorização de cada função ainda necessitam revisão.
+
+Sem novas variáveis; senhas de lab existentes em standalone/.env.lab geradas por init-lab.mjs. Mesmo comando Compose do README. Rollback código em worktree no baseline; não destruir volume. Migração aditiva mantém tabelas adicionais sem uso pelo 0.1. Gate NO-GO até paridade, segurança, backup/restauração, homologação local e autorização final.

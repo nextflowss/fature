@@ -18,8 +18,25 @@ services:
       timeout: 3s
       retries: 30
     restart: "no"
+  migrate:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGDATABASE: fature_lab
+      PGUSER: fature_lab_admin
+      PGPASSWORD: ${FATURE_LAB_DB_PASSWORD:?run init-lab.mjs first}
+    command: ["psql","-v","ON_ERROR_STOP=1","-f","/opt/fature/002-commerce.sql"]
+    volumes:
+      - ./db/002-commerce.sql:/opt/fature/002-commerce.sql:ro
+    networks: [lab]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
   api:
-    build: .
+    build:
+      context: ..
+      dockerfile: standalone/Dockerfile
     environment:
       FATURE_RUNTIME: lab
       PGHOST: db
@@ -31,8 +48,8 @@ services:
       - "127.0.0.1:17844:8080"
     networks: [lab]
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 3s
@@ -45,8 +62,10 @@ services:
     restart: "no"
   test:
     profiles: [test]
-    build: .
-    command: ["node","--test","tests/postgres.integration.test.mjs"]
+    build:
+      context: ..
+      dockerfile: standalone/Dockerfile
+    command: ["node","--test","tests/postgres.integration.test.mjs","tests/commerce.integration.test.mjs"]
     environment:
       FATURE_RUNTIME: lab
       PGHOST: db
