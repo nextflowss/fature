@@ -14,13 +14,13 @@ async function login(context,account){
  const page=await context.newPage();page.on("pageerror",()=>errors.push("page error"));
  await page.goto(origin+"/operacao");await page.getByLabel("E-mail",{exact:true}).fill(account.email);await page.getByLabel("Senha",{exact:true}).fill(fixture.password);
  const res=page.waitForResponse(r=>r.url()===origin+"/api/session/login");await page.getByRole("button",{name:"Entrar",exact:true}).click();assert.equal((await res).status(),200);
- await page.getByRole("button",{name:"Pedidos",exact:true}).waitFor();
+ await page.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Pedidos",exact:true}).waitFor();
  return page;
 }
 try{
  const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:"block"});
  const page=await login(context,fixture.owner);
- await page.getByRole("button",{name:"PDV",exact:true}).click();
+ await page.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).click();
  await page.getByRole("button",{name:/Lanche Operador/}).click();
  // Products without mandatory complements are added directly by the original POS.
  const custom=page.getByRole("button",{name:/Adicionar ao pedido/});
@@ -33,15 +33,15 @@ try{
  const result=await payment;assert.equal(result.status(),200);const data=await result.json();assert.equal(data.total,20);
  await page.getByText("Venda finalizada e pagamento registrado.").waitFor();
  await page.screenshot({path:"lab-evidence/pos-1440.png",fullPage:true});
- await page.getByRole("button",{name:"Recebimentos",exact:true}).click();await page.getByText(/Total: R\$\s*20,00/).waitFor();
- await page.getByRole("button",{name:"Pedidos",exact:true}).click();
+ await page.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Recebimentos",exact:true}).click();await page.getByText(/Total: R\$\s*20,00/).waitFor();
+ await page.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Pedidos",exact:true}).click();
  await page.screenshot({path:"lab-evidence/operacao-pedidos-1440.png",fullPage:true});
  const staffContext=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:"block"});const employee=await login(staffContext,fixture.staff);
- await employee.getByRole("button",{name:"PDV",exact:true}).click();await employee.getByRole("button",{name:/Lanche Operador/}).waitFor();
+ await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).click();await employee.getByRole("button",{name:/Lanche Operador/}).waitFor();
  const auth=await fetch(origin+"/api/session/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:fixture.owner.email,password:fixture.password})});assert.equal(auth.status,200);const token=(await auth.json()).token;
  const revoke=await fetch(origin+"/api/team/"+fixture.staff.id+"/active",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({active:false})});assert.equal(revoke.status,200);
  await employee.getByRole("heading",{name:"Faturê · Acesso ao laboratório"}).waitFor({timeout:15000});
- assert.equal(await employee.getByRole("button",{name:"PDV",exact:true}).count(),0);
+ assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).count(),0);
  assert.equal(external.length,0);assert.equal(errors.length,0);
  console.log("PASS original operator PDV, persisted receipt, orders and browser session revocation; no external calls");
 }finally{await browser.close();}
