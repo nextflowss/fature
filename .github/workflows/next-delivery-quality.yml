@@ -42,6 +42,20 @@ jobs:
         id: build
         if: ${{ !cancelled() && steps.regressions.outcome != 'skipped' }}
         run: npm run build
+      - name: Visual lab (isolated Chromium)
+        id: visual
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fature-visual-tools" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          node tests/browser/run-visual-lab.mjs "$RUNNER_TEMP/fature-visual-tools"
+      - name: Visual lab screenshots
+        if: ${{ always() && steps.visual.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fature-visual-lab
+          path: visual-lab-evidence/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Quality gate summary
         if: ${{ always() }}
         env:
@@ -49,6 +63,7 @@ jobs:
           TYPECHECK_RESULT: ${{ steps.typecheck.outcome }}
           LINT_RESULT: ${{ steps.lint.outcome }}
           BUILD_RESULT: ${{ steps.build.outcome }}
+          VISUAL_RESULT: ${{ steps.visual.outcome }}
         run: |
           {
             echo '## Fature - verificacao de qualidade'
@@ -58,8 +73,9 @@ jobs:
             printf '| Typecheck | %s |\n' "$TYPECHECK_RESULT"
             printf '| Lint | %s |\n' "$LINT_RESULT"
             printf '| Build | %s |\n' "$BUILD_RESULT"
+            printf '| Visual lab | %s |\n' "$VISUAL_RESULT"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$TEST_RESULT" != "success" ] || [ "$TYPECHECK_RESULT" != "success" ] || [ "$LINT_RESULT" != "success" ] || [ "$BUILD_RESULT" != "success" ]; then
-            echo "::error::Gate incompleto: testes=$TEST_RESULT typecheck=$TYPECHECK_RESULT lint=$LINT_RESULT build=$BUILD_RESULT"
+          if [ "$TEST_RESULT" != "success" ] || [ "$TYPECHECK_RESULT" != "success" ] || [ "$LINT_RESULT" != "success" ] || [ "$BUILD_RESULT" != "success" ] || [ "$VISUAL_RESULT" != "success" ]; then
+            echo "::error::Gate incompleto: testes=$TEST_RESULT typecheck=$TYPECHECK_RESULT lint=$LINT_RESULT build=$BUILD_RESULT visual=$VISUAL_RESULT"
             exit 1
           fi
