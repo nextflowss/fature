@@ -4,6 +4,7 @@ import {Toaster} from "sonner";
 import OrdersBoard from "@/components/delivery/orders/OrdersBoard";
 import PosPanel from "@/components/delivery/PosPanel";
 import PosReportPanel from "@/components/delivery/PosReportPanel";
+import CatalogWorkspace from "@/components/delivery/catalog/CatalogWorkspace";
 import {useTenantPermissions} from "@/components/delivery/users/useTenantPermissions.js";
 import {signIn,signOut,onSessionEnded,checkSession,getFinance} from "./client.mjs";
 const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
@@ -17,13 +18,13 @@ function Workspace({user}){
  const owner=user.access_role==="owner",canPOS=permissions.can_operate_pos===true;
  const canOrders=user.can_read_orders||canPOS||permissions.can_operate_kitchen===true;
  const navigate=next=>{if(tab==="pos"&&exitGuardRef.current&&exitGuardRef.current()===false)return;setTab(next);};
- const selected=tab==="pos"&&canPOS?"pos":tab==="report"&&owner?"report":tab==="finance"&&owner?"finance":"orders";
+ const selected=tab==="pos"&&canPOS?"pos":tab==="report"&&owner?"report":tab==="finance"&&owner?"finance":tab==="catalog"&&owner?"catalog":"orders";
  return <main style={{background:"#0b0f16",minHeight:"100vh",color:"#e2e8f0",padding:16}}>
  <header style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:16}}><div><strong style={{fontSize:22}}>Faturê</strong><div style={{fontSize:12}}>Laboratório independente · apenas dados fictícios</div></div><button type="button" onClick={()=>{if(selected==="pos"&&exitGuardRef.current&&exitGuardRef.current()===false)return;signOut().catch(()=>{});}} className="rounded-xl border border-white/15 px-4 py-2">Sair</button></header>
  <nav aria-label="Operação" className="mb-4 flex flex-wrap gap-2">
- {[[ "orders","Pedidos",canOrders],["pos","PDV",canPOS],["report","Relatório PDV",owner],["finance","Recebimentos",owner]].filter(x=>x[2]).map(([key,label])=><button key={key} type="button" onClick={()=>navigate(key)} aria-pressed={selected===key} className={"rounded-xl px-4 py-2 "+(selected===key?"bg-cyan-400 text-slate-950":"bg-[#151922] text-slate-200")}>{label}</button>)}
+ {[[ "orders","Pedidos",canOrders],["pos","PDV",canPOS],["report","Relatório PDV",owner],["finance","Recebimentos",owner],["catalog","Catálogo",owner]].filter(x=>x[2]).map(([key,label])=><button key={key} type="button" onClick={()=>navigate(key)} aria-pressed={selected===key} className={"rounded-xl px-4 py-2 "+(selected===key?"bg-cyan-400 text-slate-950":"bg-[#151922] text-slate-200")}>{label}</button>)}
  </nav>
- {loading?<p>Carregando permissões...</p>:error?<p role="alert">Não foi possível validar as permissões.</p>:selected==="pos"?<PosPanel selectedOrganization={user.organization_id} currentUser={user} exitGuardRef={exitGuardRef}/>:selected==="report"?<PosReportPanel selectedOrganization={user.organization_id}/>:selected==="finance"?<Finance/>:canOrders?<OrdersBoard organizationId={user.organization_id} currentUser={user} onOpenPos={()=>navigate("pos")}/>:<p>Seu perfil não tem acesso à operação.</p>}
+ {loading?<p>Carregando permissões...</p>:error?<p role="alert">Não foi possível validar as permissões.</p>:selected==="pos"?<PosPanel selectedOrganization={user.organization_id} currentUser={user} exitGuardRef={exitGuardRef}/>:selected==="report"?<PosReportPanel selectedOrganization={user.organization_id}/>:selected==="finance"?<Finance/>:selected==="catalog"?<CatalogWorkspace selectedOrganization={user.organization_id} currentUser={user} standaloneCatalog/>:canOrders?<OrdersBoard organizationId={user.organization_id} currentUser={user} onOpenPos={()=>navigate("pos")}/>:<p>Seu perfil não tem acesso à operação.</p>}
  <Toaster richColors/>
  </main>;
 }

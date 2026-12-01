@@ -1,7 +1,7 @@
 // A closed, same-origin adapter for the ported storefront and operator components.
 const publicFunctions=new Set(["getPublicMenu","createNativeOrder","createServiceRequest"]);
 const protectedFunctions=new Set(["managePosSale","manageKitchen","manageBoardOrder","getMyDeliveryPermissions","manageMerchantCatalog","manageCatalogPause","manageStoreAvailability","manageStoreSchedule","manageDeliveryZones","manageStoreBranding","manageStoreDetails","manageGeneralSettings","manageServiceRequests"]);
-const kinds=["NativeOrder","PosSale","StoreProfile","Product","ProductCategory","ComplementGroup","PosCoupon","Customer"];
+const kinds=["NativeOrder","PosSale","StoreProfile","Product","ProductCategory","ComplementGroup","PosCoupon","Customer","Ingredient"];
 let session=null,epoch=0;
 const listeners=new Set(),subscriptions=new Set();
 function ended(){session=null;epoch++;for(const f of listeners)f();}
