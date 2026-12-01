@@ -6,7 +6,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Package, Plus, 
 import { asArray, currency, field, qty } from "./catalogModel.mjs";
 
 const emptyIngredient=()=>({name:"",unit:"un",min_stock:0,cost_per_unit:0,active:true,notes:""});
-export default function CatalogStock({organizationId,mode="products",products=[],ingredients=[],canEdit,onChanged}) {
+export default function CatalogStock({organizationId,mode="products",products=[],ingredients=[],canEdit,onChanged,standaloneCatalog=false}) {
   const [search,setSearch]=useState("");
   const [editing,setEditing]=useState(null);
   const [adjusting,setAdjusting]=useState(null);
@@ -38,7 +38,10 @@ export default function CatalogStock({organizationId,mode="products",products=[]
     }
     setBusy(true);
     try{
-      if(editing.id){
+      if(standaloneCatalog){
+        const result=await base44.functions.invoke("manageIngredient",{organization_id:organizationId,id:editing.id||"",expected_updated_date:editing.updated_date||"",data});
+        if(result.data?.ok!==true)throw new Error(result.data?.error||"Cadastro não confirmado.");
+      }else if(editing.id){
         // Units cannot silently change when used in existing technical sheets.
         if(editing.unit!==ingredients.find(x=>x.id===editing.id)?.unit &&
           (Number(ingredients.find(x=>x.id===editing.id)?.stock_quantity||0)!==0||
@@ -108,7 +111,7 @@ export default function CatalogStock({organizationId,mode="products",products=[]
       <div className="mb-3 flex items-center justify-between gap-2"><h4 className="text-sm font-bold text-white">Últimas movimentações</h4><button onClick={()=>movements.refetch()} className="text-slate-400" title="Atualizar histórico"><RefreshCw className="h-4 w-4"/></button></div>
       {movements.isLoading&&<p className="text-xs text-slate-400">Carregando...</p>}
       {movements.isError&&<p role="alert" className="text-xs text-rose-300">Histórico indisponível. Atualize a página.</p>}
-      {(movements.data||[]).filter(m=>m.item_kind===kind).length===0&&!movements.isLoading&&<p className="text-xs text-slate-500">Nenhuma movimentação registrada para esta área.</p>}
+      {(movements.data||[]).filter(m=>m.item_kind===kind).length===0&&!movements.isLoading&&!movements.isError&&<p className="text-xs text-slate-500">Nenhuma movimentação registrada para esta área.</p>}
       <div className="max-h-80 divide-y divide-white/10 overflow-y-auto">{(movements.data||[]).filter(m=>m.item_kind===kind).map(row=><div key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-xs">
         <span className="min-w-[110px] font-semibold text-slate-200">{row.item_name}</span><span className={row.direction==="entry"?"text-emerald-300":row.direction==="exit"?"text-amber-300":"text-cyan-300"}>{row.direction==="entry"?"Entrada":row.direction==="exit"?"Saída":"Contagem"}: {qty(row.quantity)} </span><span className="text-slate-400">{qty(row.balance_before)} → {qty(row.balance_after)}</span><span className="text-slate-500">{row.reason}</span><span className="ml-auto text-[11px] text-slate-500">{row.status==="pending"?"Pendente de conferência":row.status==="rejected"?"Rejeitada":row.created_at?new Date(row.created_at).toLocaleString("pt-BR"):"—"}</span>
       </div>)}</div>
@@ -119,7 +122,7 @@ export default function CatalogStock({organizationId,mode="products",products=[]
         <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold text-white">{editing.id?"Editar matéria-prima":"Nova matéria-prima"}</h3><button onClick={()=>setEditing(null)} aria-label="Fechar" className="p-2 text-slate-400"><X className="h-4 w-4"/></button></div>
         <form onSubmit={saveIngredient} className="space-y-3">
           <label className="block text-xs text-slate-400">Nome *<input required maxLength={180} autoFocus value={editing.name} onChange={e=>setEditing(x=>({...x,name:e.target.value}))} placeholder="Ex.: Mussarela" className={field+" mt-1"}/></label>
-          <div className="grid grid-cols-2 gap-2"><label className="block text-xs text-slate-400">Unidade<select value={editing.unit} onChange={e=>setEditing(x=>({...x,unit:e.target.value}))} className={field+" mt-1"}><option value="un">Unidade (un)</option><option value="g">Grama (g)</option><option value="kg">Quilo (kg)</option><option value="ml">Mililitro (ml)</option><option value="l">Litro (l)</option></select></label><label className="block text-xs text-slate-400">Custo por unidade (R$)<input type="number" min="0" step="0.001" value={editing.cost_per_unit} onChange={e=>setEditing(x=>({...x,cost_per_unit:e.target.value}))} className={field+" mt-1"}/></label></div>
+          <div className="grid grid-cols-2 gap-2"><label className="block text-xs text-slate-400">Unidade<select aria-label="Unidade" value={editing.unit} onChange={e=>setEditing(x=>({...x,unit:e.target.value}))} className={field+" mt-1"}><option value="un">Unidade (un)</option><option value="g">Grama (g)</option><option value="kg">Quilo (kg)</option><option value="ml">Mililitro (ml)</option><option value="l">Litro (l)</option></select></label><label className="block text-xs text-slate-400">Custo por unidade (R$)<input type="number" min="0" step="0.001" value={editing.cost_per_unit} onChange={e=>setEditing(x=>({...x,cost_per_unit:e.target.value}))} className={field+" mt-1"}/></label></div>
           <label className="block text-xs text-slate-400">Estoque mínimo<input type="number" min="0" step="0.001" value={editing.min_stock} onChange={e=>setEditing(x=>({...x,min_stock:e.target.value}))} className={field+" mt-1"}/></label>
           <label className="block text-xs text-slate-400">Observações<textarea maxLength={500} rows={2} value={editing.notes||""} onChange={e=>setEditing(x=>({...x,notes:e.target.value}))} className={field+" mt-1"}/></label>
           <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={editing.active!==false} onChange={e=>setEditing(x=>({...x,active:e.target.checked}))} className="accent-cyan-400"/>Matéria-prima ativa</label>

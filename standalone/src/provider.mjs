@@ -1,7 +1,7 @@
 import {AsyncLocalStorage} from "node:async_hooks";
 import {randomUUID} from "node:crypto";
 const scope=new AsyncLocalStorage();
-const kinds=new Set(["StoreProfile","Product","ProductCategory","ComplementGroup","DeliveryZone","NativeOrder","PosSale","PosCoupon","Customer","Ingredient","ServiceRequest"]);
+const kinds=new Set(["StoreProfile","Product","ProductCategory","ComplementGroup","DeliveryZone","NativeOrder","PosSale","PosCoupon","Customer","Ingredient","ServiceRequest","StockMovement"]);
 const permitted={
  StoreProfile:new Set(["ticket_day","ticket_last_number","ticket_started_at"]),
  NativeOrder:new Set(["status","prep_started_at","ready_at","dispatched_at","completed_at","payment_status","paid_at","cancellation_reason","cancelled_at"]),

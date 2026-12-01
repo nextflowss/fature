@@ -110,7 +110,7 @@ function CatalogContent({selectedOrganization,currentUser,workspace="catalog",on
     {!org&&<div className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm text-amber-200">Selecione uma empresa para gerenciar o cardápio.</div>}
     {failed&&<div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-400/25 bg-rose-400/10 p-4 text-xs text-rose-200"><AlertTriangle className="h-4 w-4"/>Falha ao carregar parte do cardápio. Os dados anteriores não foram apagados.<button onClick={refresh} className="ml-auto rounded-lg border border-rose-300/25 px-3 py-2 font-bold">Tentar novamente</button></div>}
     {loading&&<div className="rounded-xl border border-white/10 bg-[#151923] p-7 text-center text-sm text-slate-400">Carregando os dados do cardápio...</div>}
-    {standaloneCatalog&&<p className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-xs text-amber-200">Administração de catálogo em homologação: cadastro, complementos e pausas. Envio de imagens, ficha técnica e movimentações de estoque ainda não liberados.</p>}
+    {standaloneCatalog&&<p className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-xs text-amber-200">Administração de catálogo e estoque manual em homologação. Envio de imagens e baixa automática por venda ainda não liberados.</p>}
     {!loading&&(!standaloneCatalog||!failed)&&<div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
       {[
         {label:"Grupos ativos",count:categoryRows.filter(isGroupVisible).length,icon:Layers3,color:"text-cyan-300"},
@@ -131,8 +131,8 @@ function CatalogContent({selectedOrganization,currentUser,workspace="catalog",on
       {tab==="items"&&<CatalogItems standaloneCatalog={standaloneCatalog} isService={serviceMode} organizationId={org} groups={categoryRows} products={productRows} ingredients={ingredientRows} complements={complementRows} canEdit={canEdit} selectedGroup={selectedGroup} setSelectedGroup={setSelectedGroup} onChanged={refresh} onPause={onPause} onOpenComplements={onOpenComplements} onOpenStock={onOpenStock}/>}
       {tab==="complements"&&<div className="space-y-3"><p className="rounded-xl border border-white/10 bg-[#151923] p-3 text-xs text-slate-400">{focusProductId?"Vincule uma lista ao item selecionado no formulário de complementos.":"Crie listas reutilizáveis de adicionais, sabores e opcionais. Você pode pausar opções individualmente."}</p><ComplementGroupsPanel organizationId={org} products={productRows} canEdit={canEdit} focusProductId={focusProductId} onSaved={refresh}/></div>}
       {tab==="pauses"&&<CatalogPauses categories={categoryRows} products={productRows} groups={complementRows} canEdit={canEdit} onPause={onPause} onRefresh={refresh} busy={pauseBusy}/>}
-      {tab==="stock"&&<CatalogStock organizationId={org} mode="products" products={productRows} ingredients={ingredientRows} canEdit={canEdit} onChanged={refresh}/>}
-      {tab==="ingredients"&&<CatalogStock organizationId={org} mode="ingredients" products={productRows} ingredients={ingredientRows} canEdit={canEdit} onChanged={refresh}/>}
+      {tab==="stock"&&<CatalogStock standaloneCatalog={standaloneCatalog} organizationId={org} mode="products" products={productRows} ingredients={ingredientRows} canEdit={canEdit} onChanged={refresh}/>}
+      {tab==="ingredients"&&<CatalogStock standaloneCatalog={standaloneCatalog} organizationId={org} mode="ingredients" products={productRows} ingredients={ingredientRows} canEdit={canEdit} onChanged={refresh}/>}
     </div>}
     <p className="flex items-start gap-2 text-[11px] leading-5 text-slate-600"><ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0"/>O Cardápio, o PDV e a loja online usam os mesmos grupos, preços e disponibilidade. Movimentações de matéria-prima são registradas à parte para não causar baixas financeiras ou de insumos sem confirmação.</p>
   </div>;

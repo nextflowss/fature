@@ -22,5 +22,11 @@ SELECT NOT EXISTS(SELECT 1 FROM lab_schema_migrations WHERE version='005-managem
 \ir 005-management.sql
 INSERT INTO lab_schema_migrations(version) VALUES('005-management');
 \endif
+SELECT NOT EXISTS(SELECT 1 FROM lab_schema_migrations WHERE version='006-stock') AS apply_4 \gset
+\if :apply_4
+\ir 006-stock.sql
+INSERT INTO lab_schema_migrations(version) VALUES('006-stock');
+\endif
 ALTER TABLE lab_records VALIDATE CONSTRAINT lab_records_kind_check;
+ALTER TABLE lab_records VALIDATE CONSTRAINT lab_stock_movement_shape;
 COMMIT;

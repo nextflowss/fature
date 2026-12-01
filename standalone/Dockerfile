@@ -30,6 +30,7 @@ COPY base44/functions/manageGeneralSettings ./ported/manageGeneralSettings
 COPY base44/functions/createServiceRequest ./ported/createServiceRequest
 COPY base44/functions/manageServiceRequests ./ported/manageServiceRequests
 COPY src/components/delivery/finance/nativeFinanceModel.mjs ./ported/nativeFinanceModel.mjs
+COPY base44/functions/manageCatalogStock/stockRules.mjs ./ported/stockRules.mjs
 RUN node src/prepare-ports.mjs
 COPY --from=web /source/standalone/web-dist ./web-dist
 USER node

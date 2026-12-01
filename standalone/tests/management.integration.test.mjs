@@ -102,5 +102,57 @@ test("store management, catalog and service booking use original handlers with P
    const reviewed=await fn("manageServiceRequests",{action:"update",id:item.id,expected_updated_date:item.updated_date,status:"confirmed"},b,other);
    assert.equal(reviewed.status,200);assert.equal((await record(other,"ServiceRequest",item.id)).status,"confirmed");
   });
+  let ingredient,foreignIngredient,stockProduct,movement;
+  const ingredientData={name:"Farinha Lab",unit:"kg",cost_per_unit:4,min_stock:1,active:true,notes:"Fixture"};
+  const ingredientBody={data:ingredientData};
+  const query=(kind,filter,token=a,tenant=org,options={})=>call("/api/commerce/query/"+kind,{filter:{organization_id:tenant,...filter},options},token);
+  await t.test("stock: owner ingredient CRUD is scoped, revision checked and cannot write balance",async()=>{
+   assert.equal((await fn("manageIngredient",ingredientBody,k)).status,403);
+   assert.equal((await fn("manageIngredient",ingredientBody,a,other)).status,403);
+   assert.equal((await fn("manageIngredient",{data:{...ingredientData,stock_quantity:99}})).status,400);
+   const made=await fn("manageIngredient",ingredientBody);assert.equal(made.status,200);ingredient=made.body.id;
+   const foreign=await fn("manageIngredient",ingredientBody,b,other);assert.equal(foreign.status,200);foreignIngredient=foreign.body.id;
+   const fresh=await record(org,"Ingredient",ingredient);assert.equal(fresh.stock_quantity,0);
+   assert.equal((await fn("manageIngredient",{id:ingredient,expected_updated_date:fresh.updated_date,data:{...ingredientData,cost_per_unit:5}})).status,200);
+   assert.equal((await fn("manageIngredient",{id:ingredient,expected_updated_date:fresh.updated_date,data:ingredientData})).status,409);
+   assert.equal((await query("Ingredient",{},k)).status,403);
+   assert.equal((await query("Ingredient",{id:foreignIngredient})).body.items.length,0);
+   assert.equal((await query("Ingredient",{},a,other)).status,403);
+  });
+  await t.test("stock: idempotent concurrent adjustments and conflicts preserve balance and ledger",async()=>{
+   const fresh=await record(org,"Ingredient",ingredient);
+   movement={item_kind:"ingredient",item_id:ingredient,direction:"entry",quantity:10.5,reason:"Compra ficticia",request_id:randomUUID(),expected_updated_date:fresh.updated_date};
+   assert.equal((await fn("manageCatalogStock",movement,k)).status,403);
+   const retry=await Promise.all([fn("manageCatalogStock",movement),fn("manageCatalogStock",movement)]);
+   assert.deepEqual(retry.map(r=>r.status),[200,200]);assert.equal(retry[0].body.movement_id,retry[1].body.movement_id);
+   assert.equal(retry.filter(r=>r.body.already_applied===true).length,1);
+   assert.equal((await fn("manageCatalogStock",{...movement,reason:"Outro motivo"})).status,409);
+   assert.equal((await fn("manageCatalogStock",{...movement,request_id:randomUUID()})).status,409);
+   const current=await record(org,"Ingredient",ingredient);assert.equal(current.stock_quantity,10.5);
+   const exit={...movement,direction:"exit",quantity:100,request_id:randomUUID(),expected_updated_date:current.updated_date};
+   assert.equal((await fn("manageCatalogStock",exit)).status,409);
+   assert.equal((await fn("manageCatalogStock",{...exit,item_id:foreignIngredient})).status,404);
+   const valid=await fn("manageCatalogStock",{...exit,quantity:1.25});assert.equal(valid.status,200);assert.equal(valid.body.balance,9.25);
+   const history=await query("StockMovement",{item_id:ingredient},a,org,{sort:"-created_at",limit:100});assert.equal(history.status,200);assert.equal(history.body.items.length,2);
+   assert.equal((await query("StockMovement",{},k)).status,403);
+   assert.equal((await query("StockMovement",{item_id:ingredient},b,other)).body.items.length,0);
+   assert.equal((await record(org,"Ingredient",ingredient)).stock_quantity,9.25);
+  });
+  await t.test("stock: recipe is tenant-scoped, product movement is explicit and staff cannot read cost",async()=>{
+   const data={name:"Produto Estoque Lab",price:20,cost:7,category_id:category,active:true,available:true,stock_enabled:true,min_stock_alert:1,sort_order:4,recipe_ingredients:[{ingredient_id:foreignIngredient,quantity:0.5}]};
+   assert.equal((await fn("manageMerchantCatalog",{kind:"product",action:"save",data})).status,400);
+   const made=await fn("manageMerchantCatalog",{kind:"product",action:"save",data:{...data,recipe_ingredients:[{ingredient_id:ingredient,quantity:0.5}]}});assert.equal(made.status,200);stockProduct=made.body.id;
+   const p=await record(org,"Product",stockProduct);assert.equal(p.stock_quantity,0);
+   const add=await fn("manageCatalogStock",{item_kind:"product",item_id:stockProduct,direction:"entry",quantity:5,reason:"Producao ficticia",request_id:randomUUID(),expected_updated_date:p.updated_date});
+   assert.equal(add.status,200);assert.equal(add.body.balance,5);
+   const ownerView=await query("Product",{id:stockProduct});assert.equal(ownerView.body.items[0].cost,7);assert.deepEqual(ownerView.body.items[0].recipe_ingredients,[{ingredient_id:ingredient,quantity:0.5}]);
+   const staffView=await query("Product",{id:stockProduct},k);assert.equal(staffView.status,200);assert.equal(Object.hasOwn(staffView.body.items[0],"cost"),false);assert.equal(Object.hasOwn(staffView.body.items[0],"recipe_ingredients"),false);
+   assert.equal((await query("Product",{id:stockProduct},k,org,{fields:["cost"]})).status,400);
+   const current=await record(org,"Ingredient",ingredient);
+   assert.equal((await fn("manageIngredient",{id:ingredient,expected_updated_date:current.updated_date,data:{...ingredientData,unit:"g"}})).status,409);
+   const count=await fn("manageCatalogStock",{...movement,direction:"set",quantity:0,reason:"Contagem ficticia",request_id:randomUUID(),expected_updated_date:current.updated_date});assert.equal(count.status,200);
+   const empty=await record(org,"Ingredient",ingredient);
+   assert.equal((await fn("manageIngredient",{id:ingredient,expected_updated_date:empty.updated_date,data:{...ingredientData,unit:"g"}})).status,409);
+  });
  }finally{await db.end();}
 });

@@ -3,6 +3,7 @@ import pg from "pg";
 import {registerCommerce} from "./commerce.mjs";
 import {registerWeb} from "./web.mjs";
 import {registerOperator} from "./operator.mjs";
+import {registerStock} from "./stock.mjs";
 import {assertLab,hashPassword,newToken,normalizedEmail,tokenHash,validPassword,verifyPassword} from "./security.mjs";
 assertLab(process.env,"fature_lab_app");
 const pool=new pg.Pool({max:8,connectionTimeoutMillis:4000,options:"-c statement_timeout=8000 -c lock_timeout=6000"});
@@ -88,6 +89,7 @@ app.post("/api/team/:id/active",req=>authorized(req,async(c,a)=>{
 }));
 await registerCommerce(app,{tx,authorized,Denied,forbidden,notFound});
 await registerOperator(app,{authorized,Denied,forbidden,notFound});
+await registerStock(app,{authorized,Denied,forbidden,notFound});
 await registerWeb(app);
 app.addHook("onClose",async()=>pool.end());
 await app.listen({host:"0.0.0.0",port:8080});

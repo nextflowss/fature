@@ -11,19 +11,20 @@ const fields={
  ComplementGroup:"name description active sort_order min_select max_select product_ids options paused_until",
  PosCoupon:"code discount_type value min_order max_discount active starts_at ends_at",
  Customer:"name phone district street number reference city postal_code national_id",
- Ingredient:"name unit active stock_quantity min_stock cost_per_unit"
+ Ingredient:"name unit active stock_quantity min_stock cost_per_unit notes",
+ StockMovement:"item_kind item_id item_name direction quantity balance_before balance_after reason request_id operator_email created_at status"
 };
 const filters={
  NativeOrder:["id","status","fulfillment_type","payment_status"],
  PosSale:["id","status","sale_type","table_status","payment_status","fulfillment_type","kitchen_dispatch_pending"],
  StoreProfile:["id"],Product:["id","active","category_id","available"],ProductCategory:["id","active"],ComplementGroup:["id","active"],
- PosCoupon:["id","code","active"],Customer:["id","phone"],Ingredient:["id","active"]
+ PosCoupon:["id","code","active"],Customer:["id","phone"],Ingredient:["id","active"],StockMovement:["id","item_kind","item_id","status"]
 };
 const allowedSort=new Set(["created_date","-created_date","updated_date","-updated_date","sort_order","-sort_order","opened_at","-opened_at","name"]);
 const finite=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
 function allowed(a,kind){
  if(a.access_role==="owner")return true;
- if(kind==="Ingredient")return false;
+ if(kind==="Ingredient"||kind==="StockMovement")return false;
  if(kind==="NativeOrder")return a.can_read_orders===true||a.permissions?.can_operate_pos===true||a.permissions?.can_operate_kitchen===true;
  if(kind==="PosSale"||kind==="StoreProfile")return a.permissions?.can_operate_pos===true||a.permissions?.can_operate_kitchen===true||a.can_read_orders===true;
  return a.permissions?.can_operate_pos===true;
@@ -43,7 +44,7 @@ export async function registerOperator(app,{authorized,Denied,forbidden,notFound
   // Staff can look up a known phone only, not enumerate the customer directory.
   if(kind==="Customer"&&(!/^\d{10,13}$/.test(q.phone||"")))throw bad("Informe o telefone completo.");
   const limit=o.limit??100,skip=o.skip??0,sort=o.sort??"-created_date";
-  if(!Number.isSafeInteger(limit)||limit<1||limit>1000||!Number.isSafeInteger(skip)||skip<0||skip>20000||!allowedSort.has(sort))throw bad("Paginação inválida.");
+  if(!Number.isSafeInteger(limit)||limit<1||limit>1000||!Number.isSafeInteger(skip)||skip<0||skip>20000||(!allowedSort.has(sort)&&!(kind==="StockMovement"&&sort==="-created_at")))throw bad("Paginação inválida.");
   const projection=new Set([...metadata,...fields[kind].split(" "),...(kind==="Product"&&a.access_role==="owner"?["cost","recipe_ingredients"]:[])]);
   if(o.fields!==undefined&&(!Array.isArray(o.fields)||o.fields.some(k=>!projection.has(k))))throw bad("Campos não disponíveis.");
   const select=o.fields===undefined?[...projection]:[...new Set([...metadata,...o.fields])];

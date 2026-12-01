@@ -29,6 +29,8 @@
 !base44/functions/getMyDeliveryPermissions/**
 !base44/functions/manageMerchantCatalog/
 !base44/functions/manageMerchantCatalog/**
+!base44/functions/manageCatalogStock/
+!base44/functions/manageCatalogStock/stockRules.mjs
 !base44/functions/manageCatalogPause/
 !base44/functions/manageCatalogPause/**
 !base44/functions/manageStoreAvailability/
