@@ -1,4 +1,6 @@
 import {invokePort,readRecords} from "./provider.mjs";
+import {StockError} from "../ported/stockRules.mjs";
+import {applyNativeOrderStock,reverseNativeOrderStock} from "./native-stock.mjs";
 import getPublicMenu from "../ported/getPublicMenu/entry.mjs";
 import createNativeOrder from "../ported/createNativeOrder/entry.mjs";
 import manageKitchen from "../ported/manageKitchen/entry.mjs";
@@ -39,7 +41,12 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     const org=found.organization_id;
     await c.query("SELECT set_config('fature.organization_id',$1,true)",[org]);
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",[org]);
-    return run(c,org,null,name,handler,{...body,slug});
+    const data=await run(c,org,null,name,handler,{...body,slug});
+    if(name==="createNativeOrder"&&data.duplicate!==true){
+     try{await applyNativeOrderStock(c,org,data.order_id);}
+     catch(e){if(e instanceof StockError)throw new Denied(409,"Estoque indisponível para este pedido.");throw e;}
+    }
+    return data;
    });
   });
  }
@@ -64,7 +71,12 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     if(existing&&existing.organization_id!==a.organization_id)throw new Denied(409,"Este link já pertence a outra empresa.");
     await c.query("INSERT INTO lab_store_directory(slug,organization_id) VALUES($1,$2) ON CONFLICT (slug) DO NOTHING",[slug,a.organization_id]);
    }
-   return run(c,a.organization_id,a,name,handler,body);
+   const data=await run(c,a.organization_id,a,name,handler,body);
+   if(name==="manageBoardOrder"&&body.action==="cancel"){
+    try{await reverseNativeOrderStock(c,a.organization_id,String(body.id),a);}
+    catch(e){if(e instanceof StockError)throw new Denied(409,"Não foi possível conciliar o estoque deste pedido.");throw e;}
+   }
+   return data;
   }));
  }
  app.get("/api/commerce/orders",req=>authorized(req,async(c,a)=>{

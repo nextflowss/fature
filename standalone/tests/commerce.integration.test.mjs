@@ -93,6 +93,65 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    assert.equal((await advance(table.body.order_id,"preparing")).body.status,"ready");
    assert.equal((await advance(table.body.order_id,"ready")).body.status,"completed");
   });
+  await t.test("native checkout and cancellation change historical stock exactly once",async()=>{
+   const ingredient=randomUUID(),foreign=randomUUID();
+   await insert(orgA,"Ingredient",ingredient,{name:"Farinha fictícia",unit:"kg",stock_quantity:2,active:true});
+   await insert(orgB,"Ingredient",foreign,{name:"Insumo de outra empresa",unit:"kg",stock_quantity:50,active:true});
+   const changeRecipe=async id=>await db.query(
+    "UPDATE lab_records SET payload=jsonb_set(payload,'{recipe_ingredients}',$2::jsonb) WHERE id=$1",
+    [pA,JSON.stringify([{ingredient_id:id,quantity:1.25}])]);
+   const balance=async id=>(await db.query("SELECT payload->'stock_quantity' AS n FROM lab_records WHERE id=$1",[id])).rows[0].n;
+   const status=async id=>(await db.query("SELECT payload->>'status' AS status FROM lab_records WHERE id=$1",[id])).rows[0].status;
+   const allOrders=async()=>(await db.query("SELECT count(*)::int AS n FROM lab_records WHERE organization_id=$1 AND kind='NativeOrder'",[orgA])).rows[0].n;
+   const moveRows=async id=>(await db.query("SELECT id,payload FROM lab_records WHERE organization_id=$1 AND kind='StockMovement' AND payload->>'order_id'=$2 ORDER BY payload->>'origin'",[orgA,id])).rows;
+   const count=await allOrders();
+   await changeRecipe(foreign);
+   assert.equal((await checkout(payload())).status,409);
+   assert.equal(await balance(foreign),50);
+   assert.equal(await allOrders(),count);
+   await changeRecipe(ingredient);
+   const draft=payload(),attempts=await Promise.all([checkout(draft),checkout(draft)]);
+   assert.deepEqual(attempts.map(x=>x.status),[200,200]);
+   const id=attempts[0].body.order_id;
+   assert.equal(attempts[1].body.order_id,id);
+   assert.equal(attempts.filter(x=>x.body.duplicate===true).length,1);
+   assert.equal(attempts[0].body.ticket_number,4);
+   assert.equal(await allOrders(),count+1);
+   assert.equal(await balance(ingredient),0.75);
+   const [debit]=await moveRows(id);
+   assert.equal(debit.payload.quantity,1.25);
+   assert.equal(debit.payload.origin,"native_debit");
+   assert.equal((await checkout(payload())).status,409);
+   assert.equal(await allOrders(),count+1);
+   assert.equal(await balance(ingredient),0.75);
+   assert.equal((await moveRows(id)).length,1);
+   const cancel={id,organization_id:orgA,action:"cancel",expected_status:"received",reason:"Cancelamento fictício"};
+   assert.equal((await board(cancel,k)).status,403);
+   assert.equal((await board({...cancel,organization_id:orgB},b)).status,404);
+   assert.equal(await status(id),"received");
+   await changeRecipe(foreign);
+   const setBalance=async n=>await db.query("UPDATE lab_records SET payload=jsonb_set(jsonb_set(payload,'{active}','false'),'{stock_quantity}',to_jsonb($2::numeric)) WHERE id=$1",[ingredient,n]);
+   await setBalance(100000000);
+   assert.equal((await board(cancel)).status,409);
+   assert.equal(await status(id),"received");
+   assert.equal((await moveRows(id)).length,1);
+   assert.equal(await balance(ingredient),100000000);
+   await setBalance(0.75);
+   const cancellations=await Promise.all([board(cancel),board(cancel)]);
+   assert.deepEqual(cancellations.map(x=>x.status).sort(),[200,409]);
+   assert.equal(await status(id),"cancelled");
+   assert.equal(await balance(ingredient),2);
+   assert.equal(await balance(foreign),50);
+   const history=await moveRows(id);
+   assert.equal(history.length,2);
+   assert.equal(history[1].payload.origin,"native_reversal");
+   assert.equal(history[1].payload.reverses_movement_id,debit.id);
+   assert.equal(history[1].payload.quantity,1.25);
+   assert.equal((await checkout(draft)).body.duplicate,true);
+   assert.equal(await balance(ingredient),2);
+   // CI reuses this storefront in Chromium after the HTTP suite.
+   await db.query("UPDATE lab_records SET payload=payload-'recipe_ingredients' WHERE id=$1 AND organization_id=$2",[pA,orgA]);
+  });
   await t.test("revoked kitchen session cannot mutate commercial records",async()=>{
    assert.equal((await call("/api/team/"+kitchen.id+"/active",{active:false},a)).status,200);
    assert.equal((await advance(order,"completed")).status,401);

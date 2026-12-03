@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {hasNativeStockHistory} from "./native-stock.mjs";
 import {adjustBalance,checkUnit,roundStock,StockError} from "../ported/stockRules.mjs";
 
 const object=v=>v&&typeof v==="object"&&!Array.isArray(v);
@@ -39,7 +40,7 @@ export async function registerStock(app,{authorized,Denied,forbidden,notFound}){
    if(old.updated_at.toISOString()!==b.expected_updated_date)throw conflict("Cadastro alterado. Atualize a tela.");
    if(old.payload.unit!==patch.unit){
     const linked=await c.query("SELECT 1 FROM lab_records WHERE organization_id=$1 AND kind='Product' AND payload->'recipe_ingredients' @> $2::jsonb LIMIT 1",[org,JSON.stringify([{ingredient_id:b.id}])]);
-    if(Number(old.payload.stock_quantity||0)!==0||linked.rowCount)throw conflict("Unidade vinculada a saldo ou ficha técnica. Cadastre outro insumo.");
+    if(Number(old.payload.stock_quantity||0)!==0||linked.rowCount||await hasNativeStockHistory(c,org,b.id))throw conflict("Unidade vinculada a saldo ou ficha técnica. Cadastre outro insumo.");
    }
    await update(c,org,"Ingredient",b.id,patch);
    return {ok:true,id:b.id,updated:true};

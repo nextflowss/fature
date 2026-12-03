@@ -32,6 +32,7 @@ services:
       - ./db/004-operator.sql:/opt/fature/004-operator.sql:ro
       - ./db/005-management.sql:/opt/fature/005-management.sql:ro
       - ./db/006-stock.sql:/opt/fature/006-stock.sql:ro
+      - ./db/007-native-stock.sql:/opt/fature/007-native-stock.sql:ro
       - ./db/migrate.sql:/opt/fature/migrate.sql:ro
     networks: [lab]
     depends_on:
