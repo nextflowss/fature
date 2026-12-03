@@ -1,0 +1,14 @@
+ALTER TABLE lab_records DROP CONSTRAINT IF EXISTS lab_records_kind_check;
+ALTER TABLE lab_records ADD CONSTRAINT lab_records_kind_check CHECK (kind IN ('StoreProfile','Product','ProductCategory','ComplementGroup','DeliveryZone','NativeOrder','PosSale','PosCoupon','Customer','Ingredient','ServiceRequest'));
+CREATE UNIQUE INDEX IF NOT EXISTS lab_service_request ON lab_records(organization_id,(payload->>'client_request_id')) WHERE kind='ServiceRequest';
+ALTER TABLE lab_store_directory ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lab_store_directory FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS lab_store_directory_read ON lab_store_directory;
+DROP POLICY IF EXISTS lab_store_directory_insert ON lab_store_directory;
+CREATE POLICY lab_store_directory_read ON lab_store_directory FOR SELECT TO fature_lab_app USING (true);
+CREATE POLICY lab_store_directory_insert ON lab_store_directory FOR INSERT TO fature_lab_app WITH CHECK (organization_id::text=current_setting('fature.organization_id',true));
+GRANT INSERT(slug,organization_id) ON lab_store_directory TO fature_lab_app;
+DROP POLICY IF EXISTS lab_records_insert ON lab_records;
+DROP POLICY IF EXISTS lab_records_update ON lab_records;
+CREATE POLICY lab_records_insert ON lab_records FOR INSERT TO fature_lab_app WITH CHECK (kind IN ('NativeOrder','PosSale','PosCoupon','StoreProfile','Product','ProductCategory','ComplementGroup','DeliveryZone','ServiceRequest') AND organization_id::text=current_setting('fature.organization_id',true));
+CREATE POLICY lab_records_update ON lab_records FOR UPDATE TO fature_lab_app USING (kind IN ('NativeOrder','StoreProfile','PosSale','Customer','PosCoupon','Product','ProductCategory','ComplementGroup','DeliveryZone','ServiceRequest') AND organization_id::text=current_setting('fature.organization_id',true)) WITH CHECK (kind IN ('NativeOrder','StoreProfile','PosSale','Customer','PosCoupon','Product','ProductCategory','ComplementGroup','DeliveryZone','ServiceRequest') AND organization_id::text=current_setting('fature.organization_id',true));

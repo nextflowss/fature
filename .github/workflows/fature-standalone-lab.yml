@@ -1,0 +1,90 @@
+name: Faturê - Laboratorio independente
+on:
+  push:
+    branches: [lab/fature-vps-independente]
+  pull_request:
+    branches: [feat/fature-operacao-independente]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Inventory platform dependencies
+        run: |
+          mkdir -p lab-evidence
+          node standalone/scripts/inventory.mjs > lab-evidence/inventory.json
+          node -e 'console.log(JSON.parse(require("fs").readFileSync("lab-evidence/inventory.json")).counts)'
+      - name: Docker compose validation and start
+        run: |
+          node standalone/scripts/init-lab.mjs
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml config --quiet
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml up --build -d --wait db api proxy
+      - name: Real PostgreSQL and HTTP security tests
+        run: |
+          set -o pipefail
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml --profile test run --rm --no-deps test | tee lab-evidence/postgres-tests.txt
+      - name: Real storefront browser checkout
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fature-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          SLUG=$(grep -oE 'LAB_STOREFRONT=lab-[0-9a-f]{8}' lab-evidence/postgres-tests.txt | tail -1 | cut -d= -f2)
+          test -n "$SLUG"
+          node standalone/tests/browser-checkout.mjs "$RUNNER_TEMP/fature-browser" "$SLUG"
+      - name: Real original operator UI
+        run: |
+          set -eu
+          umask 077
+          FIXTURE="$RUNNER_TEMP/fature-operator-fixture.json"
+          trap 'rm -f "$FIXTURE"' EXIT
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml --profile test run --rm --no-deps test node tests/operator-fixture.mjs > "$FIXTURE"
+          node standalone/tests/browser-operator.mjs "$RUNNER_TEMP/fature-browser" "$FIXTURE"
+      - name: Verify persistent volume after container restart
+        run: |
+          set -o pipefail
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml down --remove-orphans
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml up -d --wait db api proxy
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 2 THEN 'PERSISTENCE_OK' ELSE 'PERSISTENCE_FAILED' END FROM lab_orders" | tee lab-evidence/persistence.txt
+          grep -qx PERSISTENCE_OK lab-evidence/persistence.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 1 THEN 'COMMERCE_PERSISTENCE_OK' ELSE 'COMMERCE_PERSISTENCE_FAILED' END FROM lab_records WHERE kind='NativeOrder' AND payload->>'payment_status'='paid'" | tee lab-evidence/commerce-persistence.txt
+          grep -qx COMMERCE_PERSISTENCE_OK lab-evidence/commerce-persistence.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 2 THEN 'POS_PERSISTENCE_OK' ELSE 'POS_PERSISTENCE_FAILED' END FROM lab_records WHERE kind='PosSale' AND payload->>'payment_status'='paid'" | tee lab-evidence/pos-persistence.txt
+          grep -qx POS_PERSISTENCE_OK lab-evidence/pos-persistence.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN (SELECT count(*) FROM lab_schema_migrations)=6 AND (SELECT count(*) FROM lab_records WHERE kind='ServiceRequest')>=1 THEN 'MIGRATION_REPLAY_OK' ELSE 'MIGRATION_REPLAY_FAILED' END" | tee lab-evidence/migration-replay.txt
+          grep -qx MIGRATION_REPLAY_OK lab-evidence/migration-replay.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml exec -T db psql -U fature_lab_admin -d fature_lab -Atc "SELECT CASE WHEN count(*) >= 4 THEN 'STOCK_PERSISTENCE_OK' ELSE 'STOCK_PERSISTENCE_FAILED' END FROM lab_records WHERE kind='StockMovement' AND payload->>'status'='applied'" | tee lab-evidence/stock-persistence.txt
+          grep -qx STOCK_PERSISTENCE_OK lab-evidence/stock-persistence.txt
+      - name: Preserve original application regression
+        run: |
+          npm ci --no-audit --no-fund
+          node --test tests/*.test.mjs
+          npm run typecheck -- --noEmit
+          npm run lint
+          npm run build
+      - name: Collect sanitized port diagnostics
+        if: failure()
+        run: |
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml logs --no-color api 2>/dev/null | grep -E 'FATURE_PORT_DIAGNOSTIC|createNativeOrder_failed|fature_lab_request_failed' > lab-evidence/port-diagnostics.txt || true
+          cat lab-evidence/port-diagnostics.txt
+          docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml logs --no-color migrate 2>/dev/null | grep -E "ERROR:|FATAL:|psql:.*error" | sed -E "s/(DETAIL:|CONTEXT:).*$//" > lab-evidence/migration-diagnostics.txt || true
+          cat lab-evidence/migration-diagnostics.txt
+      - name: Save lab evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fature-independent-evidence
+          path: lab-evidence/
+          retention-days: 7
+      - name: Stop only the isolated CI lab
+        if: always()
+        run: |
+          if test -f standalone/.env.lab; then
+            docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml down --remove-orphans
+          fi

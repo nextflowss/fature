@@ -1,0 +1,117 @@
+# Local synthetic data only; never use this configuration for production.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fature_lab
+      POSTGRES_USER: fature_lab_admin
+      POSTGRES_PASSWORD: ${FATURE_LAB_DB_PASSWORD:?run init-lab.mjs first}
+      FATURE_LAB_APP_PASSWORD: ${FATURE_LAB_APP_PASSWORD:?run init-lab.mjs first}
+    volumes:
+      - lab-db:/var/lib/postgresql/data
+      - ./db/init.sh:/docker-entrypoint-initdb.d/001-init.sh:ro
+      - ./db/schema.sql:/opt/fature/schema.sql:ro
+    networks: [lab]
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","fature_lab_admin","-d","fature_lab"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: "no"
+  migrate:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGDATABASE: fature_lab
+      PGUSER: fature_lab_admin
+      PGPASSWORD: ${FATURE_LAB_DB_PASSWORD:?run init-lab.mjs first}
+    command: ["psql","-v","ON_ERROR_STOP=1","-f","/opt/fature/migrate.sql"]
+    volumes:
+      - ./db/002-commerce.sql:/opt/fature/002-commerce.sql:ro
+      - ./db/003-pos.sql:/opt/fature/003-pos.sql:ro
+      - ./db/004-operator.sql:/opt/fature/004-operator.sql:ro
+      - ./db/005-management.sql:/opt/fature/005-management.sql:ro
+      - ./db/006-stock.sql:/opt/fature/006-stock.sql:ro
+      - ./db/007-native-stock.sql:/opt/fature/007-native-stock.sql:ro
+      - ./db/migrate.sql:/opt/fature/migrate.sql:ro
+    networks: [lab]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  api:
+    build:
+      context: ..
+      dockerfile: standalone/Dockerfile
+    environment:
+      FATURE_RUNTIME: lab
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: fature_lab
+      PGUSER: fature_lab_app
+      PGPASSWORD: ${FATURE_LAB_APP_PASSWORD:?run init-lab.mjs first}
+    networks: [lab]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+  proxy:
+    image: nginx:1.28-alpine
+    user: "101:101"
+    entrypoint: ["nginx","-g","daemon off;"]
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:17844:8080"
+    networks: [lab,edge]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+  test:
+    profiles: [test]
+    build:
+      context: ..
+      dockerfile: standalone/Dockerfile
+    command: ["node","--test","tests/postgres.integration.test.mjs","tests/commerce.integration.test.mjs","tests/pos.integration.test.mjs","tests/management.integration.test.mjs"]
+    environment:
+      FATURE_RUNTIME: lab
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: fature_lab
+      PGUSER: fature_lab_admin
+      PGPASSWORD: ${FATURE_LAB_DB_PASSWORD:?run init-lab.mjs first}
+      FATURE_LAB_APP_PASSWORD: ${FATURE_LAB_APP_PASSWORD:?run init-lab.mjs first}
+      FATURE_LAB_API: http://api:8080
+    networks: [lab]
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+networks:
+  lab:
+    internal: true
+  edge: {}
+volumes:
+  lab-db:
