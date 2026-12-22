@@ -27,7 +27,7 @@ export function normalizedRecipe(recipe=[]) {
   return recipe.map(row=>{
     const id=String(row.ingredient_id||"").trim();
     const amount=Number(row.quantity);
-    if(!id||unique.has(id)||!Number.isFinite(amount)||amount<=0||amount>1e6) throw new Error("Ficha técnica: matéria-prima e quantidades válidas são obrigatórias e não podem repetir.");
+    if(!id||unique.has(id)||!Number.isFinite(amount)||(amount<0.001||amount>100000)) throw new Error("Ficha técnica: matéria-prima e quantidades válidas são obrigatórias e não podem repetir.");
     unique.add(id);
     return {ingredient_id:id,quantity:Math.round(amount*1000)/1000};
   });

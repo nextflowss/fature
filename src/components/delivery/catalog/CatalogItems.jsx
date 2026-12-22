@@ -17,7 +17,7 @@ const formFor = (product,selectedGroup="",isService=false)=>({
   min_stock_alert:Number(product?.min_stock_alert||0),recipe_ingredients:product?.recipe_ingredients||[],
   id:product?.id||null,expected_updated_date:product?.updated_date||"",
 });
-export default function CatalogItems({organizationId,products=[],groups=[],ingredients=[],complements=[],selectedGroup,setSelectedGroup,canEdit,onChanged,onPause,onOpenComplements,onOpenStock,isService=false}) {
+export default function CatalogItems({organizationId,products=[],groups=[],ingredients=[],complements=[],selectedGroup,setSelectedGroup,canEdit,onChanged,onPause,onOpenComplements,onOpenStock,isService=false,standaloneCatalog=false}) {
   const [search,setSearch]=useState("");
   const [view,setView]=useState("all");
   const [draft,setDraft]=useState(null);
@@ -101,7 +101,7 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
   const recipeRows=draft?recipeCapacity(draft.recipe_ingredients,ingredients):null;
   return <section className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-white/10 bg-[#151923] p-4">
-      <div><h3 className="flex items-center gap-2 font-bold text-white"><Package className="h-5 w-5 text-cyan-300"/>{isService?"Serviços disponíveis":"Itens do catálogo"}</h3><p className="mt-1 text-xs text-slate-400">{isService?"Cadastre duração, preço e descrição de cada serviço.":"Cadastre preços, fotos, estoque e a ficha técnica de cada produto."}</p><p className="mt-2 text-xs text-slate-500">{shown.length} item(ns) nos filtros atuais</p></div>
+      <div><h3 className="flex items-center gap-2 font-bold text-white"><Package className="h-5 w-5 text-cyan-300"/>{isService?"Serviços disponíveis":"Itens do catálogo"}</h3><p className="mt-1 text-xs text-slate-400">{isService?"Cadastre duração, preço e descrição de cada serviço.":standaloneCatalog?"Cadastre grupos, preços, estoque manual e ficha técnica. Upload de imagens ainda não liberado.":"Cadastre preços, fotos, estoque e a ficha técnica de cada produto."}</p><p className="mt-2 text-xs text-slate-500">{shown.length} item(ns) nos filtros atuais</p></div>
       {canEdit&&<button onClick={()=>setDraft(formFor(null,selectedGroup==="all"?"":selectedGroup,isService))} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-slate-950"><Plus className="h-4 w-4"/>Novo item</button>}
     </div>
     <div className="grid gap-2 rounded-2xl border border-white/10 bg-[#151923] p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -147,17 +147,17 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
             <label className="block text-xs text-slate-400">Preço-base (R$) *<input required type="number" step="0.01" min="0" value={draft.price} onChange={e=>setDraft(d=>({...d,price:e.target.value}))} className={field+" mt-1"}/></label>
             <label className="block text-xs text-slate-400">Custo por {isService?"atendimento":"unidade"} (R$)<input type="number" step="0.01" min="0" value={draft.cost} onChange={e=>setDraft(d=>({...d,cost:e.target.value}))} className={field+" mt-1"}/></label>
             {isService&&<label className="block text-xs text-slate-400">Duração estimada (minutos)<input required type="number" min="10" max="480" step="5" value={draft.service_duration_minutes} onChange={e=>setDraft(d=>({...d,service_duration_minutes:e.target.value}))} className={field+" mt-1"}/></label>}
-            <label className="block text-xs text-slate-400">Grupo<select value={draft.category_id} onChange={e=>setDraft(d=>({...d,category_id:e.target.value}))} className={field+" mt-1"}><option value="">Sem grupo</option>{groups.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
+            <label className="block text-xs text-slate-400">Grupo<select aria-label="Grupo" value={draft.category_id} onChange={e=>setDraft(d=>({...d,category_id:e.target.value}))} className={field+" mt-1"}><option value="">Sem grupo</option>{groups.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
             <label className="block text-xs text-slate-400">Ordem<input type="number" value={draft.sort_order} onChange={e=>setDraft(d=>({...d,sort_order:e.target.value}))} className={field+" mt-1"}/></label>
           </div>
-          <section className="space-y-2 rounded-xl border border-white/10 bg-[#0d1119] p-3">
+          {!standaloneCatalog&&<section className="space-y-2 rounded-xl border border-white/10 bg-[#0d1119] p-3">
             <h4 className="flex items-center gap-2 text-xs font-semibold text-slate-200"><Camera className="h-4 w-4 text-cyan-300"/>Imagem do item</h4>
             <div className="flex items-center gap-3">{draft.image_url?<img src={draft.image_url} alt="Prévia" className="h-16 w-16 rounded-lg object-cover"/>:<div className="flex h-16 w-16 items-center justify-center rounded-lg bg-white/5"><Package className="h-6 w-6 text-slate-600"/></div>}
               <label className="min-w-0 flex-1 text-xs text-slate-400">Escolher imagem (até 8 MB)<input type="file" accept="image/*" disabled={uploading} onChange={e=>uploadImage(e.target.files?.[0])} className="mt-1 block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-xs file:text-slate-200"/></label>
             </div>
             {uploading&&<p className="text-xs text-cyan-200">Enviando imagem...</p>}
             {draft.image_url&&<button type="button" onClick={()=>setDraft(d=>({...d,image_url:""}))} className="text-[11px] text-rose-200">Remover imagem</button>}
-          </section>
+          </section>}
           <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#0d1119] p-3 sm:grid-cols-3">
             <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={draft.available} onChange={e=>setDraft(d=>({...d,available:e.target.checked}))} className="accent-cyan-400"/>Disponível</label>
             <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={draft.featured} onChange={e=>setDraft(d=>({...d,featured:e.target.checked}))} className="accent-cyan-400"/>Destaque</label>
@@ -173,7 +173,7 @@ export default function CatalogItems({organizationId,products=[],groups=[],ingre
             <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="flex items-center gap-2 text-xs font-semibold text-slate-200"><Beaker className="h-4 w-4 text-cyan-300"/>Ficha técnica — matéria-prima por 1 unidade</h4><button type="button" disabled={!ingredients.length} onClick={()=>setDraft(d=>({...d,recipe_ingredients:[...d.recipe_ingredients,{ingredient_id:"",quantity:1}]}))} className="text-xs font-semibold text-cyan-300 disabled:opacity-40">+ Ingrediente</button></div>
             {!ingredients.length&&<p className="text-xs text-amber-200">Cadastre matérias-primas na aba Matéria-prima para usar a ficha técnica.</p>}
             {(draft.recipe_ingredients||[]).map((row,index)=><div key={index} className="grid grid-cols-[minmax(0,1fr)_100px_28px] items-end gap-2">
-              <label className="block min-w-0 text-[11px] text-slate-400">Ingrediente<select value={row.ingredient_id} onChange={e=>setDraft(d=>({...d,recipe_ingredients:d.recipe_ingredients.map((it,i)=>i===index?{...it,ingredient_id:e.target.value}:it)}))} className={field+" mt-1"}><option value="">Selecione...</option>{ingredients.filter(i=>i.active!==false||i.id===row.ingredient_id).map(ingredient=><option key={ingredient.id} value={ingredient.id}>{ingredient.name} ({ingredient.unit})</option>)}</select></label>
+              <label className="block min-w-0 text-[11px] text-slate-400">Ingrediente<select aria-label="Ingrediente" value={row.ingredient_id} onChange={e=>setDraft(d=>({...d,recipe_ingredients:d.recipe_ingredients.map((it,i)=>i===index?{...it,ingredient_id:e.target.value}:it)}))} className={field+" mt-1"}><option value="">Selecione...</option>{ingredients.filter(i=>i.active!==false||i.id===row.ingredient_id).map(ingredient=><option key={ingredient.id} value={ingredient.id}>{ingredient.name} ({ingredient.unit})</option>)}</select></label>
               <label className="block text-[11px] text-slate-400">Quantidade<input type="number" min="0.001" step="0.001" value={row.quantity} onChange={e=>setDraft(d=>({...d,recipe_ingredients:d.recipe_ingredients.map((it,i)=>i===index?{...it,quantity:e.target.value}:it)}))} className={field+" mt-1"}/></label>
               <button type="button" onClick={()=>setDraft(d=>({...d,recipe_ingredients:d.recipe_ingredients.filter((_,i)=>i!==index)}))} title="Remover ingrediente da ficha" className="mb-2 text-rose-300"><X className="h-4 w-4"/></button>
             </div>)}
