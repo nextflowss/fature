@@ -27,7 +27,12 @@ async function alertsReady(page){
 
 async function login(context,account){
  await context.route("**/*",route=>{if(!route.request().url().startsWith(origin+"/")){external.push("external");return route.abort();}return route.continue();});
- const page=await context.newPage();page.on("pageerror",()=>errors.push("page error"));
+ const page=await context.newPage();page.on("pageerror",error=>{
+  // Only synthetic fixtures exist here. Remove credentials, addresses/tokens,
+  // and retain the exception category plus sanitized code-site for diagnosis.
+  const clean=value=>String(value??"").replaceAll(fixture.password,"[redacted]").replace(/[A-Za-z0-9_-]{32,}/g,"[redacted]").replace(/[^\s@]+@[^\s@]+/g,"[email]").replace(/https?:\/\/[^\s)]+/g,"[url]").slice(0,400);
+  errors.push({name:clean(error.name),message:clean(error.message),stack:clean(String(error.stack??"").split("\n").slice(1,4).join(" "))});
+ });
  await page.goto(origin+"/operacao");await page.getByLabel("E-mail",{exact:true}).fill(account.email);await page.getByLabel("Senha",{exact:true}).fill(fixture.password);
  const res=page.waitForResponse(r=>r.url()===origin+"/api/session/login");await page.getByRole("button",{name:"Entrar",exact:true}).click();assert.equal((await res).status(),200);
  await page.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Pedidos",exact:true}).waitFor();
@@ -205,7 +210,9 @@ try{
  const revoke=await fetch(origin+"/api/team/"+fixture.staff.id+"/active",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({active:false})});assert.equal(revoke.status,200);
  await employee.getByRole("heading",{name:"Faturê · Acesso ao laboratório"}).waitFor({timeout:15000});
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).count(),0);
- assert.equal(external.length,0);assert.equal(errors.length,0);
+ assert.equal(external.length,0);
+ if(errors.length)console.error("FATURE_BROWSER_PAGE_ERRORS",JSON.stringify(errors));
+ assert.equal(errors.length,0);
  console.log("PASS original operator PDV, persisted receipt, orders and browser session revocation; no external calls");
 }finally{await browser.close();}
 
