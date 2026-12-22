@@ -100,7 +100,7 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
   if(req.query?.organization_id!==undefined&&req.query.organization_id!==a.organization_id)throw forbidden();
   const after=req.query?.after??"0";
   if(typeof after!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(after)||BigInt(after)>9223372036854775807n)throw bad("Cursor inválido.");
-  const {rows}=await c.query("SELECT event_id::text AS event_id,order_id,event_type,fulfillment_type,whatsapp_state,created_at FROM lab_order_events WHERE organization_id=$1 AND event_id>$2::bigint ORDER BY event_id LIMIT 101",[a.organization_id,after]);
+  const {rows}=await c.query("SELECT event_id::text AS event_id,order_id,event_type,fulfillment_type,whatsapp_state,created_at FROM lab_order_events e WHERE e.organization_id=$1 AND e.event_id>$2::bigint ORDER BY e.event_id LIMIT 101",[a.organization_id,after]);
   const items=rows.slice(0,100);
   return {items,next_cursor:items.at(-1)?.event_id??after,has_more:rows.length>100};
  }));
