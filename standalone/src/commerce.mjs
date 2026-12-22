@@ -42,6 +42,7 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     await c.query("SELECT set_config('fature.organization_id',$1,true)",[org]);
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",[org]);
     const data=await run(c,org,null,name,handler,{...body,slug});
+    if(name==="getPublicMenu"&&data.store)Object.assign(data.store,{whatsapp_number:"",show_whatsapp_button:false,show_whatsapp_after_order:false});
     if(name==="createNativeOrder"&&data.duplicate!==true){
      try{await applyNativeOrderStock(c,org,data.order_id);}
      catch(e){if(e instanceof StockError)throw new Denied(409,"Estoque indisponível para este pedido.");throw e;}
@@ -62,7 +63,9 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     const previous=(await c.query("SELECT payload FROM lab_records WHERE organization_id=$1 AND kind='PosSale' AND payload->>'client_request_id'=$2",[a.organization_id,body.client_request_id])).rows[0];
     if(previous&&previous.payload.table_status!=="open")throw new Denied(409,"Tentativa já concluída. Atualize a tela.");
    }
+   if(name==="manageGeneralSettings"&&(body.flags?.show_whatsapp_button===true||body.flags?.show_whatsapp_after_order===true))throw bad("WhatsApp está desativado nesta versão.");
    if(name==="manageStoreDetails"){
+    if(body.data?.whatsapp_number)throw bad("WhatsApp está desativado nesta versão.");
     if(a.access_role!=="owner")throw forbidden();
     const slug=typeof body.data?.public_slug==="string"?body.data.public_slug.trim().toLowerCase():"";
     if(!/^[a-z0-9][a-z0-9-]{2,59}$/.test(slug)||["operacao","api","health","assets"].includes(slug))throw bad("Link curto inválido ou reservado.");
@@ -90,6 +93,14 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
   if(req.query?.organization_id!==undefined&&req.query.organization_id!==a.organization_id)throw forbidden();
   if(!(await c.query("SELECT 1 FROM organizations WHERE id=$1 AND active=true",[a.organization_id])).rowCount)throw forbidden();
   return {items:await readRecords(c,a.organization_id,"PosSale")};
+ }));
+ app.get("/api/commerce/store-settings",req=>authorized(req,async(c,a)=>{
+  if(a.access_role!=="owner")throw forbidden();
+  const profiles=await readRecords(c,a.organization_id,"StoreProfile");
+  if(profiles.length!==1)throw new Denied(409,"Perfil de loja indisponível. Contate o suporte.");
+  const p=profiles[0],data={};
+  for(const k of ["display_name","phone","document","address_street","address_number","address_district","address_city","address_postal_code","estimated_delivery_time"])data[k]=typeof p[k]==="string"?p[k]:"";
+  return {updated_date:p.updated_date,data:{...data,whatsapp_number:"",public_slug:p.public_slug||p.slug||"",min_order_value:p.min_order_value??0,delivery_fee_default:p.delivery_fee_default===null?null:p.delivery_fee_default??0,primary_color:p.primary_color||"#166534",is_open:p.is_open===true,accept_delivery:p.accept_delivery===true,accept_pickup:p.accept_pickup===true,accept_dine_in:p.accept_dine_in===true,business_vertical:p.business_vertical||"food",service_booking_enabled:p.service_booking_enabled===true,payment_methods:Array.isArray(p.payment_methods)?p.payment_methods:[]}};
  }));
  app.get("/api/commerce/finance",req=>authorized(req,async(c,a)=>{
   if(a.access_role!=="owner")throw forbidden();

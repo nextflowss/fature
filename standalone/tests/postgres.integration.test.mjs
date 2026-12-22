@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {randomUUID,randomBytes} from "node:crypto";
 import pg from "pg";
 import {assertLab,hashPassword,tokenHash} from "../src/security.mjs";
+import {provisionTenant,validateProvisionInput} from "../src/provision.mjs";
 assertLab(process.env,"fature_lab_admin");
 assert.equal(process.env.FATURE_LAB_API,"http://api:8080");
 assert.match(process.env.FATURE_LAB_APP_PASSWORD||"",/^[a-f0-9]{64}$/);
@@ -110,4 +111,48 @@ test("real PostgreSQL and HTTP: synthetic tenant access, revocation and persiste
    assert.equal((await call("/api/orders",{token:b})).status,200);
   });
  }finally{await apiDb.end();await db.end();}
+});
+
+test("native fresh-store provisioning: atomic, empty, no WhatsApp and tenant-scoped settings",async t=>{
+ const provisionDb=new pg.Pool({max:3,connectionTimeoutMillis:4000});
+ const suffix=randomUUID().slice(0,8),email=randomUUID()+"@example.test",worker=randomUUID()+"@example.test";
+ const input={name:"Loja nova "+suffix,slug:"lab-new-"+suffix,owner:{email,password},staff:[{email:worker,password,can_read_orders:false,permissions:{can_operate_pos:true}}]};
+ try{
+  await t.test("reject invalid fields, reserved slugs, invalid roles and duplicate emails",()=>{
+   assert.throws(()=>validateProvisionInput({...input,slug:"operacao"}));
+   assert.throws(()=>validateProvisionInput({...input,staff:[{...input.staff[0],email}]}));
+   assert.throws(()=>validateProvisionInput({...input,staff:[{...input.staff[0],permissions:{admin:true}}]}));
+   assert.throws(()=>validateProvisionInput({...input,owner:{email,password:"short"}}));
+   assert.throws(()=>validateProvisionInput({...input,organization_id:organizationA}));
+  });
+  const result=await provisionTenant(provisionDb,input);
+  const owner=await login({id:result.owner_id,email}),staff=await login({id:result.staff_ids[0],email:worker});
+  await t.test("new organization is empty, staff cannot edit settings, passwords not stored raw",async()=>{
+   assert.deepEqual((await provisionDb.query("SELECT kind FROM lab_records WHERE organization_id=$1",[result.organization_id])).rows,[{kind:"StoreProfile"}]);
+   assert.equal((await provisionDb.query("SELECT count(*)::int AS n FROM lab_orders WHERE organization_id=$1",[result.organization_id])).rows[0].n,0);
+   const accounts=await provisionDb.query("SELECT password_hash FROM accounts WHERE organization_id=$1",[result.organization_id]);
+   assert.equal(accounts.rowCount,2);assert.ok(accounts.rows.every(a=>a.password_hash!==password));
+   assert.equal((await call("/api/commerce/store-settings",{token:staff})).status,403);
+   const menu=await call("/api/public/getPublicMenu",{method:"POST",body:{slug:input.slug}});
+   assert.equal(menu.status,200);assert.equal(menu.body.store.show_whatsapp_button,false);assert.equal(menu.body.store.show_whatsapp_after_order,false);assert.equal(menu.body.store.is_open,false);assert.equal(menu.body.products.length,0);
+   assert.deepEqual((await call("/api/commerce/finance",{token:owner})).body,{scope:"native_and_pos",total:0,count:0,average:0});
+  });
+  await t.test("owner settings save with optimistic revision and WhatsApp remains disabled",async()=>{
+   const first=await call("/api/commerce/store-settings",{token:owner});assert.equal(first.status,200);
+   const path="/api/commerce/manageStoreDetails",body={organization_id:result.organization_id,expected_updated_date:first.body.updated_date,data:{...first.body.data,display_name:"Loja atualizada",is_open:true}};
+   assert.equal((await call(path,{token:staff,method:"POST",body})).status,403);
+   assert.equal((await call(path,{token:owner,method:"POST",body:{...body,data:{...body.data,whatsapp_number:"98999999999"}}})).status,400);
+   assert.equal((await call("/api/commerce/manageGeneralSettings",{token:owner,method:"POST",body:{organization_id:result.organization_id,flags:{show_whatsapp_button:true}}})).status,400);
+   assert.equal((await call(path,{token:owner,method:"POST",body})).status,200);
+   assert.equal((await call(path,{token:owner,method:"POST",body})).status,409);
+   const fresh=await call("/api/commerce/store-settings",{token:owner});assert.equal(fresh.body.data.display_name,"Loja atualizada");assert.equal(fresh.body.data.is_open,true);
+  });
+  await t.test("duplicate slug or email rolls back all new rows",async()=>{
+   const dupName="Duplicada "+suffix;
+   await assert.rejects(provisionTenant(provisionDb,{name:dupName,slug:input.slug,owner:{email:randomUUID()+"@example.test",password}}),/reservado/);
+   await assert.rejects(provisionTenant(provisionDb,{name:dupName,slug:input.slug+"-x",owner:{email,password}}),/reservado/);
+   assert.equal((await provisionDb.query("SELECT 1 FROM organizations WHERE name=$1",[dupName])).rowCount,0);
+   assert.equal((await provisionDb.query("SELECT 1 FROM lab_store_directory WHERE slug=$1",[input.slug+"-x"])).rowCount,0);
+  });
+ }finally{await provisionDb.end();}
 });

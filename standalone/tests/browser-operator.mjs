@@ -105,11 +105,25 @@ try{
  assert.equal(await dlg.getByRole("checkbox",{name:"Controlar unidades prontas em estoque"}).isChecked(),true);
  await dlg.getByRole("button",{name:"Cancelar",exact:true}).click();
  console.log("PASS owner stock movement, history and persisted recipe in original UI");
+ await nav.getByRole("button",{name:"Loja",exact:true}).click();
+ await page.getByLabel("Nome do estabelecimento",{exact:true}).fill("Loja Browser Atualizada");
+ await page.getByLabel("Link curto do cardápio",{exact:true}).fill("lab-browser-"+fixture.org.slice(0,8));
+ const settingsSave=page.waitForResponse(r=>r.url()===origin+"/api/commerce/manageStoreDetails");
+ await page.getByRole("button",{name:"Salvar configurações",exact:true}).click();
+ assert.equal((await settingsSave).status(),200);
+ await page.getByText("Configurações salvas.",{exact:true}).waitFor();
+ await nav.getByRole("button",{name:"Pedidos",exact:true}).click();
+ await nav.getByRole("button",{name:"Loja",exact:true}).click();
+ assert.equal(await page.getByLabel("Nome do estabelecimento",{exact:true}).inputValue(),"Loja Browser Atualizada");
+ assert.equal(await page.getByLabel("Link curto do cardápio",{exact:true}).inputValue(),"lab-browser-"+fixture.org.slice(0,8));
+ await page.screenshot({path:"lab-evidence/loja-1440.png",fullPage:true});
+ console.log("PASS native owner store settings persisted in original operator");
 
 
  const staffContext=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:"block"});const employee=await login(staffContext,fixture.staff);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Catálogo",exact:true}).count(),0);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Estoque",exact:true}).count(),0);
+ assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Loja",exact:true}).count(),0);
  await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).click();await employee.getByRole("button",{name:/Lanche Operador/}).waitFor();
  const auth=await fetch(origin+"/api/session/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:fixture.owner.email,password:fixture.password})});assert.equal(auth.status,200);const token=(await auth.json()).token;
  const revoke=await fetch(origin+"/api/team/"+fixture.staff.id+"/active",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({active:false})});assert.equal(revoke.status,200);

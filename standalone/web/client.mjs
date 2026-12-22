@@ -25,6 +25,8 @@ export async function signOut(){
  finally{ended();}
 }
 export async function checkSession(){return call("/api/session/me",undefined,true,"GET");}
+export async function getStoreSettings(){return call("/api/commerce/store-settings",undefined,true,"GET");}
+export async function saveStoreSettings(organization_id,data,expected_updated_date){return call("/api/commerce/manageStoreDetails",{organization_id,data,expected_updated_date},true);}
 export async function getFinance(){return call("/api/commerce/finance",undefined,true,"GET");}
 setInterval(()=>{if(session)for(const f of subscriptions)f({});},8000);
 function entity(kind){
