@@ -1,4 +1,5 @@
 import test from "node:test";
+import {createRefreshBatch} from "../../src/components/delivery/performance/refreshBatch.mjs";
 import assert from "node:assert/strict";
 import {validPreparationMinutes,preparationMinutes,preparationDeadline,preparationProjection,stampPreparationDeadline} from "../src/preparation.mjs";
 import {initialAlertState,normalizeAlertState,planOrderAlerts,unreadOrders,markOrdersRead,ALERT_TONES,playAlertTones} from "../web/order-alert-model.mjs";
@@ -56,4 +57,19 @@ test("bounded distinct acoustic patterns, no playback while audio locked",()=>{
  const ctx={state:"running",currentTime:0,destination:{},createOscillator:()=>({frequency:{value:0},connect(){},start(){frequencies.push(this.frequency.value);},stop(at){stops.push(at);}}),createGain:()=>({gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}})};
  assert.equal(playAlertTones(ctx,"new"),true);assert.equal(playAlertTones(ctx,"overdue",1.5),true);
  assert.deepEqual(frequencies,[660,880,1040,880,370,310]);assert.ok(stops.every(x=>x<3));
+});
+
+// Browsers require window/globalThis as the native timer receiver. A previously
+// captured timer stored as an object method throws Illegal invocation.
+test("shared refresh batch calls native timers with the global receiver",()=>{
+ const originalSet=globalThis.setTimeout,originalClear=globalThis.clearTimeout;
+ let scheduled=0,cleared=0,callback,ran=0;
+ try{
+  globalThis.setTimeout=function(fn){assert.equal(this,globalThis);scheduled++;callback=fn;return 17;};
+  globalThis.clearTimeout=function(id){assert.equal(this,globalThis);assert.equal(id,17);cleared++;};
+  const refresh=createRefreshBatch(()=>ran++);
+  refresh.request();refresh.request();assert.equal(scheduled,1);
+  callback();assert.equal(ran,1);refresh.request();assert.equal(scheduled,2);
+  refresh.dispose();assert.equal(cleared,1);refresh.request();assert.equal(scheduled,2);
+ }finally{globalThis.setTimeout=originalSet;globalThis.clearTimeout=originalClear;}
 });
