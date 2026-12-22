@@ -45,3 +45,35 @@ export async function provisionTenant(pool,input){
  }catch(e){try{await c.query("ROLLBACK");}catch{}if(e.code==="23505")throw Error("E-mail ou link da loja já está reservado.");throw e;}
  finally{c.release();}
 }
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const validId=v=>typeof v==="string"&&uuid.test(v);
+async function adminTransaction(pool,fn){
+ const db=await pool.connect();
+ try{await db.query("BEGIN");const result=await fn(db);const committed=await db.query("COMMIT");if(committed.command!=="COMMIT")throw Error("Operação não confirmada.");return result;}
+ catch(e){try{await db.query("ROLLBACK");}catch{}if(e.code==="23505")throw Error("E-mail já reservado.");throw e;}
+ finally{db.release();}
+}
+export async function provisionStaff(pool,input){
+ if(!exactKeys(input,["organization_id","email","password","can_read_orders","permissions"])||!validId(input.organization_id)||typeof input.can_read_orders!=="boolean"||!exactKeys(input.permissions,allowedPermissions)||Object.values(input.permissions).some(v=>typeof v!=="boolean"))throw Error("Dados ou permissões inválidos.");
+ const email=normalizedEmail(input.email);
+ if(!validEmail(email)||!validPassword(input.password))throw Error("E-mail ou senha inválidos.");
+ const id=randomUUID(),hash=await hashPassword(input.password);
+ return adminTransaction(pool,async c=>{
+  const found=await c.query("SELECT id FROM organizations WHERE id=$1 AND active=true FOR UPDATE",[input.organization_id]);
+  if(found.rowCount!==1)throw Error("Empresa indisponível.");
+  await c.query("INSERT INTO accounts(id,organization_id,email,password_hash,access_role,active,can_read_orders,permissions) VALUES($1,$2,$3,$4,'staff',true,$5,$6::jsonb)",[id,input.organization_id,email,hash,input.can_read_orders,JSON.stringify(input.permissions)]);
+  return {id,organization_id:input.organization_id,access_role:"staff"};
+ });
+}
+export async function resetAccountPassword(pool,input){
+ if(!exactKeys(input,["organization_id","account_id","password"])||!validId(input.organization_id)||!validId(input.account_id)||!validPassword(input.password))throw Error("Dados inválidos.");
+ const hash=await hashPassword(input.password);
+ return adminTransaction(pool,async c=>{
+  const found=await c.query("SELECT id FROM accounts WHERE id=$1 AND organization_id=$2 FOR UPDATE",[input.account_id,input.organization_id]);
+  if(found.rowCount!==1)throw Error("Conta não localizada nesta empresa.");
+  await c.query("UPDATE accounts SET password_hash=$1 WHERE id=$2 AND organization_id=$3",[hash,input.account_id,input.organization_id]);
+  await c.query("UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=$1 AND revoked_at IS NULL",[input.account_id]);
+  return {id:input.account_id,organization_id:input.organization_id,ok:true};
+ });
+}

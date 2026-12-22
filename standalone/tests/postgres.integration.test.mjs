@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {randomUUID,randomBytes} from "node:crypto";
 import pg from "pg";
 import {assertLab,hashPassword,tokenHash} from "../src/security.mjs";
-import {provisionTenant,validateProvisionInput} from "../src/provision.mjs";
+import {provisionTenant,validateProvisionInput,provisionStaff,resetAccountPassword} from "../src/provision.mjs";
 assertLab(process.env,"fature_lab_admin");
 assert.equal(process.env.FATURE_LAB_API,"http://api:8080");
 assert.match(process.env.FATURE_LAB_APP_PASSWORD||"",/^[a-f0-9]{64}$/);
@@ -146,6 +146,27 @@ test("native fresh-store provisioning: atomic, empty, no WhatsApp and tenant-sco
    assert.equal((await call(path,{token:owner,method:"POST",body})).status,200);
    assert.equal((await call(path,{token:owner,method:"POST",body})).status,409);
    const fresh=await call("/api/commerce/store-settings",{token:owner});assert.equal(fresh.body.data.display_name,"Loja atualizada");assert.equal(fresh.body.data.is_open,true);
+  });
+  await t.test("manual staff provisioning and password recovery are tenant scoped, revoke old sessions and do not reactivate",async()=>{
+   const org=result.organization_id;
+   const newEmail=randomUUID()+"@example.test";
+   const created=await provisionStaff(provisionDb,{organization_id:org,email:newEmail,password,can_read_orders:true,permissions:{can_operate_pos:true}});
+   const initial=await login({id:created.id,email:newEmail});
+   const team=await call("/api/team",{token:owner});
+   assert.equal(team.status,200);assert.equal(team.body.items.length,2);
+   assert.equal(team.body.items.find(x=>x.id===created.id).email,newEmail);
+   assert.ok(team.body.items.every(x=>!Object.hasOwn(x,"password_hash")));
+   assert.equal((await call("/api/team",{token:initial})).status,403);
+   await assert.rejects(resetAccountPassword(provisionDb,{organization_id:organizationA,account_id:created.id,password:"new-safe-password-123"}),/localizada/);
+   const newPassword="new-safe-password-"+randomUUID();
+   assert.equal((await resetAccountPassword(provisionDb,{organization_id:org,account_id:created.id,password:newPassword})).ok,true);
+   assert.equal((await call("/api/session/me",{token:initial})).status,401);
+   assert.equal((await call("/api/session/login",{method:"POST",body:{email:newEmail,password}})).status,401);
+   const signed=await call("/api/session/login",{method:"POST",body:{email:newEmail,password:newPassword}});
+   assert.equal(signed.status,200);
+   assert.equal((await setActive(owner,created.id,false)).status,200);
+   await resetAccountPassword(provisionDb,{organization_id:org,account_id:created.id,password});
+   assert.equal((await call("/api/session/login",{method:"POST",body:{email:newEmail,password}})).status,401);
   });
   await t.test("duplicate slug or email rolls back all new rows",async()=>{
    const dupName="Duplicada "+suffix;

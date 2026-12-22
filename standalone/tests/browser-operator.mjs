@@ -118,12 +118,21 @@ try{
  assert.equal(await page.getByLabel("Link curto do cardápio",{exact:true}).inputValue(),"lab-browser-"+fixture.org.slice(0,8));
  await page.screenshot({path:"lab-evidence/loja-1440.png",fullPage:true});
  console.log("PASS native owner store settings persisted in original operator");
+ await nav.getByRole("button",{name:"Equipe",exact:true}).click();
+ await page.getByText(fixture.staff.email,{exact:true}).waitFor();
+ const changed=page.waitForResponse(r=>r.url().includes("/api/team/")&&r.request().method()==="POST");
+ await page.getByRole("button",{name:"Desativar",exact:true}).click();assert.equal((await changed).status(),200);
+ await page.getByRole("button",{name:"Reativar",exact:true}).waitFor();
+ const reactivated=page.waitForResponse(r=>r.url().includes("/api/team/")&&r.request().method()==="POST");
+ await page.getByRole("button",{name:"Reativar",exact:true}).click();assert.equal((await reactivated).status(),200);
+ await page.getByRole("button",{name:"Desativar",exact:true}).waitFor();
 
 
  const staffContext=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:"block"});const employee=await login(staffContext,fixture.staff);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Catálogo",exact:true}).count(),0);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Estoque",exact:true}).count(),0);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Loja",exact:true}).count(),0);
+ assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Equipe",exact:true}).count(),0);
  await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).click();await employee.getByRole("button",{name:/Lanche Operador/}).waitFor();
  const auth=await fetch(origin+"/api/session/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:fixture.owner.email,password:fixture.password})});assert.equal(auth.status,200);const token=(await auth.json()).token;
  const revoke=await fetch(origin+"/api/team/"+fixture.staff.id+"/active",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({active:false})});assert.equal(revoke.status,200);

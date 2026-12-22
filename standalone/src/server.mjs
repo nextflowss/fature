@@ -77,6 +77,12 @@ app.get("/api/orders",req=>authorized(req,async(c,a)=>{
  const r=await c.query("SELECT id,organization_id,total_cents,status FROM lab_orders WHERE organization_id=$1 ORDER BY id LIMIT 100",[a.organization_id]);
  return {items:r.rows};
 }));
+app.get("/api/team",req=>authorized(req,async(c,a)=>{
+ if(a.access_role!=="owner")throw forbidden();
+ const rows=await c.query("SELECT id,email,active,can_read_orders,permissions FROM accounts WHERE organization_id=$1 AND access_role='staff' ORDER BY email,id LIMIT 501",[a.organization_id]);
+ if(rows.rowCount>500)throw new Denied(409,"Limite de equipe excedido. Contate o suporte.");
+ return {items:rows.rows};
+}));
 app.post("/api/team/:id/active",req=>authorized(req,async(c,a)=>{
  if(a.access_role!=="owner")throw forbidden();
  if(!uuid.test(req.params.id)||typeof req.body?.active!=="boolean")throw new Denied(400,"Dados inválidos.");
