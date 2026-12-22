@@ -206,13 +206,55 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
     await assert.rejects(c.query("UPDATE lab_order_events SET whatsapp_state='not_applicable'"),{code:"42501"});
    }finally{await c.query("ROLLBACK").catch(()=>{});c.release();await apiDb.end();}
   });
+  await t.test("preparation deadline is snapshotted at acceptance, scoped alert projection excludes completed orders",async()=>{
+   const alerts=(token,query="")=>call("/api/commerce/order-alerts"+query,undefined,token);
+   assert.equal((await alerts()).status,401);
+   assert.equal((await alerts(b,"?organization_id="+orgA)).status,403);
+   assert.deepEqual((await alerts(b)).body.received,[]);
+   const settings=await call("/api/commerce/store-settings",undefined,a);assert.equal(settings.body.data.preparation_minutes,30);
+   const config={organization_id:orgA,expected_updated_date:settings.body.updated_date,data:{...settings.body.data,preparation_minutes:12}};
+   assert.equal((await call("/api/commerce/manageStoreDetails",{...config,data:{...config.data,preparation_minutes:0}},a)).status,400);
+   assert.equal((await call("/api/commerce/manageStoreDetails",{...config,data:{...config.data,preparation_minutes:"12"}},a)).status,400);
+   assert.equal((await call("/api/commerce/manageStoreDetails",config,k)).status,403);
+   assert.equal((await call("/api/commerce/manageStoreDetails",config,a)).status,200);
+   assert.equal((await call("/api/commerce/store-settings",undefined,a)).body.data.preparation_minutes,12);
+   const created=await checkout(payload());assert.equal(created.status,200);const id=created.body.order_id;
+   let result=await alerts(a);assert.equal(result.status,200);
+   assert.equal(result.body.received[0].order_id,id);
+   assert.equal(result.body.preparing.some(o=>o.order_id===id),false);
+   assert.equal((await advance(id,"received")).body.status,"preparing");
+   const persisted=(await db.query("SELECT payload FROM lab_records WHERE id=$1",[id])).rows[0].payload;
+   assert.equal(persisted.prep_target_minutes,12);
+   assert.equal(Date.parse(persisted.prep_due_at)-Date.parse(persisted.prep_started_at),12*60000);
+   const fresh=await call("/api/commerce/store-settings",undefined,a);
+   assert.equal((await call("/api/commerce/manageStoreDetails",{organization_id:orgA,expected_updated_date:fresh.body.updated_date,data:{...fresh.body.data,preparation_minutes:20}},a)).status,200);
+   result=await alerts(k);
+   assert.equal(result.body.preparing.find(o=>o.order_id===id).due_at,persisted.prep_due_at);
+   assert.equal(result.body.preparing.find(o=>o.order_id===id).overdue,false);
+   // Synthetic lab only: advance the fixture clock without a real 12 minute wait.
+   await db.query("UPDATE lab_records SET payload=payload||$2::jsonb WHERE organization_id=$1 AND kind='NativeOrder' AND id=$3",[orgA,JSON.stringify({prep_started_at:new Date(Date.now()-13*60000).toISOString(),prep_due_at:new Date(Date.now()-60000).toISOString()}),id]);
+   result=await alerts(a);const overdue=result.body.preparing.find(o=>o.order_id===id);
+   assert.equal(overdue.overdue,true);assert.ok(overdue.remaining_ms<0);
+   assert.ok([...result.body.received,...result.body.preparing].every(o=>!Object.hasOwn(o,"customer_phone")&&!Object.hasOwn(o,"customer_name")));
+   assert.equal((await advance(id,"preparing")).body.status,"ready");
+   assert.equal((await alerts(a)).body.preparing.some(o=>o.order_id===id),false);
+   await db.query("UPDATE lab_records SET payload=jsonb_set(payload,'{auto_accept_online_orders}','true') WHERE organization_id=$1 AND kind='StoreProfile'",[orgA]);
+   try{
+    const auto=await checkout(payload());assert.equal(auto.body.status,"preparing");
+    const p=(await db.query("SELECT payload FROM lab_records WHERE id=$1",[auto.body.order_id])).rows[0].payload;
+    assert.equal(p.prep_target_minutes,20);
+    assert.equal(Date.parse(p.prep_due_at)-Date.parse(p.prep_started_at),20*60000);
+   } finally{await db.query("UPDATE lab_records SET payload=payload-'auto_accept_online_orders' WHERE organization_id=$1 AND kind='StoreProfile'",[orgA]);}
+  });
   await t.test("revoked kitchen session cannot mutate commercial records",async()=>{
    assert.equal((await call("/api/team/"+kitchen.id+"/active",{active:false},a)).status,200);
    assert.equal((await advance(order,"completed")).status,401);
    assert.equal((await call("/api/commerce/orders",undefined,k)).status,401);
    assert.equal((await feed(k)).status,401);
+   assert.equal((await call("/api/commerce/order-alerts",undefined,k)).status,401);
   });
   console.log("LAB_STOREFRONT="+slug);
  }finally{await db.end();}
 });
+
 

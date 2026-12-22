@@ -9,6 +9,22 @@ const executablePath=["/usr/bin/google-chrome","/usr/bin/google-chrome-stable","
 if(!executablePath)throw Error("Chromium unavailable");
 const origin="http://127.0.0.1:17844",browser=await chromium.launch({headless:true,executablePath,args:["--disable-background-networking"]});
 const external=[],errors=[];
+async function recordAudio(context){
+ await context.addInitScript(()=>{
+  window.__fatureTones=[];
+  const original=OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start=function(...args){window.__fatureTones.push(this.frequency.value);return original.apply(this,args);};
+ });
+}
+async function audioLength(page){return page.evaluate(()=>window.__fatureTones.length);}
+async function waitPattern(page,offset,pattern){
+ await page.waitForFunction(({offset,pattern})=>JSON.stringify(window.__fatureTones.slice(offset,offset+pattern.length))===JSON.stringify(pattern),{offset,pattern},{timeout:15000});
+}
+async function alertsReady(page){
+ await page.getByRole("button",{name:/Notificações/}).waitFor();
+ await page.getByText("Sincronizando alertas…",{exact:true}).waitFor({state:"hidden"});
+}
+
 async function login(context,account){
  await context.route("**/*",route=>{if(!route.request().url().startsWith(origin+"/")){external.push("external");return route.abort();}return route.continue();});
  const page=await context.newPage();page.on("pageerror",()=>errors.push("page error"));
@@ -19,6 +35,7 @@ async function login(context,account){
 }
 try{
  const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:"block"});
+ await recordAudio(context);
  const page=await login(context,fixture.owner);
  await page.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).click();
  await page.getByRole("button",{name:/Lanche Operador/}).click();
@@ -107,6 +124,7 @@ try{
  console.log("PASS owner stock movement, history and persisted recipe in original UI");
  await nav.getByRole("button",{name:"Loja",exact:true}).click();
  await page.getByLabel("Nome do estabelecimento",{exact:true}).fill("Loja Browser Atualizada");
+ await page.getByLabel("Tempo de preparo (minutos)",{exact:true}).fill("1");
  await page.getByLabel("Link curto do cardápio",{exact:true}).fill("lab-browser-"+fixture.org.slice(0,8));
  const settingsSave=page.waitForResponse(r=>r.url()===origin+"/api/commerce/manageStoreDetails");
  await page.getByRole("button",{name:"Salvar configurações",exact:true}).click();
@@ -115,6 +133,7 @@ try{
  await nav.getByRole("button",{name:"Pedidos",exact:true}).click();
  await nav.getByRole("button",{name:"Loja",exact:true}).click();
  assert.equal(await page.getByLabel("Nome do estabelecimento",{exact:true}).inputValue(),"Loja Browser Atualizada");
+ assert.equal(await page.getByLabel("Tempo de preparo (minutos)",{exact:true}).inputValue(),"1");
  assert.equal(await page.getByLabel("Link curto do cardápio",{exact:true}).inputValue(),"lab-browser-"+fixture.org.slice(0,8));
  await page.screenshot({path:"lab-evidence/loja-1440.png",fullPage:true});
  console.log("PASS native owner store settings persisted in original operator");
@@ -128,16 +147,65 @@ try{
  await page.getByRole("button",{name:"Desativar",exact:true}).waitFor();
 
 
- const staffContext=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:"block"});const employee=await login(staffContext,fixture.staff);
+ const staffContext=await browser.newContext({viewport:{width:390,height:900},serviceWorkers:"block"});await recordAudio(staffContext);const employee=await login(staffContext,fixture.staff);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Catálogo",exact:true}).count(),0);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Estoque",exact:true}).count(),0);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Loja",exact:true}).count(),0);
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"Equipe",exact:true}).count(),0);
  await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).click();await employee.getByRole("button",{name:/Lanche Operador/}).waitFor();
  const auth=await fetch(origin+"/api/session/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:fixture.owner.email,password:fixture.password})});assert.equal(auth.status,200);const token=(await auth.json()).token;
+ // Actual incoming checkout, global alert on both open operator views, and real
+ // one-minute preparation timer; Web Audio oscillator calls (not a physical speaker).
+ await alertsReady(page);await alertsReady(employee);
+ for(const current of [page,employee]){
+  await current.getByRole("button",{name:"Ativar som",exact:true}).click();
+  await current.getByRole("button",{name:"Silenciar alertas",exact:true}).waitFor();
+  await waitPattern(current,0,[660,880,1040,880]);
+ }
+ const beforeOwner=await audioLength(page),beforeStaff=await audioLength(employee);
+ const newOrder=await fetch(origin+"/api/public/createNativeOrder",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({slug:"lab-browser-"+fixture.org.slice(0,8),customer_name:"Cliente Notificação Fictício",customer_phone:"98900000000",fulfillment_type:"pickup",payment_method:"PIX",client_request_id:crypto.randomUUID(),expected_total:20,items:[{product_id:fixture.product,quantity:1,selections:[]}]})});
+ assert.equal(newOrder.status,200);const orderData=await newOrder.json();const ticket=orderData.ticket_number;
+ for(const [current,offset] of [[page,beforeOwner],[employee,beforeStaff]]){
+  await current.getByText("Novo pedido #"+ticket,{exact:true}).waitFor({timeout:15000});
+  await waitPattern(current,offset,[660,880,1040,880]);
+  await current.getByRole("button",{name:/Notificações/}).click();
+  await current.locator("#order-notification-list").getByText("Pedido #"+ticket,{exact:true}).waitFor();
+  await current.locator("#order-notification-list").getByText("Nova",{exact:true}).waitFor();
+ }
+ await page.getByRole("button",{name:"Marcar como lidas",exact:true}).click();
+ assert.equal(await page.locator("#order-notification-list").getByText("Nova",{exact:true}).count(),0);
+ assert.equal(await employee.locator("#order-notification-list").getByText("Nova",{exact:true}).count(),1);
+ await page.screenshot({path:"lab-evidence/notificacoes-1440.png",fullPage:true});
+ await employee.screenshot({path:"lab-evidence/notificacoes-390.png",fullPage:true});
+ const advance=async expected_status=>fetch(origin+"/api/commerce/manageKitchen",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({organization_id:fixture.org,action:"advance",source:"native",id:orderData.order_id,expected_status})});
+ assert.equal((await advance("received")).status,200);
+ await page.getByRole("button",{name:/Em preparo: 1/}).waitFor({timeout:15000});
+ await page.getByRole("button",{name:/Em preparo: 1/}).click();
+ await page.locator("#order-prep-list").getByText(/1 min restantes/).waitFor();
+ // Await a genuine elapsed deadline, no mocked API or browser time.
+ await page.getByText("Pedido #"+ticket+" atrasado",{exact:true}).waitFor({timeout:75000});
+ await employee.getByText("Pedido #"+ticket+" atrasado",{exact:true}).waitFor({timeout:15000});
+ await waitPattern(page,beforeOwner+4,[370,310]);await waitPattern(employee,beforeStaff+4,[370,310]);
+ await page.locator("#order-prep-list").getByText(/min de atraso/).waitFor();
+ assert.equal(await page.locator("#order-notification-list").getByText("Nova",{exact:true}).count(),0);
+ // Polling cannot replay the same alert; completing preparation clears the timer.
+ await page.waitForTimeout(5000);
+ assert.equal(await audioLength(page),beforeOwner+6);assert.equal(await audioLength(employee),beforeStaff+6);
+ await page.screenshot({path:"lab-evidence/preparo-atrasado-1440.png",fullPage:true});
+ assert.equal((await advance("preparing")).status,200);
+ await page.getByRole("button",{name:/Em preparo: 0/}).waitFor({timeout:15000});
+ await page.close();
+ const restored=await login(context,fixture.owner);await alertsReady(restored);
+ await restored.getByRole("button",{name:/Liberar som|Silenciar alertas/}).waitFor();
+ await restored.getByRole("button",{name:/Notificações/}).click();
+ await restored.locator("#order-notification-list").getByText("Pedido #"+ticket,{exact:true}).waitFor();
+ assert.equal(await restored.locator("#order-notification-list").getByText("Nova",{exact:true}).count(),0);
+ assert.equal(await restored.getByText("Novo pedido #"+ticket,{exact:true}).count(),0);
+ console.log("PASS global native alerts desktop/mobile-width, real preparation deadline, distinct Web Audio, read state and preference persisted");
  const revoke=await fetch(origin+"/api/team/"+fixture.staff.id+"/active",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({active:false})});assert.equal(revoke.status,200);
  await employee.getByRole("heading",{name:"Faturê · Acesso ao laboratório"}).waitFor({timeout:15000});
  assert.equal(await employee.getByRole("navigation",{name:"Operação"}).getByRole("button",{name:"PDV",exact:true}).count(),0);
  assert.equal(external.length,0);assert.equal(errors.length,0);
  console.log("PASS original operator PDV, persisted receipt, orders and browser session revocation; no external calls");
 }finally{await browser.close();}
+

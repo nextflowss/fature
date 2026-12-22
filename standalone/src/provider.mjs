@@ -16,7 +16,7 @@ const handlerWrites={
  manageStoreSchedule:{StoreProfile:set("opening_hours business_timezone enforce_opening_hours")},
  manageDeliveryZones:{StoreProfile:set("delivery_fee_mode"),DeliveryZone:set("name normalized_name city fee estimated_minutes sort_order active")},
  manageStoreBranding:{StoreProfile:set("primary_color accent_color header_background_color header_text_color logo_background_color category_background_color category_text_color welcome_background_color welcome_text_color page_background_color logo_url banner_url page_background_url logo_background_mode menu_layout welcome_message")},
- manageStoreDetails:{StoreProfile:set("display_name phone whatsapp_number document address_street address_number address_district address_city address_postal_code estimated_delivery_time primary_color min_order_value delivery_fee_default is_open accept_delivery accept_pickup accept_dine_in business_vertical service_booking_enabled payment_methods public_slug")},
+ manageStoreDetails:{StoreProfile:set("display_name phone whatsapp_number document address_street address_number address_district address_city address_postal_code estimated_delivery_time primary_color min_order_value delivery_fee_default is_open accept_delivery accept_pickup accept_dine_in business_vertical service_booking_enabled payment_methods public_slug preparation_minutes")},
  manageGeneralSettings:{StoreProfile:set("show_whatsapp_button show_order_notes show_delivery_fee_on_menu require_delivery_minimum auto_accept_online_orders show_whatsapp_after_order require_table_phone")},
  manageServiceRequests:{ServiceRequest:set("status reviewed_by reviewed_at")}
 };
@@ -128,3 +128,4 @@ export async function invokePort({c,org,account,req,name,handler}){
  const client={asServiceRole:{entities},auth:{me:async()=>user},functions:{invoke:async()=>{throw Error("External integration not enabled in lab");}}};
  return scope.run({req,client},()=>handler(req));
 }
+

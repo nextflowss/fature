@@ -12,7 +12,7 @@ export default function StoreSettings({organizationId}){
   e.preventDefault();if(busy||!form)return;
   setBusy(true);setError("");setNotice("");
   try{
-   await saveStoreSettings(organizationId,{...form,min_order_value:Number(form.min_order_value),delivery_fee_default:(form.delivery_fee_default===""||form.delivery_fee_default===null)?null:Number(form.delivery_fee_default),whatsapp_number:""},revision);
+   await saveStoreSettings(organizationId,{...form,preparation_minutes:Number(form.preparation_minutes),min_order_value:Number(form.min_order_value),delivery_fee_default:(form.delivery_fee_default===""||form.delivery_fee_default===null)?null:Number(form.delivery_fee_default),whatsapp_number:""},revision);
    const result=await query.refetch();if(result.isError)throw Error("Alteração salva, mas não foi possível recarregar. Atualize antes de editar.");
    setNotice("Configurações salvas.");
   }catch(e){setError(e.message);}finally{setBusy(false);}
@@ -33,9 +33,12 @@ export default function StoreSettings({organizationId}){
  {text("Pedido mínimo (R$)","min_order_value",{type:"number",min:0,max:100000,step:"0.01",required:true})}
  {text("Taxa padrão de entrega (R$)","delivery_fee_default",{type:"number",min:0,max:1000,step:"0.01"})}
  {text("Previsão de entrega","estimated_delivery_time",{maxLength:50})}
+ {text("Tempo de preparo (minutos)","preparation_minutes",{type:"number",min:1,max:240,step:1,required:true})}
+ <p className="text-sm text-slate-400">O alerta de atraso conta a partir do aceite do pedido. Alterações valem para os próximos aceites.</p>
  {payments.map(p=><label key={p} className="flex items-center gap-2"><input type="checkbox" checked={form.payment_methods.includes(p)} onChange={e=>set("payment_methods",e.target.checked?[...form.payment_methods,p]:form.payment_methods.filter(x=>x!==p))}/>{p}</label>)}
  </fieldset>
  {error&&<p role="alert">{error} <button type="button" onClick={()=>query.refetch()}>Recarregar loja</button></p>}{notice&&<p role="status">{notice}</p>}
  <button type="submit" disabled={busy} className="rounded-xl bg-cyan-400 p-3 font-bold text-slate-950">{busy?"Salvando...":"Salvar configurações"}</button>
  </form></section>;
 }
+

@@ -7,6 +7,7 @@ import PosReportPanel from "@/components/delivery/PosReportPanel";
 import CatalogWorkspace from "@/components/delivery/catalog/CatalogWorkspace";
 import StoreSettings from "./store-settings.jsx";
 import Team from "./team.jsx";
+import OrderAlerts from "./order-alerts.jsx";
 import {useTenantPermissions} from "@/components/delivery/users/useTenantPermissions.js";
 import {signIn,signOut,onSessionEnded,checkSession,getFinance} from "./client.mjs";
 const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
@@ -23,6 +24,7 @@ function Workspace({user}){
  const selected=tab==="pos"&&canPOS?"pos":tab==="report"&&owner?"report":tab==="finance"&&owner?"finance":tab==="catalog"&&owner?"catalog":tab==="stock"&&owner?"stock":tab==="settings"&&owner?"settings":tab==="team"&&owner?"team":"orders";
  return <main style={{background:"#0b0f16",minHeight:"100vh",color:"#e2e8f0",padding:16}}>
  <header style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:16}}><div><strong style={{fontSize:22}}>Faturê</strong><div style={{fontSize:12}}>Laboratório independente · apenas dados fictícios</div></div><button type="button" onClick={()=>{if(selected==="pos"&&exitGuardRef.current&&exitGuardRef.current()===false)return;signOut().catch(()=>{});}} className="rounded-xl border border-white/15 px-4 py-2">Sair</button></header>
+ {!loading&&!error&&canOrders&&<OrderAlerts key={user.organization_id+":"+user.id} user={user} onOpenOrders={()=>navigate("orders")}/>}
  <nav aria-label="Operação" className="mb-4 flex flex-wrap gap-2">
  {[[ "orders","Pedidos",canOrders],["pos","PDV",canPOS],["report","Relatório PDV",owner],["finance","Recebimentos",owner],["catalog","Catálogo",owner],["stock","Estoque",owner],["settings","Loja",owner],["team","Equipe",owner]].filter(x=>x[2]).map(([key,label])=><button key={key} type="button" onClick={()=>navigate(key)} aria-pressed={selected===key} className={"rounded-xl px-4 py-2 "+(selected===key?"bg-cyan-400 text-slate-950":"bg-[#151922] text-slate-200")}>{label}</button>)}
  </nav>
@@ -39,3 +41,4 @@ export default function Operator(){
  if(user)return <QueryClientProvider client={client}><Workspace user={user}/></QueryClientProvider>;
  return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",background:"#0b0f16",color:"#e2e8f0",padding:16}}><form onSubmit={login} style={{width:"min(100%,380px)",background:"#151922",border:"1px solid #333b4c",padding:24,borderRadius:20,display:"grid",gap:16}}><h1 style={{fontSize:24,fontWeight:700}}>Faturê · Acesso ao laboratório</h1><p>Entre com uma conta fictícia de teste.</p><label>E-mail<input type="email" required autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-lg bg-[#0c1018] p-3"/></label><label>Senha<input type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg bg-[#0c1018] p-3"/></label>{error&&<p role="alert">{error}</p>}<button type="submit" disabled={busy} className="rounded-xl bg-cyan-400 p-3 font-bold text-slate-950">{busy?"Entrando...":"Entrar"}</button></form></main>;
 }
+

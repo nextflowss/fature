@@ -1,3 +1,4 @@
+import {DEFAULT_PREPARATION_MINUTES} from "./preparation.mjs";
 import {randomUUID} from "node:crypto";
 import {hashPassword,normalizedEmail,validPassword} from "./security.mjs";
 
@@ -31,7 +32,7 @@ export async function provisionTenant(pool,input){
  const prepared=[];
  for(const a of accounts)prepared.push({id:randomUUID(),email:a.email,role:a.role,canRead:a.canRead,permissions:a.permissions,hash:await hashPassword(a.password)});
  const org=randomUUID(),store=randomUUID();
- const profile={slug,public_slug:slug,display_name:name,business_vertical:"food",service_booking_enabled:false,is_open:false,accept_delivery:true,accept_pickup:true,accept_dine_in:true,delivery_fee_default:0,delivery_fee_mode:"fixed",min_order_value:0,payment_methods:["PIX","Dinheiro"],show_whatsapp_button:false,show_whatsapp_after_order:false,whatsapp_number:"",show_order_notes:true,enforce_opening_hours:false,business_timezone:"America/Fortaleza",primary_color:"#166534",accent_color:"#166534"};
+ const profile={slug,public_slug:slug,display_name:name,business_vertical:"food",service_booking_enabled:false,is_open:false,accept_delivery:true,accept_pickup:true,accept_dine_in:true,preparation_minutes:DEFAULT_PREPARATION_MINUTES,delivery_fee_default:0,delivery_fee_mode:"fixed",min_order_value:0,payment_methods:["PIX","Dinheiro"],show_whatsapp_button:false,show_whatsapp_after_order:false,whatsapp_number:"",show_order_notes:true,enforce_opening_hours:false,business_timezone:"America/Fortaleza",primary_color:"#166534",accent_color:"#166534"};
  const c=await pool.connect();
  try{
   await c.query("BEGIN");
@@ -77,3 +78,4 @@ export async function resetAccountPassword(pool,input){
   return {id:input.account_id,organization_id:input.organization_id,ok:true};
  });
 }
+

@@ -29,6 +29,7 @@ export async function getTeam(){return call("/api/team",undefined,true,"GET");}
 export async function setTeamActive(id,active){return call("/api/team/"+encodeURIComponent(id)+"/active",{active},true);}
 export async function getStoreSettings(){return call("/api/commerce/store-settings",undefined,true,"GET");}
 export async function saveStoreSettings(organization_id,data,expected_updated_date){return call("/api/commerce/manageStoreDetails",{organization_id,data,expected_updated_date},true);}
+export async function getOrderAlerts(){return call("/api/commerce/order-alerts",undefined,true,"GET");}
 export async function getFinance(){return call("/api/commerce/finance",undefined,true,"GET");}
 setInterval(()=>{if(session)for(const f of subscriptions)f({});},8000);
 function entity(kind){
@@ -50,3 +51,4 @@ export const base44={entities:Object.fromEntries(kinds.map(k=>[k,entity(k)])),fu
  if(protectedFunctions.has(name))return {data:await call("/api/commerce/"+name,body,true)};
  throw Error("Função ainda não migrada ao laboratório.");
 }}};
+

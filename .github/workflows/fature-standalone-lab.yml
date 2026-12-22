@@ -24,7 +24,7 @@ jobs:
           node standalone/scripts/inventory.mjs > lab-evidence/inventory.json
           node -e 'console.log(JSON.parse(require("fs").readFileSync("lab-evidence/inventory.json")).counts)'
       - name: Native order event contract
-        run: node --test standalone/tests/order-events.test.mjs
+        run: node --test standalone/tests/order-events.test.mjs standalone/tests/order-alerts.test.mjs
       - name: Docker compose validation and start
         run: |
           node standalone/scripts/init-lab.mjs
@@ -92,4 +92,5 @@ jobs:
           if test -f standalone/.env.lab; then
             docker compose -p fature-independent-lab --env-file standalone/.env.lab -f standalone/compose.yaml down --remove-orphans
           fi
+
 

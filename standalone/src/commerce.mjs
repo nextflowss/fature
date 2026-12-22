@@ -1,4 +1,5 @@
 import {invokePort,readRecords} from "./provider.mjs";
+import {stampPreparationDeadline,readOrderAlerts,preparationMinutes} from "./preparation.mjs";
 import {recordOrderEvents} from "./order-events.mjs";
 import {StockError} from "../ported/stockRules.mjs";
 import {applyNativeOrderStock,reverseNativeOrderStock} from "./native-stock.mjs";
@@ -47,6 +48,7 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     if(name==="createNativeOrder"&&data.duplicate!==true){
      try{await applyNativeOrderStock(c,org,data.order_id);}
      catch(e){if(e instanceof StockError)throw new Denied(409,"Estoque indisponível para este pedido.");throw e;}
+     if(data.status==="preparing")await stampPreparationDeadline(c,org,data.order_id);
      await recordOrderEvents(c,org,data.order_id,{created:true});
     }
     return data;
@@ -82,6 +84,7 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     catch(e){if(e instanceof StockError)throw new Denied(409,"Não foi possível conciliar o estoque deste pedido.");throw e;}
    }
    if((name==="manageKitchen"&&body.source==="native")||(name==="manageBoardOrder"&&body.action==="cancel")){
+    if(name==="manageKitchen"&&data.status==="preparing")await stampPreparationDeadline(c,a.organization_id,String(body.id));
     const notice=await recordOrderEvents(c,a.organization_id,String(body.id));
     if(notice)data.notification_status=notice;
    }
@@ -104,6 +107,11 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
   const items=rows.slice(0,100);
   return {items,next_cursor:items.at(-1)?.event_id??after,has_more:rows.length>100};
  }));
+ app.get("/api/commerce/order-alerts",req=>authorized(req,async(c,a)=>{
+  if(a.access_role!=="owner"&&a.can_read_orders!==true&&a.permissions?.can_operate_kitchen!==true&&a.permissions?.can_operate_pos!==true)throw forbidden();
+  if(req.query?.organization_id!==undefined&&req.query.organization_id!==a.organization_id)throw forbidden();
+  return readOrderAlerts(c,a.organization_id);
+ }));
  app.get("/api/commerce/pos-sales",req=>authorized(req,async(c,a)=>{
   if(a.access_role!=="owner"&&a.permissions?.can_operate_pos!==true&&a.permissions?.can_operate_kitchen!==true)throw forbidden();
   if(req.query?.organization_id!==undefined&&req.query.organization_id!==a.organization_id)throw forbidden();
@@ -116,7 +124,7 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
   if(profiles.length!==1)throw new Denied(409,"Perfil de loja indisponível. Contate o suporte.");
   const p=profiles[0],data={};
   for(const k of ["display_name","phone","document","address_street","address_number","address_district","address_city","address_postal_code","estimated_delivery_time"])data[k]=typeof p[k]==="string"?p[k]:"";
-  return {updated_date:p.updated_date,data:{...data,whatsapp_number:"",public_slug:p.public_slug||p.slug||"",min_order_value:p.min_order_value??0,delivery_fee_default:p.delivery_fee_default===null?null:p.delivery_fee_default??0,primary_color:p.primary_color||"#166534",is_open:p.is_open===true,accept_delivery:p.accept_delivery===true,accept_pickup:p.accept_pickup===true,accept_dine_in:p.accept_dine_in===true,business_vertical:p.business_vertical||"food",service_booking_enabled:p.service_booking_enabled===true,payment_methods:Array.isArray(p.payment_methods)?p.payment_methods:[]}};
+  return {updated_date:p.updated_date,data:{...data,preparation_minutes:preparationMinutes(p.preparation_minutes),whatsapp_number:"",public_slug:p.public_slug||p.slug||"",min_order_value:p.min_order_value??0,delivery_fee_default:p.delivery_fee_default===null?null:p.delivery_fee_default??0,primary_color:p.primary_color||"#166534",is_open:p.is_open===true,accept_delivery:p.accept_delivery===true,accept_pickup:p.accept_pickup===true,accept_dine_in:p.accept_dine_in===true,business_vertical:p.business_vertical||"food",service_booking_enabled:p.service_booking_enabled===true,payment_methods:Array.isArray(p.payment_methods)?p.payment_methods:[]}};
  }));
  app.get("/api/commerce/finance",req=>authorized(req,async(c,a)=>{
   if(a.access_role!=="owner")throw forbidden();
@@ -126,3 +134,4 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
   return {scope:"native_and_pos",...summarizeReceipts(receipts)};
  }));
 }
+

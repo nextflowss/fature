@@ -1,3 +1,4 @@
+import {validPreparationMinutes} from "../../src/preparation.mjs";
 import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "../../src/provider.mjs";
 import {validPublicSlug} from "./availabilityRules.mjs";
@@ -26,7 +27,7 @@ export default async function(req        )                  {
     const data=body.data;
     if(!data||typeof data!=="object"||Array.isArray(data))return fail("Dados inválidos.");
     const accepted=new Set([...fields,"public_slug","min_order_value","delivery_fee_default","primary_color",
-      "is_open","accept_delivery","accept_pickup","accept_dine_in","business_vertical","service_booking_enabled","payment_methods"]);
+      "is_open","accept_delivery","accept_pickup","accept_dine_in","business_vertical","service_booking_enabled","payment_methods","preparation_minutes"]);
     if(Object.keys(data).some(key=>!accepted.has(key)))return fail("Campo não autorizado.");
     const slug=clean(data.public_slug,100).toLowerCase();
     if(!validPublicSlug(slug))return fail("Link curto inválido ou reservado.");
@@ -57,6 +58,10 @@ export default async function(req        )                  {
     if(!Array.isArray(data.payment_methods)||data.payment_methods.length>5||
        data.payment_methods.some(x=>!paymentsAllowed.has(x))||new Set(data.payment_methods).size!==data.payment_methods.length)
       return fail("Formas de pagamento inválidas.");
+    if(Object.hasOwn(data,"preparation_minutes")){
+      if(!validPreparationMinutes(data.preparation_minutes))return fail("Informe um tempo de preparo inteiro entre 1 e 240 minutos.");
+      patch.preparation_minutes=data.preparation_minutes;
+    }
     patch.business_vertical=data.business_vertical;
     patch.service_booking_enabled=data.service_booking_enabled;
     patch.payment_methods=data.payment_methods;
@@ -88,3 +93,4 @@ export default async function(req        )                  {
     return fail("Não foi possível salvar os dados da loja.",500);
   }
 }
+
