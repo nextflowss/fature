@@ -33,6 +33,7 @@ services:
       - ./db/005-management.sql:/opt/fature/005-management.sql:ro
       - ./db/006-stock.sql:/opt/fature/006-stock.sql:ro
       - ./db/007-native-stock.sql:/opt/fature/007-native-stock.sql:ro
+      - ./db/008-order-events.sql:/opt/fature/008-order-events.sql:ro
       - ./db/migrate.sql:/opt/fature/migrate.sql:ro
     networks: [lab]
     depends_on:
@@ -115,3 +116,4 @@ networks:
   edge: {}
 volumes:
   lab-db:
+

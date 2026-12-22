@@ -125,9 +125,6 @@ export async function invokePort({c,org,account,req,name,handler}){
    }};
   }
  }
- const client={asServiceRole:{entities},auth:{me:async()=>user},functions:{invoke:async(n,body)=>{
-  if(n!=="nexWhatsAppCommerce"||body?.action!=="order_status_notification"||body.organization_id!==org)throw Error("Integration not enabled in lab");
-  return {data:{skipped:true,reason:"isolated_lab_no_external_messages"}};
- }}};
+ const client={asServiceRole:{entities},auth:{me:async()=>user},functions:{invoke:async()=>{throw Error("External integration not enabled in lab");}}};
  return scope.run({req,client},()=>handler(req));
 }

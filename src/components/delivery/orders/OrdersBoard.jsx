@@ -132,6 +132,10 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
       await Promise.all([client.invalidateQueries({queryKey:["order-board",organizationId]}),client.invalidateQueries({queryKey:["kitchen",organizationId]}),client.invalidateQueries({queryKey:["native-orders",organizationId]}),client.invalidateQueries({queryKey:["pos-tables",organizationId]})]);
       if(response.data?.notification_status==="failed")
         toast.warning("Pedido atualizado, mas o aviso pelo WhatsApp não foi confirmado.");
+      else if(response.data?.notification_status==="simulated_lab")
+        toast.info("Pedido atualizado. Aviso registrado em teste; nenhuma mensagem real enviada.");
+      else if(response.data?.notification_status==="invalid_contact")
+        toast.warning("Pedido atualizado. Telefone não elegível para envio de aviso.");
       else if(response.data?.notification_status==="skipped")
         toast.info("Pedido atualizado. O aviso automático não foi enviado; confira o WhatsApp da loja.");
       else toast.success(successMessage);
@@ -283,3 +287,4 @@ export default function OrdersBoard({ organizationId, currentUser, onOpenPos }) 
     </div>}
   </section>;
 }
+

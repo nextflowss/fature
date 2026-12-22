@@ -47,6 +47,7 @@ test("real PostgreSQL and HTTP: synthetic tenant access, revocation and persiste
    assert.deepEqual(y.body.items.map(o=>[o.id,o.total_cents]),[[orderB,4000]]);
    assert.equal((await call("/api/orders?organization_id="+organizationB,{token:s1})).status,403);
    assert.equal((await call("/api/orders",{token:r})).status,403);
+   assert.equal((await call("/api/commerce/order-events",{token:r})).status,403);
   });
   await t.test("database RLS with least privilege and transaction-local scope",async()=>{
    const c=await apiDb.connect();

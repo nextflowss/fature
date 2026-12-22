@@ -32,6 +32,12 @@ SELECT NOT EXISTS(SELECT 1 FROM lab_schema_migrations WHERE version='007-native-
 \ir 007-native-stock.sql
 INSERT INTO lab_schema_migrations(version) VALUES('007-native-stock');
 \endif
+SELECT NOT EXISTS(SELECT 1 FROM lab_schema_migrations WHERE version='008-order-events') AS apply_6 \gset
+\if :apply_6
+\ir 008-order-events.sql
+INSERT INTO lab_schema_migrations(version) VALUES('008-order-events');
+\endif
 ALTER TABLE lab_records VALIDATE CONSTRAINT lab_records_kind_check;
 ALTER TABLE lab_records VALIDATE CONSTRAINT lab_stock_movement_shape;
 COMMIT;
+

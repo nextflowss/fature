@@ -37,6 +37,11 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
   const board=(body,token=a)=>call("/api/commerce/manageBoardOrder",body,token);
   const advance=(id,expected_status,token=k)=>call("/api/commerce/manageKitchen",{action:"advance",source:"native",id,organization_id:orgA,expected_status},token);
   let order;
+  const events=async id=>(await db.query("SELECT event_type,whatsapp_state FROM lab_order_events WHERE organization_id=$1 AND order_id=$2 ORDER BY event_id",[orgA,id])).rows;
+  const eventTypes=async id=>(await events(id)).map(x=>x.event_type);
+  const countEvents=async()=>(await db.query("SELECT count(*)::int AS n FROM lab_order_events WHERE organization_id=$1",[orgA])).rows[0].n;
+  const feed=(token,query="")=>call("/api/commerce/order-events"+query,undefined,token);
+
   await t.test("public menu is original projection with only selected company's products",async()=>{
    const menu=await call("/api/public/getPublicMenu",{slug});
    assert.equal(menu.status,200);assert.equal(menu.body.store.display_name,"Faturê Lab A");
@@ -61,6 +66,8 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    assert.equal((await checkout({...body,customer_name:"Outro Nome Fictício"})).status,409);
    const rows=(await db.query("SELECT payload FROM lab_records WHERE organization_id=$1 AND kind='NativeOrder'",[orgA])).rows;
    assert.equal(rows.length,1);assert.equal(rows[0].payload.ticket_number,1);assert.equal(rows[0].payload.payment_status,"pending");
+   assert.equal(await countEvents(),1);
+   assert.deepEqual(await eventTypes(order),["received"]);
    assert.equal((await call("/api/commerce/finance",undefined,a)).body.total,0);
   });
   await t.test("native kitchen preserves sequence and scopes, payment requires explicit permission",async()=>{
@@ -68,7 +75,9 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    assert.equal((await advance(order,"ready")).status,409);
    assert.equal((await advance(order,"received")).body.status,"preparing");
    assert.equal((await advance(order,"preparing")).body.status,"ready");
+   assert.deepEqual(await events(order),[{event_type:"received",whatsapp_state:"simulated"},{event_type:"accepted",whatsapp_state:"simulated"},{event_type:"ready_for_pickup",whatsapp_state:"simulated"}]);
    assert.equal((await advance(order,"ready")).body.status,"completed");
+   assert.deepEqual(await eventTypes(order),["received","accepted","ready_for_pickup","picked_up"]);
    assert.equal((await call("/api/commerce/orders",undefined,b)).body.items.length,0);
    assert.equal((await board({id:order,organization_id:orgA,action:"mark_paid",expected_status:"completed"},k)).status,403);
    assert.equal((await call("/api/commerce/finance",undefined,k)).status,403);
@@ -92,6 +101,9 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    assert.equal((await advance(table.body.order_id,"received")).body.status,"preparing");
    assert.equal((await advance(table.body.order_id,"preparing")).body.status,"ready");
    assert.equal((await advance(table.body.order_id,"ready")).body.status,"completed");
+   assert.deepEqual(await eventTypes(d.body.order_id),["received","cancelled"]);
+   assert.deepEqual(await eventTypes(table.body.order_id),["received","accepted","ready_at_table","completed_at_table"]);
+   assert.ok((await events(table.body.order_id)).every(x=>x.whatsapp_state==="not_applicable"));
   });
   await t.test("native checkout and cancellation change historical stock exactly once",async()=>{
    const ingredient=randomUUID(),foreign=randomUUID();
@@ -104,11 +116,12 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    const status=async id=>(await db.query("SELECT payload->>'status' AS status FROM lab_records WHERE id=$1",[id])).rows[0].status;
    const allOrders=async()=>(await db.query("SELECT count(*)::int AS n FROM lab_records WHERE organization_id=$1 AND kind='NativeOrder'",[orgA])).rows[0].n;
    const moveRows=async id=>(await db.query("SELECT id,payload FROM lab_records WHERE organization_id=$1 AND kind='StockMovement' AND payload->>'order_id'=$2 ORDER BY payload->>'origin'",[orgA,id])).rows;
-   const count=await allOrders();
+   const count=await allOrders(),beforeEvents=await countEvents();
    await changeRecipe(foreign);
    assert.equal((await checkout(payload())).status,409);
    assert.equal(await balance(foreign),50);
    assert.equal(await allOrders(),count);
+   assert.equal(await countEvents(),beforeEvents);
    await changeRecipe(ingredient);
    const draft=payload(),attempts=await Promise.all([checkout(draft),checkout(draft)]);
    assert.deepEqual(attempts.map(x=>x.status),[200,200]);
@@ -117,6 +130,7 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    assert.equal(attempts.filter(x=>x.body.duplicate===true).length,1);
    assert.equal(attempts[0].body.ticket_number,4);
    assert.equal(await allOrders(),count+1);
+   assert.equal(await countEvents(),beforeEvents+1);
    assert.equal(await balance(ingredient),0.75);
    const [debit]=await moveRows(id);
    assert.equal(debit.payload.quantity,1.25);
@@ -136,10 +150,12 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    assert.equal(await status(id),"received");
    assert.equal((await moveRows(id)).length,1);
    assert.equal(await balance(ingredient),100000000);
+   assert.deepEqual(await eventTypes(id),["received"]);
    await setBalance(0.75);
    const cancellations=await Promise.all([board(cancel),board(cancel)]);
    assert.deepEqual(cancellations.map(x=>x.status).sort(),[200,409]);
    assert.equal(await status(id),"cancelled");
+   assert.deepEqual(await eventTypes(id),["received","cancelled"]);
    assert.equal(await balance(ingredient),2);
    assert.equal(await balance(foreign),50);
    const history=await moveRows(id);
@@ -152,11 +168,51 @@ test("ported original storefront, checkout, kitchen and native receipts using Po
    // CI reuses this storefront in Chromium after the HTTP suite.
    await db.query("UPDATE lab_records SET payload=payload-'recipe_ingredients' WHERE id=$1 AND organization_id=$2",[pA,orgA]);
   });
+  await t.test("delivery lifecycle, concurrent transition, autoaccept and scoped event cursor",async()=>{
+   const r=await checkout({...payload(),fulfillment_type:"delivery",expected_total:28,address_street:"Rua Fictícia",address_number:"1",address_district:"Bairro Fictício"});
+   assert.equal(r.status,200);
+   const id=r.body.order_id;
+   const attempts=await Promise.all([advance(id,"received"),advance(id,"received")]);
+   assert.deepEqual(attempts.map(x=>x.status).sort(),[200,409]);
+   assert.equal(attempts.find(x=>x.status===200).body.notification_status,"simulated_lab");
+   assert.equal((await advance(id,"preparing")).body.status,"ready");
+   assert.equal((await advance(id,"ready")).body.status,"out_for_delivery");
+   assert.equal((await advance(id,"out_for_delivery")).body.status,"completed");
+   assert.deepEqual(await eventTypes(id),["received","accepted","ready_for_delivery","out_for_delivery","delivered"]);
+   await db.query("UPDATE lab_records SET payload=jsonb_set(payload,'{auto_accept_online_orders}','true') WHERE organization_id=$1 AND kind='StoreProfile'",[orgA]);
+   try{
+    const auto=await checkout(payload());assert.equal(auto.status,200);assert.equal(auto.body.status,"preparing");
+    assert.deepEqual(await eventTypes(auto.body.order_id),["received","accepted"]);
+   }finally{await db.query("UPDATE lab_records SET payload=payload-'auto_accept_online_orders' WHERE organization_id=$1 AND kind='StoreProfile'",[orgA]);}
+   assert.equal((await feed()).status,401);
+   assert.equal((await feed(b,"?organization_id="+orgA)).status,403);
+   assert.deepEqual((await feed(b)).body.items,[]);
+   assert.equal((await feed(a,"?after=9223372036854775808")).status,400);
+   assert.equal((await feed(a,"?after=-1")).status,400);
+   const all=await feed(a);assert.equal(all.status,200);
+   assert.equal(all.body.items.length,await countEvents());
+   assert.deepEqual(all.body.items.map(x=>x.event_id),Array.from({length:all.body.items.length},(_,i)=>String(i+1)));
+   assert.ok(all.body.items.every(x=>!Object.hasOwn(x,"customer_phone")&&!Object.hasOwn(x,"customer_name")));
+   assert.deepEqual((await feed(k,"?after="+all.body.next_cursor)).body.items,[]);
+   const apiDb=new pg.Pool({user:"fature_lab_app",password:process.env.FATURE_LAB_APP_PASSWORD,max:1});
+   const c=await apiDb.connect();
+   try{
+    assert.equal((await c.query("SELECT event_id FROM lab_order_events")).rowCount,0);
+    await c.query("BEGIN");
+    await c.query("SELECT set_config('fature.organization_id',$1,true)",[orgB]);
+    assert.equal((await c.query("SELECT event_id FROM lab_order_events")).rowCount,0);
+    await assert.rejects(c.query("INSERT INTO lab_order_events(organization_id,event_id,order_id,event_type,fulfillment_type,whatsapp_state) VALUES($1,99999,$2,'received','delivery','simulated')",[orgA,id]),{code:"42501"});
+    await c.query("ROLLBACK");
+    await assert.rejects(c.query("UPDATE lab_order_events SET whatsapp_state='not_applicable'"),{code:"42501"});
+   }finally{await c.query("ROLLBACK").catch(()=>{});c.release();await apiDb.end();}
+  });
   await t.test("revoked kitchen session cannot mutate commercial records",async()=>{
    assert.equal((await call("/api/team/"+kitchen.id+"/active",{active:false},a)).status,200);
    assert.equal((await advance(order,"completed")).status,401);
    assert.equal((await call("/api/commerce/orders",undefined,k)).status,401);
+   assert.equal((await feed(k)).status,401);
   });
   console.log("LAB_STOREFRONT="+slug);
  }finally{await db.end();}
 });
+

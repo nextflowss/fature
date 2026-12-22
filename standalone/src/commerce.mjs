@@ -1,4 +1,5 @@
 import {invokePort,readRecords} from "./provider.mjs";
+import {recordOrderEvents} from "./order-events.mjs";
 import {StockError} from "../ported/stockRules.mjs";
 import {applyNativeOrderStock,reverseNativeOrderStock} from "./native-stock.mjs";
 import getPublicMenu from "../ported/getPublicMenu/entry.mjs";
@@ -46,6 +47,7 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     if(name==="createNativeOrder"&&data.duplicate!==true){
      try{await applyNativeOrderStock(c,org,data.order_id);}
      catch(e){if(e instanceof StockError)throw new Denied(409,"Estoque indisponível para este pedido.");throw e;}
+     await recordOrderEvents(c,org,data.order_id,{created:true});
     }
     return data;
    });
@@ -79,6 +81,10 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
     try{await reverseNativeOrderStock(c,a.organization_id,String(body.id),a);}
     catch(e){if(e instanceof StockError)throw new Denied(409,"Não foi possível conciliar o estoque deste pedido.");throw e;}
    }
+   if((name==="manageKitchen"&&body.source==="native")||(name==="manageBoardOrder"&&body.action==="cancel")){
+    const notice=await recordOrderEvents(c,a.organization_id,String(body.id));
+    if(notice)data.notification_status=notice;
+   }
    return data;
   }));
  }
@@ -87,6 +93,16 @@ export async function registerCommerce(app,{tx,authorized,Denied,forbidden,notFo
   if(req.query?.organization_id!==undefined&&req.query.organization_id!==a.organization_id)throw forbidden();
   if(!(await c.query("SELECT 1 FROM organizations WHERE id=$1 AND active=true",[a.organization_id])).rowCount)throw forbidden();
   return {items:await readRecords(c,a.organization_id,"NativeOrder")};
+ }));
+ // Read-only operational feed; no names, phone numbers, message body or external delivery.
+ app.get("/api/commerce/order-events",req=>authorized(req,async(c,a)=>{
+  if(a.access_role!=="owner"&&a.can_read_orders!==true&&a.permissions?.can_operate_kitchen!==true&&a.permissions?.can_operate_pos!==true)throw forbidden();
+  if(req.query?.organization_id!==undefined&&req.query.organization_id!==a.organization_id)throw forbidden();
+  const after=req.query?.after??"0";
+  if(typeof after!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(after)||BigInt(after)>9223372036854775807n)throw bad("Cursor inválido.");
+  const {rows}=await c.query("SELECT event_id::text AS event_id,order_id,event_type,fulfillment_type,whatsapp_state,created_at FROM lab_order_events WHERE organization_id=$1 AND event_id>$2::bigint ORDER BY event_id LIMIT 101",[a.organization_id,after]);
+  const items=rows.slice(0,100);
+  return {items,next_cursor:items.at(-1)?.event_id??after,has_more:rows.length>100};
  }));
  app.get("/api/commerce/pos-sales",req=>authorized(req,async(c,a)=>{
   if(a.access_role!=="owner"&&a.permissions?.can_operate_pos!==true&&a.permissions?.can_operate_kitchen!==true)throw forbidden();
