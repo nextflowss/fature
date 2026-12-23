@@ -69,3 +69,22 @@ test("historical averages only use timestamps actually recorded",()=>{
 test("empty unsubmitted tables are not listed as orders",()=>{
   assert.equal(normalizePos({id:"empty",sale_type:"table",items:[],kitchen_batches:[]}),null);
 });
+
+// Missing timestamps are not measurements, including explicit nulls from persisted records.
+test("historical averages exclude missing and invalid timestamps without biasing valid orders",()=>{
+  const absent=normalizeNative({...native,prep_started_at:null,ready_at:null,dispatched_at:null,completed_at:null});
+  const empty=normalizeNative({...native,prep_started_at:"",ready_at:"",dispatched_at:"bad-date",completed_at:null});
+  const measured=normalizeNative({...native,status:"completed",prep_started_at:"2026-11-12T08:00:00-03:00",ready_at:"2026-11-12T08:17:00-03:00",dispatched_at:"2026-11-12T08:20:00-03:00",completed_at:"2026-11-12T08:36:00-03:00"});
+  assert.deepEqual(deriveOrderAverages([absent,empty]),{prep:null,delivery:null});
+  assert.deepEqual(deriveOrderAverages([absent,empty,measured]),{prep:17,delivery:16});
+});
+test("equal recorded timestamps remain a genuine zero-duration measurement",()=>{
+  const timestamp="2026-11-12T08:00:00-03:00";
+  assert.deepEqual(deriveOrderAverages([normalizeNative({...native,prep_started_at:timestamp,ready_at:timestamp,dispatched_at:timestamp,completed_at:timestamp})]),{prep:0,delivery:0});
+});
+test("negative and excessive durations stay excluded, and pickup has no delivery measurement",()=>{
+  const start="2026-11-12T08:00:00-03:00",end="2026-11-12T08:17:00-03:00";
+  const invalid=normalizeNative({...native,prep_started_at:end,ready_at:start,dispatched_at:start,completed_at:"2026-11-19T08:00:00-03:00"});
+  const pickup=normalizeNative({...native,fulfillment_type:"pickup",prep_started_at:start,ready_at:end,dispatched_at:start,completed_at:end});
+  assert.deepEqual(deriveOrderAverages([invalid,pickup]),{prep:17,delivery:null});
+});
