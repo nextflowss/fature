@@ -146,7 +146,9 @@ export function filterBoardOrders(orders, filters = {}) {
 }
 export function deriveOrderAverages(orders) {
   const elapsed = (a,b) => {
-    const diff = new Date(b).getTime() - new Date(a).getTime();
+    const start = orderDate(a), end = orderDate(b);
+    if (!start || !end) return null;
+    const diff = end.getTime() - start.getTime();
     return Number.isFinite(diff) && diff >= 0 && diff < 7*24*3600000 ? diff/60000 : null;
   };
   const avg = arr => arr.length ? Math.round(arr.reduce((sum,v)=>sum+v,0)/arr.length) : null;
