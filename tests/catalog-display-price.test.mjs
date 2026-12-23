@@ -1,4 +1,5 @@
 import test from "node:test";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {startingPrice,optionPriceLabel} from "../src/components/delivery/catalog/catalogDisplayPrice.mjs";
 import {priceCart} from "../base44/functions/createNativeOrder/pricing.mjs";
@@ -28,4 +29,45 @@ test("fixed-base flavors retain surcharges and included wording",()=>{
  assert.equal(optionPriceLabel({...product,price:8},group,{price:3},currency),"+ "+currency.format(3));
  assert.equal(optionPriceLabel(product,group,{price:0},currency),"Incluído");
  assert.equal(startingPrice(product,[{...group,options:[]}]),null);
+});
+
+test("fixed and zero prices reject impossible required complements without changing valid price convention",()=>{
+ const fixed={...product,price:8};
+ const now=Date.now(),paused=new Date(now+3600000).toISOString(),expired=new Date(now-3600000).toISOString();
+ const active={id:"paid",price:2,active:true};
+ const required={...group,options:[{...active,active:false},{id:"paused",price:1,active:true,paused_until:paused}]};
+ assert.equal(startingPrice(fixed,[required]),null);
+ assert.equal(startingPrice(product,[required]),null);
+ assert.throws(()=>priceCart([{product_id:"p",quantity:1,selections:[]}],[fixed],[required]));
+ const valid={...required,options:[{...active,paused_until:expired}]};
+ assert.equal(startingPrice(fixed,[valid]),8);
+ assert.equal(startingPrice(product,[valid]),2);
+ assert.equal(startingPrice(fixed,[{...required,min_select:0}]),8);
+ assert.equal(startingPrice(fixed,[{...required,active:false}]),8);
+ assert.equal(startingPrice(fixed,[{...required,product_ids:["other"]}]),8);
+ assert.equal(startingPrice(product,[]),0);
+ const two={...group,min_select:2,max_select:2,options:[active,{...active,price:3}]};
+ assert.equal(startingPrice(fixed,[two]),null);
+ assert.equal(startingPrice(product,[two]),null);
+ assert.equal(startingPrice(product,[{...two,options:[active,{id:"b",price:3,active:true}]}]),5);
+});
+
+test("catalog action guards use null specifically and keep zero as available",()=>{
+ const card=readFileSync(new URL("../src/components/delivery/store/StorefrontProductCard.jsx",import.meta.url),"utf8");
+ const pos=readFileSync(new URL("../src/components/delivery/pos/PosCatalog.jsx",import.meta.url),"utf8");
+ assert.ok(card.includes("displayPrice!==null"));
+ assert.ok(card.includes("disabled={!enabled}"));
+ assert.ok(card.includes("onClick={enabled?onOrder:undefined}"));
+ assert.ok(pos.includes("disabled={blocked||displayPrices.get(item.id)===null}"));
+ assert.ok(pos.includes("if(!blocked&&displayPrices.get(item.id)!==null)onPick(item)"));
+ assert.ok(pos.includes("availableCount=filtered.filter(item=>displayPrices.get(item.id)!==null).length"));
+ assert.ok(pos.includes("{availableCount} disponíveis"));
+});
+
+test("service reservation cards use the base quote without mandatory product complements",()=>{
+ const card=readFileSync(new URL("../src/components/delivery/store/StorefrontProductCard.jsx",import.meta.url),"utf8");
+ const menu=readFileSync(new URL("../src/pages/StoreMenu.jsx",import.meta.url),"utf8");
+ assert.ok(card.includes("isService?Number(product.price||0):startingPrice(product,groups)"));
+ assert.equal(menu.match(/buttonLabel=\{labels\.button\} isService=\{isService\}/g).length,3);
+ assert.ok(menu.includes('if(isService)setSelectedService(product);'));
 });
