@@ -186,7 +186,7 @@ export default function StoreMenu({mode="online"}) {
             <h2 className="mb-3 text-sm font-bold text-slate-800">Destaques</h2>
             <div className={listGridClass}>
               {featuredProducts.slice(0, 4).map((product) => (
-                <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} />
+                <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} isService={isService} />
               ))}
             </div>
           </div>
@@ -201,7 +201,7 @@ export default function StoreMenu({mode="online"}) {
               <h2 className="mb-3 text-base font-bold text-slate-800">{category.name}</h2>
               <div className={listGridClass}>
                 {catProducts.map((product) => (
-                  <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} />
+                  <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} isService={isService} />
                 ))}
               </div>
             </div>
@@ -209,7 +209,7 @@ export default function StoreMenu({mode="online"}) {
         }) : (
           <div className={listGridClass}>
             {filteredProducts.map((product) => (
-              <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} />
+              <StorefrontProductCard key={product.id} product={product} groups={complementGroups} primaryColor={primaryColor} layout={design.menu_layout} onOrder={() => startOrder(product)} canOrder={modeAvailable} buttonLabel={labels.button} isService={isService} />
             ))}
           </div>
         )}
