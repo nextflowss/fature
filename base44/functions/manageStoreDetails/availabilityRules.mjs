@@ -12,7 +12,7 @@ export function effectiveChannels(profile, now=Date.now()) {
   const start=Date.parse(String(profile?.scheduled_closure_at||""));
   const scheduledValid=SCHEDULE_MODES.includes(scheduled)&&Number.isFinite(start)&&start>Date.parse(EMPTY_SCHEDULE);
   const scheduledActive=scheduledValid && now>=start;
-  const mode=scheduledActive?scheduled:(VALID_CLOSURES.includes(rawMode)?rawMode:"open");
+  const mode=rawMode==="all"?"all":scheduledActive?scheduled:(VALID_CLOSURES.includes(rawMode)?rawMode:"open");
   const outsideHours=!isWithinOpeningHours(profile,now);
   const masterOpen=profile?.is_open!==false&&!outsideHours;
   const delivery=masterOpen&&mode==="open"&&profile?.accept_delivery!==false;
