@@ -39,10 +39,25 @@ export function effectiveStorefrontDesign(profile = {}) {
   if (["grid","list"].includes(input.menu_layout)) out.menu_layout = input.menu_layout;
   return out;
 }
-export function contrastText(bg) {
-  if (!HEX_COLOR.test(bg || "")) return "#ffffff";
-  const channels = [1,3,5].map(i=>parseInt(bg.slice(i,i+2),16)/255)
+// WCAG relative luminance of opaque six-digit sRGB colors.
+export function relativeLuminance(color) {
+  const channels = [1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
     .map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
-  const luminance=0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
-  return luminance>0.18?"#0f172a":"#ffffff";
+  return 0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+}
+export function contrastRatio(fg,bg) {
+  if(!HEX_COLOR.test(fg||"")||!HEX_COLOR.test(bg||""))return 0;
+  const a=relativeLuminance(fg),b=relativeLuminance(bg);
+  return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+}
+export function contrastText(bg) {
+  if(!HEX_COLOR.test(bg||""))return "#ffffff";
+  const dark=contrastRatio("#0f172a",bg),light=contrastRatio("#ffffff",bg);
+  if(dark>=4.5&&dark>=light)return "#0f172a";
+  if(light>=4.5)return "#ffffff";
+  // Black and white together always offer at least 4.5:1 on opaque sRGB.
+  return "#000000";
+}
+export function readableBrandText(preferred,bg) {
+  return contrastRatio(preferred,bg)>=4.5?preferred:contrastText(bg);
 }

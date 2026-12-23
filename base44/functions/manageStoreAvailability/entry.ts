@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.59";
 
 const rows=result=>Array.isArray(result)?result:(Array.isArray(result?.items)?result.items:[]);
@@ -20,15 +21,7 @@ export default async function(req:Request):Promise<Response>{
     const reason=String(data.reason||"").trim().slice(0,180);
     if(!org||org.length>120||!expected||!["close_delivery","close_all","reopen","schedule","cancel_schedule"].includes(action))
       return fail("Parâmetros incompletos ou inválidos.");
-    if(user.role!=="admin"){
-      const email=String(user.email||"").trim().toLowerCase();
-      if(!email)return fail("Usuário sem e-mail verificado.",403);
-      const membership=await base44.asServiceRole.entities.TenantMembership.filter({
-        organization_id:org,user_email:email,access_role:"owner",active:true,
-      },{limit:2});
-      if(!(Array.isArray(membership)?membership:membership?.items||[]).length)
-        return fail("Apenas o proprietário da empresa ou administrador pode alterar o funcionamento.",403);
-    }
+    if(!await tenantOwnerAuthorized(base44,user,org))return fail("Apenas o proprietário da empresa ou administrador pode alterar o funcionamento.",403);
     const entity=base44.asServiceRole.entities.StoreProfile;
     const existing=rows(await entity.filter({organization_id:org},{limit:2}));
     if(existing.length!==1)return fail("Selecione uma loja com perfil válido nesta empresa.",404);

@@ -133,7 +133,8 @@ test("UI avisa quando falta chave, orienta Base44 Segredos e mantém a mensagem 
  assert.match(status,/Testar conexão/);
  assert.match(integrations,/integration-tab-openai/);
  assert.match(integrations,/<NexOpenAIStatus organizationId=\{organizationId\}/);
- assert.match(panel,/<NexOpenAIStatus organizationId=\{organizationId\} compact\/>/);
+ assert.doesNotMatch(panel,/<NexOpenAIStatus/);
+ assert.match(panel,/Configurações → Integrações/);
  assert.match(panel,/setDraft\(message\);toast\.error/);
 });
 test("preview mantém RLS por empresa e não escreve pedidos nem chama a UAZAPI",()=>{

@@ -16,7 +16,8 @@ export function orderedComplementGroups(groups = [], productId) {
 }
 export function canCompleteGroup(group,optionIds=[]) {
   if(!group) return true;
-  const allowed=new Set((group.options||[]).map(o=>String(o.id)));
+  const options=Array.isArray(group.options)?group.options:[];
+  const allowed=new Set(options.filter(isOptionActive).map(o=>String(o.id)));
   const ids=(Array.isArray(optionIds)?optionIds:[]).map(String);
   const count=ids.length;
   const min=Number(group.min_select??0),max=Number(group.max_select??1);

@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {normalizeOpeningHours,checkTimeZone,isWithinOpeningHours} from "./openingHoursModel.mjs";
 const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
@@ -15,12 +16,7 @@ export default async function(req:Request):Promise<Response>{
   const org=String(body.organization_id||"").trim().slice(0,120);
   const expected=String(body.expected_updated_date||"").trim().slice(0,120);
   if(!org||!expected)return fail("Empresa e versão são obrigatórias.");
-  if(user.role!=="admin"){
-   const owners=rows(await b44.asServiceRole.entities.TenantMembership.filter({
-    organization_id:org,user_email:String(user.email||"").toLowerCase(),access_role:"owner",active:true
-   },{limit:2}));
-   if(owners.length!==1)return fail("Somente o proprietário pode alterar o horário.",403);
-  }
+  if(!await tenantOwnerAuthorized(b44,user,org))return fail("Somente o proprietário pode alterar o horário.",403);
   if(typeof body.enforce_opening_hours!=="boolean")return fail("Selecione se o horário deve limitar os pedidos.");
   const zone=checkTimeZone(body.business_timezone);
   const hours=normalizeOpeningHours(body.opening_hours);

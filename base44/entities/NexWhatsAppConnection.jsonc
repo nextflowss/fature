@@ -108,6 +108,11 @@
       "type": "boolean",
       "default": true,
       "description": "Fila de mensagens automática com espera de silêncio; bloqueio interno somente para recuperação operacional."
+    },
+    "status_notifications_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Avisos transacionais de status gratuitos, independentes do agente de vendas."
     }
   },
   "required": [

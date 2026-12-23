@@ -1,3 +1,4 @@
+import { createRefreshBatch } from "@/components/delivery/performance/refreshBatch.mjs";
 import {useEffect,useMemo,useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {base44} from "@/api/base44Client";
@@ -21,11 +22,12 @@ export default function NativeTableOrders({organizationId,canOperate}){
   });
   useEffect(()=>{
     if(!organizationId)return;
+    const batch=createRefreshBatch(()=>cache.invalidateQueries({queryKey:["native-tables-pos",organizationId]}),250);
     const off=base44.entities.NativeOrder.subscribe(e=>{
-      if(e.data?.organization_id && e.data.organization_id!==organizationId)return;
-      cache.invalidateQueries({queryKey:["native-tables-pos",organizationId]});
+      if(e?.data?.organization_id && e.data.organization_id!==organizationId)return;
+      batch.request();
     });
-    return off;
+    return ()=>{batch.dispose();off?.();};
   },[organizationId,cache]);
   const unpaid=useMemo(()=>(query.data||[]).filter(o=>o.payment_status!=="paid"&&o.status!=="cancelled"),[query.data]);
   const groups=useMemo(()=>{

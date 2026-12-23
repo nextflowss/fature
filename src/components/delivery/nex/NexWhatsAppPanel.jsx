@@ -44,7 +44,7 @@ function QRPreview({pairing}){
    </div>}
  </div>;
 }
-export default function NexWhatsAppPanel({organizationId}){
+export default function NexWhatsAppPanel({organizationId,agentActive=false}){
  const [data,setData]=useState(null);
  const [diagnostics,setDiagnostics]=useState(null);
  const [pairing,setPairing]=useState(null);
@@ -187,9 +187,14 @@ export default function NexWhatsAppPanel({organizationId}){
    </div>}
    {connected&&<div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-xs leading-6 text-emerald-100">
      <p className="flex items-center gap-2 font-bold"><Smartphone className="h-4 w-4"/>Número pareado com sucesso</p>
-     <p className="mt-1">Seu número está conectado ao WhatsApp. {data?.webhookMode==="live"?"O atendimento está ativo para clientes.":data?.webhookMode==="test"?"A automação está limitada ao número de teste autorizado.":"O número está pareado, mas as respostas automáticas ainda estão desativadas. Configure o webhook no bloco abaixo."}</p>
+     <p className="mt-1">Seu número está conectado. Ative os avisos de status gratuitos abaixo. {agentActive?"Você também pode configurar o agente contratado.":"O atendimento de vendas por IA permanece desativado."}</p>
    </div>}
-   {connected&&<WhatsAppAutomationPanel organizationId={organizationId} connection={data} onConnectionChange={setData}/>}
+   {connected&&<section className="rounded-xl border border-white/10 bg-white/[0.035] p-4 text-sm">
+     <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold text-white">Avisos automáticos gratuitos</h3><p className="mt-1 text-xs text-slate-400">Mensagens somente ao aceitar, marcar pronto (ou pronto para retirada), sair para entrega ou cancelar um pedido.</p></div><button type="button" role="switch" aria-label="Avisos de status" aria-checked={data?.statusNotificationsEnabled===true} disabled={Boolean(busy)||loading} onClick={()=>act("set_status_notifications",{enabled:data?.statusNotificationsEnabled!==true})} className={"min-h-10 rounded-xl border px-4 text-xs font-bold "+(data?.statusNotificationsEnabled?"border-emerald-400/30 bg-emerald-400/10 text-emerald-200":"border-white/10 bg-black/20 text-slate-300")}>{data?.statusNotificationsEnabled?"Ativados":"Ativar avisos"}</button></div>
+     <p className="mt-2 text-xs text-slate-500">Não inclui resposta a conversas, vendas automáticas, follow-up ou mensagens promocionais.</p>
+   </section>}
+   {connected&&agentActive&&<WhatsAppAutomationPanel organizationId={organizationId} connection={data} onConnectionChange={setData}/>}
+   {connected&&!agentActive&&<p className="rounded-xl border border-white/10 p-3 text-xs text-slate-400">Para habilitar o agente de vendas, acesse Configurações → Plano e mensalidade. Adicional de R$ 189,90/mês nas faixas pagas.</p>}
    {diagnostics&&<section role="status" aria-live="polite" className={"rounded-xl border p-3 text-xs leading-5 "+(diagnostics.code==="READY"?"border-emerald-400/25 bg-emerald-400/5":"border-amber-400/25 bg-amber-400/5")}>
      <p className={"font-bold "+(diagnostics.code==="READY"?"text-emerald-200":"text-amber-200")}>Diagnóstico da conexão: {diagnostics.code==="READY"?"Conexão validada":"Atenção — "+diagnostics.code}</p>
      <p className="mt-1 text-slate-200">{connectionUiMessage(diagnostics.message)}</p>

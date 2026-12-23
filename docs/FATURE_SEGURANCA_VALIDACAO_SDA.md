@@ -1,0 +1,8 @@
+# Faturê — segurança: fechamento dos testes e credenciais legadas
+
+Baseline 4fd733a82b8205943b3089ebe8733a4f6cd48751. Execuções anteriores: 46271299600 (472/473, fixture antiga), 46271454837 (473/475) e 46271525798 (476/478). Nas últimas duas execuções, as únicas falhas eram asserts estáticos que exigiam código local substituído pelo helper central; lint/build aprovados. Os asserts agora exigem o helper com rejeição explícita; a proteção não foi removida.
+
+- A entidade IntegrationCredential (legado aposentado) guardava campos de credencial e ainda permitia leitura direta por usuário do tenant. Read agora admin-only, como NexWhatsAppConnection. Sem alteração de valores, exclusão ou rotação de credenciais. Nenhuma operação ativa da integração externa foi reintroduzida.
+- Adicionada regressão para RLS admin-only em oito entidades sensíveis e campos de escopo User. Catálogo inválido retorna erro de requisição sem detalhes internos.
+- Inventário dos 474 arquivos versionados na árvore do lote 03: nenhum nome de arquivo de ambiente/chave privada/banco identificado pela expressão de nomes; dois backups de cliente permanecem. Esta inspeção de nomes não é varredura de conteúdo nem histórico; não é garantia de ausência de segredo. Alertas privados e branch protection não acessíveis pelo conector.
+- Não publicar enquanto revogação de sessões/claims RLS, testes com SDK/Base44, proteção contra abuso e exposição histórica não forem verificados. Repositório público: revisar backups, revogar/rotacionar credenciais eventualmente expostas; evitar reescrever histórico sem autorização específica. Nenhuma variável de ambiente nova. Sem merge/deploy, dados reais ou agentes independentes.

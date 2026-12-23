@@ -1,3 +1,4 @@
+import {agentAllowed} from "./faturePlanPolicy.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {nexSettings,nexParseInstruction,NEX_DEFAULTS} from "./nexModel.mjs";
 import {items,ownerAuthorized} from "./tenantAuth.mjs";
@@ -34,6 +35,7 @@ export default async function(req:Request):Promise<Response>{
   if(!organization||!["state","save_profile","admin_message","confirm","reject","disable_rule","set_followup"].includes(action))return fail("Ação inválida.");
   if(!(await ownerAuthorized(base44,user,organization)))return fail("Somente o proprietário desta empresa pode ensinar e configurar o Nex.",403);
   const svc=base44.asServiceRole.entities;
+  if(!await agentAllowed(svc,organization))return fail("Agente de vendas não contratado para esta competência.",403);
   const profile=await once(svc.NexProfile,organization);
   if(action==="state"){
     const messages=items(await svc.NexAdminMessage.filter(

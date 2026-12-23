@@ -75,32 +75,42 @@ export const AuthProvider = ({ children }) => {
     try {
       setIsLoadingAuth(true);
       let currentUser = await base44.auth.me();
+      if (!currentUser?.id) throw new Error('AUTH_REQUIRED');
+      const checkedUserId = currentUser.id;
       // On every authenticated session, resolve the company from the Google account.
       // The backend uses service role only to assign the tenant already authorized
       // in TenantMembership; the browser never chooses its own organization_id.
       if (currentUser?.role !== 'admin') {
         const access = await base44.functions.invoke('ensureDeliveryAccess', {});
-        if (access?.data?.ok === false) throw new Error(access.data.error || 'TENANT_ACCESS_FAILED');
+        if (access?.data?.ok !== true || !access.data.organization_id)
+          throw new Error(access?.data?.error || 'TENANT_ACCESS_FAILED');
         currentUser = await base44.auth.me();
+        if (currentUser?.id !== checkedUserId || currentUser.role !== 'user' ||
+            currentUser.organization_id !== access.data.organization_id ||
+            Number(currentUser.store_id || 0) !== Number(access.data.store_id))
+          throw new Error('TENANT_SCOPE_NOT_CONFIRMED');
       }
 
+      setAuthError(null);
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
       setAuthChecked(true);
     } catch (error) {
-      console.error('User auth check failed:', error);
+      console.error('User auth check failed');
+      queryClientInstance.clear();
+      setUser(null);
       setIsLoadingAuth(false);
       setIsAuthenticated(false);
       setAuthChecked(true);
       
       // If user auth fails, it might be an expired token
-      if (error.status === 401 || error.status === 403 || String(error.message || '').includes('TENANT_MEMBERSHIP_NOT_FOUND')) {
-        setAuthError({
-          type: error.status === 403 && String(error.message || '').includes('TENANT_MEMBERSHIP_NOT_FOUND') ? 'tenant_not_registered' : 'auth_required',
-          message: error.message || 'Authentication required'
-        });
-      }
+      const code=String(error?.response?.data?.error || error?.data?.error || error?.message || '');
+      const denied=code.includes('TENANT_MEMBERSHIP_NOT_FOUND') || error?.status===403 || error?.response?.status===403;
+      setAuthError({
+        type: denied ? 'tenant_not_registered' : 'auth_required',
+        message: denied ? 'Acesso à empresa não confirmado.' : 'Não foi possível confirmar a sessão.'
+      });
     }
   };
 

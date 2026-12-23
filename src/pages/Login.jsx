@@ -18,7 +18,7 @@ export default function Login() {
             <PackageOpen className="h-8 w-8 text-cyan-300" />
           </div>
 
-          <p className="mt-5 text-xs font-bold uppercase tracking-[.16em] text-cyan-300">Next Delivery</p>
+          <p className="mt-5 text-xs font-bold uppercase tracking-[.16em] text-cyan-300">Faturê</p>
           <h1 className="mt-2 text-3xl font-black leading-tight text-balance">Acesse sua gestão</h1>
           <p className="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
             Entre para acompanhar sua operação em tempo real.

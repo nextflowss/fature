@@ -7,7 +7,6 @@ import {
   RotateCcw,Save,Send,ShieldCheck,Sparkles,Trash2,X
 } from "lucide-react";
 import {NEX_DEFAULTS,NEX_TONE_LABELS,nexGreeting,nexName} from "./nexModel.mjs";
-import NexOpenAIStatus from "./NexOpenAIStatus";
 import NexCommercePreview from "./NexCommercePreview";
 import {useTenantPermissions} from "../users/useTenantPermissions.js";
 
@@ -259,7 +258,7 @@ function PreviewPanel({organizationId,profile,storeName}){
      <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-cyan-300"/><div><p className="text-sm font-bold text-white">Simular atendimento</p><p className="mt-1 text-xs text-slate-400">Cliente fictício · sem envio pelo WhatsApp</p></div></div>
      <button disabled={busy} onClick={reset} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-xs font-bold text-slate-200 disabled:opacity-40"><RotateCcw className="h-4 w-4"/>Novo teste</button>
    </header>
-   <div className="border-b border-white/10 p-3 sm:p-4"><NexOpenAIStatus organizationId={organizationId} compact/></div>
+   <p className="border-b border-white/10 p-3 text-xs text-slate-400">Gerencie a conexão OpenAI em Configurações → Integrações.</p>
    <div ref={scroll} className="min-h-[220px] flex-1 space-y-3 overflow-y-auto p-3 sm:min-h-[300px] sm:p-4">
      <HistoryBubble role="assistant" text={nexGreeting(profile,storeName)}/>
      {history.map((msg,i)=><HistoryBubble key={msg.id||i} role={msg.role} text={msg.text}/>)}

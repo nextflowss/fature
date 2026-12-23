@@ -84,12 +84,12 @@ export default function TenantUsersPanel({organizationId,currentUser}){
   if(!mayManage)return <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs text-amber-200">Somente o proprietário da empresa ou administrador pode gerenciar usuários.</div>;
   return <section className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.035] p-4 sm:p-5">
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><div className="flex items-center gap-2"><Users className="h-5 w-5 text-cyan-300"/><h2 className="text-base font-bold text-white">Usuários</h2></div><p className="mt-1 text-xs leading-5 text-slate-400">Cada colaborador acessa apenas sua empresa. Convites por e-mail, sem compartilhar senhas.</p></div>
+      <div><div className="flex items-center gap-2"><Users className="h-5 w-5 text-cyan-300"/><h2 className="text-base font-bold text-white">Usuários</h2></div><p className="mt-1 text-xs leading-5 text-slate-400">Cada conta tem vínculo permanente com uma empresa. Para voltar à equipe, reative o cadastro existente.</p></div>
       <button onClick={openNew} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-xs font-bold text-black"><Plus className="h-4 w-4"/>Novo usuário</button>
     </header>
     <div className="flex flex-wrap items-center gap-3">
       <label className="relative min-w-[170px] flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-500"/><input aria-label="Pesquisar usuários" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar nome ou e-mail" className={input+" mt-0 pl-10"}/></label>
-      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={showInactive} onChange={e=>setShowInactive(e.target.checked)} className="accent-cyan-300"/>Exibir inativos</label>
+      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={showInactive} onChange={e=>setShowInactive(e.target.checked)} className="accent-cyan-300"/>Exibir inativos (arquivados)</label>
       <button disabled={query.isFetching} onClick={()=>query.refetch()} aria-label="Atualizar usuários" className="rounded-xl border border-white/10 p-3 text-slate-300 disabled:opacity-40"><RefreshCcw className="h-4 w-4"/></button>
     </div>
     {query.isError&&<p role="alert" className="rounded-xl bg-rose-400/10 p-3 text-xs text-rose-200">{query.error?.message||"Falha ao carregar."}</p>}
@@ -108,7 +108,7 @@ export default function TenantUsersPanel({organizationId,currentUser}){
         </>:<span className="flex items-center gap-1 text-[11px] text-slate-500"><ShieldCheck className="h-4 w-4"/>Protegido</span>}</div></td>
       </tr>)}</tbody></table>
     </div>}
-    <p className="text-[11px] leading-5 text-slate-500">Inativar bloqueia as ações da empresa, sem apagar pedidos ou histórico. O acesso à conta e a senha são gerenciados pelo sistema de autenticação.</p>
+    <p className="text-[11px] leading-5 text-slate-500">Inativar preserva o cadastro, pedidos e histórico. A conta permanece vinculada à empresa original. Para reativar, exiba os inativos. Senhas são gerenciadas pelo sistema de autenticação.</p>
     {modal&&<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/80 p-2 sm:items-center sm:p-4" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setModal(null);}}>
       <div role="dialog" aria-modal="true" aria-label={modal.type==="create"?"Convidar usuário":"Editar permissões"} className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#151a24] shadow-2xl">
         <header className="flex shrink-0 items-center justify-between border-b border-white/10 p-4"><div><h3 className="text-base font-bold text-white">{modal.type==="create"?"Convidar colaborador":"Editar usuário"}</h3><p className="mt-1 text-xs text-slate-400">Defina a função e as permissões.</p></div><button aria-label="Fechar" onClick={()=>setModal(null)} disabled={busy} className="rounded-lg p-2 text-slate-300"><X className="h-5 w-5"/></button></header>

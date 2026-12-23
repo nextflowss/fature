@@ -1,3 +1,4 @@
+import {hasActivePublicTenant} from "./publicTenantGuard.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {requestedTimeAllowed} from "./serviceSchedule.mjs";
 const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
@@ -34,6 +35,7 @@ export default async function(req:Request):Promise<Response>{
   if(store.business_vertical!=="services"||store.service_booking_enabled!==true||store.is_open===false||store.online_closure_mode==="all")
    return fail("Esta empresa não está recebendo solicitações de agendamento.",409);
   const org=store.organization_id;
+  if(!await hasActivePublicTenant(svc,org))return fail("Loja indisponível.",404);
   const exists=rows(await svc.ServiceRequest.filter({organization_id:org,client_request_id:requestId},{limit:2}));
   if(exists.length){
    const old=exists[0];

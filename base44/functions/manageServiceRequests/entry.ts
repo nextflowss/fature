@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
 const fail=(error,status=400)=>Response.json({ok:false,error},{status});
@@ -12,12 +13,7 @@ export default async function(req:Request):Promise<Response>{
   try{body=JSON.parse(raw);}catch{return fail("Dados inválidos.");}
   const org=String(body.organization_id||"").trim().slice(0,120);
   if(!org)return fail("Empresa inválida.");
-  if(user.role!=="admin"){
-   const owner=rows(await b44.asServiceRole.entities.TenantMembership.filter({
-    organization_id:org,user_email:String(user.email||"").toLowerCase(),access_role:"owner",active:true
-   },{limit:2}));
-   if(owner.length!==1)return fail("Somente o responsável pode consultar os agendamentos.",403);
-  }
+  if(!await tenantOwnerAuthorized(b44,user,org))return fail("Somente o responsável pode consultar os agendamentos.",403);
   const svc=b44.asServiceRole.entities;
   if(body.action==="list"){
    const result=rows(await svc.ServiceRequest.filter({organization_id:org},{sort:"-created_date",limit:200}));

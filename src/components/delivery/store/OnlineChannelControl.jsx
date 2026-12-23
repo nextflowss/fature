@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
-import { CalendarClock, ChevronDown, CirclePause, Clock3, Copy, ExternalLink, RotateCcw, ShieldAlert, Truck, UtensilsCrossed, X } from "lucide-react";
+import { CalendarClock, ChevronDown, CirclePause, Clock3, Copy, ExternalLink, RotateCcw, Truck, UtensilsCrossed, X } from "lucide-react";
 import { effectiveChannels } from "./availabilityModel.mjs";
 
 const asArray=value=>Array.isArray(value)?value:(value?.items||[]);
@@ -17,7 +17,6 @@ export default function OnlineChannelControl({organizationId,currentUser,compact
   const cache=useQueryClient();
   const [menu,setMenu]=useState(false);
   const [scheduleOpen,setScheduleOpen]=useState(false);
-  const [externalOpen,setExternalOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [scheduledAt,setScheduledAt]=useState("");
   const [scheduledMode,setScheduledMode]=useState("delivery");
@@ -104,9 +103,6 @@ export default function OnlineChannelControl({organizationId,currentUser,compact
             <strong className="block">Fechar tudo online</strong><span className="mt-1 block text-[11px] text-slate-400">Bloqueia novos pedidos próprios dos três canais.</span>
           </button>
           <button role="menuitem" onClick={()=>{setMenu(false);setScheduleOpen(true);}} className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-xs text-slate-200 hover:bg-white/10"><CalendarClock className="h-4 w-4"/>Agendar fechamento</button>
-          <button role="menuitem" onClick={()=>{setMenu(false);setExternalOpen(true);}} className="block w-full rounded-lg px-3 py-2.5 text-left text-xs text-slate-200 hover:bg-white/10">
-            <strong className="block">Fechar InstaDelivery + iFood</strong><span className="mt-1 block text-[11px] text-amber-300">Exige acesso às plataformas externas</span>
-          </button>
           <div className="my-1 border-t border-white/10"/>
           <button role="menuitem" onClick={()=>execute("reopen")} className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-xs font-semibold text-emerald-200 hover:bg-emerald-400/10"><RotateCcw className="h-4 w-4"/>Reabrir canais próprios</button>
         </div>}
@@ -132,14 +128,6 @@ export default function OnlineChannelControl({organizationId,currentUser,compact
         <label className="mt-3 block text-xs text-slate-300">O que fechar?<select value={scheduledMode} onChange={e=>setScheduledMode(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b1018] p-3 text-sm text-white"><option value="delivery">Somente delivery (retirada e mesa continuam)</option><option value="all">Tudo online (delivery, retirada e mesa)</option></select></label>
         <label className="mt-3 block text-xs text-slate-300">Motivo (opcional)<input maxLength={180} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ex.: Fim do expediente" className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b1018] p-3 text-sm text-white"/></label>
         <button disabled={busy||!scheduledAt} onClick={schedule} className="mt-5 min-h-11 w-full rounded-xl bg-cyan-300 text-sm font-bold text-slate-950 disabled:opacity-40">{busy?"Salvando...":"Confirmar agendamento"}</button>
-      </div>
-    </div>}
-    {externalOpen&&<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-3" onMouseDown={e=>{if(e.target===e.currentTarget)setExternalOpen(false);}}>
-      <div role="dialog" aria-modal="true" aria-label="Fechamento das integrações" className="w-full max-w-md rounded-2xl border border-amber-400/20 bg-[#171d28] p-5">
-        <div className="flex items-center justify-between"><h3 className="flex items-center gap-2 text-sm font-bold text-white"><ShieldAlert className="h-4 w-4 text-amber-300"/>InstaDelivery e iFood</h3><button aria-label="Fechar" onClick={()=>setExternalOpen(false)} className="p-2 text-slate-400"><X className="h-4 w-4"/></button></div>
-        <p className="mt-3 text-xs leading-5 text-slate-300">Esta integração recebe pedidos, mas ainda não tem autorização para enviar comandos de fechamento para InstaDelivery ou iFood. Fechar apenas o Next Delivery não impede que as plataformas externas continuem vendendo.</p>
-        <p className="mt-3 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs text-amber-200">Para realmente suspender novos pedidos externos, feche cada loja no painel do InstaDelivery e no Portal do Parceiro iFood.</p>
-        <button onClick={()=>setExternalOpen(false)} className="mt-4 min-h-10 w-full rounded-xl border border-white/15 text-xs font-semibold text-white">Entendi</button>
       </div>
     </div>}
   </section>;

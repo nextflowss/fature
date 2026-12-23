@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 import {validPublicSlug} from "./availabilityRules.mjs";
 const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
@@ -21,12 +22,7 @@ export default async function(req:Request):Promise<Response>{
     const org=clean(body.organization_id,120);
     const expected=clean(body.expected_updated_date,120);
     if(!org)return fail("Empresa não informada.");
-    if(user.role!=="admin"){
-      const own=rows(await base44.asServiceRole.entities.TenantMembership.filter({
-        organization_id:org,user_email:String(user.email||"").toLowerCase(),access_role:"owner",active:true
-      },{limit:2}));
-      if(own.length!==1)return fail("Somente o proprietário desta empresa pode editar os dados.",403);
-    }
+    if(!await tenantOwnerAuthorized(base44,user,org))return fail("Somente o proprietário desta empresa pode editar os dados.",403);
     const data=body.data;
     if(!data||typeof data!=="object"||Array.isArray(data))return fail("Dados inválidos.");
     const accepted=new Set([...fields,"public_slug","min_order_value","delivery_fee_default","primary_color",

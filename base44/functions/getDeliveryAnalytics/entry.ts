@@ -1,5 +1,2 @@
-import { handleRequest } from "./handler.ts";
-
-export default async function (request: Request): Promise<Response> {
-  return handleRequest(request);
-}
+// Retired reporting endpoint. No reads or writes.
+export default function (): Response {return Response.json({ok:false,error:"INTEGRATION_RETIRED"},{status:410,headers:{"cache-control":"no-store"}});}

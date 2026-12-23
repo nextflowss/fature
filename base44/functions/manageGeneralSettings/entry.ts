@@ -1,3 +1,4 @@
+import {tenantOwnerAuthorized} from "./tenantAccess.mjs";
 import {createClientFromRequest} from "npm:@base44/sdk@0.8.59";
 const rows=x=>Array.isArray(x)?x:Array.isArray(x?.items)?x.items:[];
 const FLAG_DEFAULTS={
@@ -19,12 +20,7 @@ export default async function(req:Request):Promise<Response>{
     try{b=JSON.parse(raw);}catch{return fail("Dados inválidos.");}
     const org=String(b.organization_id||"").trim(),expected=String(b.expected_updated_date||"").trim();
     if(!org||org.length>120||!expected)return fail("Empresa ou versão ausentes.");
-    if(user.role!=="admin"){
-      const owner=rows(await b44.asServiceRole.entities.TenantMembership.filter({
-        organization_id:org,user_email:String(user.email||"").toLowerCase(),access_role:"owner",active:true
-      },{limit:2}));
-      if(owner.length!==1)return fail("Apenas o proprietário pode alterar as regras gerais.",403);
-    }
+    if(!await tenantOwnerAuthorized(b44,user,org))return fail("Apenas o proprietário pode alterar as regras gerais.",403);
     const flags=b.flags;
     if(!flags||typeof flags!=="object"||Array.isArray(flags))return fail("Flags inválidas.");
     if(Object.keys(flags).length!==Object.keys(FLAG_DEFAULTS).length||

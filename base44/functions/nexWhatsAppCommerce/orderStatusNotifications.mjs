@@ -7,7 +7,7 @@ export function orderStatusNotice(order,store={}){
  return formatCustomerOrderMessage(order,{event:order.status,store});
 }
 export function statusNotificationEligible(order,status){
- return Boolean(order&&order.status===status&&order.payment_status!=="invalid"&&
+ return Boolean(["preparing","ready","out_for_delivery","cancelled"].includes(status)&&order&&order.status===status&&order.payment_status!=="invalid"&&
   order.status_last_notified!==status&&order.status_notification_claim!==status&&
   order.status_notification_claim!=="failed:"+status&&orderStatusNotice(order));
 }

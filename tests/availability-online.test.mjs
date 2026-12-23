@@ -87,7 +87,7 @@ test("both public endpoints enforce server-side availability",()=>{
 });
 test("merchant closure backend checks role and compare-and-set",()=>{
   const src=fs.readFileSync("base44/functions/manageStoreAvailability/entry.ts","utf8");
-  assert.match(src,/user.role!=="admin"/);
+  assert.match(src,/if\(!await tenantOwnerAuthorized\(base44,user,org\)\)return fail/);
   assert.match(src,/updated_date:expected/);
   assert.match(src,/cancel_schedule/);
 });
@@ -106,9 +106,7 @@ test("public endpoints find both short public slug and old store slug",()=>{
 });
 test("online closure checks verified tenant owner membership",()=>{
   const fn=fs.readFileSync("base44/functions/manageStoreAvailability/entry.ts","utf8");
-  assert.match(fn,/TenantMembership\.filter\(/);
-  assert.match(fn,/access_role:"owner",active:true/);
-  assert.match(fn,/organization_id:org,user_email:email/);
+  assert.match(fn,/if\(!await tenantOwnerAuthorized\(base44,user,org\)\)return fail/);
   assert.match(fn,/updated_date:expected/);
 });
 test("table orders are reachable from PDV without duplicate sale",()=>{
@@ -118,4 +116,39 @@ test("table orders are reachable from PDV without duplicate sale",()=>{
   assert.match(table,/NativeOrder\.filter\(/);
   assert.match(table,/manageBoardOrder/);
   assert.doesNotMatch(table,/PosSale\.create/);
+});
+
+// EVIDA-7 005-A: all five vendored models must preserve manual full closure.
+test("scheduled closure never weakens a manual full closure across channels", async()=>{
+ const paths=["../src/components/delivery/store/availabilityModel.mjs",...[
+  "createNativeOrder","getPublicMenu","manageStoreDetails","nexWhatsAppCommerce"
+ ].map(name=>"../base44/functions/"+name+"/availabilityRules.mjs"),...["createNativeOrder","getPublicMenu","manageStoreDetails"].map(name=>"../standalone/ported/"+name+"/availabilityRules.mjs")];
+ const active=Date.parse("2026-11-12T15:00:00Z");
+ const expected=(mode,master=true)=>master?[mode==="open",mode!=="all",mode!=="all"]:[false,false,false];
+ const issues=[];
+ for(const path of paths){
+  const {effectiveChannels:channels}=await import(path);
+  for(const manual of ["open","delivery","all"]){
+   for(const schedule of ["","delivery","all","invalid"]){
+    for(const when of [active-1,active,active+1]){
+     const scheduled= ["delivery","all"].includes(schedule);
+     const inEffect=scheduled&&when>=active;
+     const mode=manual==="all"?"all":inEffect?schedule:manual;
+     const profile=Object.freeze({...open,online_closure_mode:manual,scheduled_closure_mode:schedule,scheduled_closure_at:new Date(active).toISOString()});
+     const r=channels(profile,when);
+     if(JSON.stringify([r.mode,r.delivery,r.pickup,r.table,r.any,r.scheduledActive])!==JSON.stringify([mode,...expected(mode),mode!=="all",inEffect]))issues.push({path,manual,schedule,when,result:[r.mode,r.delivery,r.pickup,r.table,r.any,r.scheduledActive]});
+     const closed=channels({...profile,is_open:false},when);
+     assert.deepEqual([closed.mode,closed.delivery,closed.pickup,closed.table,closed.any],["all",false,false,false,false]);
+     const outside=channels({...profile,enforce_opening_hours:true,opening_hours:[]},when);
+     assert.equal(outside.any,false);
+     const disabled=channels({...profile,accept_delivery:false,accept_pickup:false,accept_dine_in:false},when);
+     assert.equal(disabled.any,false);
+    }
+   }
+  }
+ }
+ // Keep all distributed copies identical, including the currently unused store-details copy.
+ const model=fs.readFileSync(new URL(paths[0],import.meta.url));
+ for(const p of paths.slice(1))assert.deepEqual(fs.readFileSync(new URL(p,import.meta.url)),model);
+ assert.deepEqual(issues,[]);
 });
