@@ -1,18 +1,20 @@
-import {orderedComplementGroups} from "./complementSequence.mjs";
+import {canCompleteGroup,orderedComplementGroups} from "./complementSequence.mjs";
 
 // Display only. Checkout continues to calculate authoritative prices on the server.
 export function startingPrice(product, groups = []) {
   const base = Number(product.price || 0);
-  if (base > 0) return base;
   let cents = Math.round(base * 100);
   for (const group of orderedComplementGroups(groups, product.id)) {
     const required = Number(group.min_select || 0);
     if (!required) continue;
-    const prices = group.options.map(o => Math.round(Number(o.price || 0) * 100)).sort((a,b) => a-b);
-    if (prices.length < required) return null;
+    const options = [...new Map(group.options.map(option => [String(option.id), option])).values()];
+    options.sort((a,b) => Math.round(Number(a.price || 0) * 100) - Math.round(Number(b.price || 0) * 100));
+    const selected = options.slice(0, required);
+    if (!canCompleteGroup(group, selected.map(option => option.id))) return null;
+    const prices = selected.map(o => Math.round(Number(o.price || 0) * 100));
     cents += prices.slice(0, required).reduce((sum, value) => sum + value, 0);
   }
-  return cents / 100;
+  return base > 0 ? base : cents / 100;
 }
 export function optionPriceLabel(product, group, option, currency) {
   const amount = Number(option.price || 0);
