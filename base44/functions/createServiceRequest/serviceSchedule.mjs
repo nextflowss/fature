@@ -14,7 +14,7 @@ export function requestedTimeAllowed(profile,date,time){
  const previous=hours.find(row=>row.weekday===(weekday+6)%7);
  const today=(current?.enabled?current.periods||[]:[]).some(p=>{
   const a=minute(p.start),b=minute(p.end);
-  return a!==null&&b!==null&&at>=a&&(b>a?at<b:true);
+  return a!==null&&b!==null&&at>=a&&(b>a?at<b:b<a);
  });
  if(today)return true;
  return (previous?.enabled?previous.periods||[]:[]).some(p=>{
